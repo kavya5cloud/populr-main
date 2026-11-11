@@ -1,9 +1,11 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { db, ensureSchema } from "@/lib/db";
 import { createSession } from "@/lib/auth";
 import { baseUrl } from "@/lib/base-url";
 import { safeNext, signedInUrl } from "@/lib/auth-next";
+import { SOURCE_COOKIE } from "@/lib/growth/attribution";
+import { recordGrowth } from "@/lib/growth/store";
 
 export const runtime = "nodejs";
 
@@ -51,6 +53,8 @@ export async function GET(req: NextRequest) {
       userId = crypto.randomUUID();
       // OAuth users have no usable password hash; password login simply won't match.
       await sql`INSERT INTO users (id, email, password_hash) VALUES (${userId}, ${email}, ${"oauth:google"})`;
+      const count = () => recordGrowth("signup", req.cookies.get(SOURCE_COOKIE)?.value);
+      try { after(count); } catch { void count(); } // after() needs a request scope; tests have none
     }
     await createSession(userId, email);
     return NextResponse.redirect(signedInUrl(origin, next));

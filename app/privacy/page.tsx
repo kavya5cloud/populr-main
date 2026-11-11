@@ -84,6 +84,9 @@ export default function Privacy() {
       <p>
         To apply the free limit for visitors without an account, we set a cookie holding a random id and store a one-way
         hash of the network address, kept for about two months. Neither is used for anything else.
+        On your first visit we also note, in a cookie kept for 30 days, the channel that brought you — a campaign tag
+        in the link or the site you came from, and the kind of page you landed on. It holds no identifier; when you
+        sign up or run a free check, we add one to that channel&apos;s daily count, and nothing about you is stored.
         Passwords are hashed with bcrypt, sessions are signed and stored in secure HTTP-only cookies, connections use
         HTTPS, and access tokens are stored in our database. No system is perfectly secure, but we take reasonable
         measures to protect your data.

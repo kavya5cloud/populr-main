@@ -1,9 +1,11 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { db, ensureSchema } from "@/lib/db";
 import { hashPassword, createSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
 import { normalizeCode } from "@/lib/referrals";
 import { creditReferral } from "@/lib/referrals-store";
+import { SOURCE_COOKIE } from "@/lib/growth/attribution";
+import { recordGrowth } from "@/lib/growth/store";
 
 export const runtime = "nodejs";
 
@@ -45,6 +47,9 @@ export async function POST(req: NextRequest) {
     // deliberately unable to fail the request: a lost referral credit is an annoyance, a
     // lost signup is not recoverable.
     if (ref) await creditReferral(ref, id).catch(() => ({ credited: false }));
+    // Which channel brought this signup — a count per channel, nothing about the person.
+    const count = () => recordGrowth("signup", req.cookies.get(SOURCE_COOKIE)?.value);
+    try { after(count); } catch { void count(); } // after() needs a request scope; tests have none
 
     await createSession(id, email);
     return NextResponse.json({ user: { email } });

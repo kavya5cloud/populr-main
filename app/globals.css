@@ -5470,6 +5470,24 @@ body:has(.dv){background:#f3f4ef}
 .appui .mu-outcomes span.good{background:color-mix(in srgb,var(--green-ink) 10%,var(--bg));color:var(--green-ink)}
 .appui .mu-outcomes span.bad{background:color-mix(in srgb,var(--redd) 9%,var(--bg));color:var(--redd)}
 @media (max-width:820px){.appui .mu-funnel{grid-template-columns:repeat(2,minmax(0,1fr))}.appui .mu-two{grid-template-columns:1fr}}
+/* /admin/growth — the goal, accounts by day, and the post link builder */
+.appui .gr-goal-head{display:flex;align-items:baseline;gap:10px}
+.appui .gr-scroll{overflow-x:auto;min-width:0}
+.appui .gr-big{font:600 34px/1 'Geist Mono',monospace;letter-spacing:-.03em}
+.appui .gr-of{color:var(--dim);font-size:13px}
+.appui .gr-bar{height:10px;border-radius:100px;background:var(--panel2);overflow:hidden}
+.appui .gr-bar i{display:block;height:100%;min-width:4px;border-radius:inherit;background:var(--green-ink)}
+.appui .gr-days{list-style:none;margin:0;padding:0;display:flex;align-items:flex-end;gap:3px;height:120px;overflow-x:auto}
+.appui .gr-days li{flex:1 0 14px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+.appui .gr-days i{display:block;width:100%;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--green-ink) 70%,var(--bg))}
+.appui .gr-days span{font:10px 'Geist Mono',monospace;color:var(--dim);writing-mode:vertical-rl;transform:rotate(180deg)}
+.appui .gr-fields{display:grid;grid-template-columns:1fr 1.4fr 1.4fr;gap:10px}
+.appui .gr-fields label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--dim);min-width:0}
+.appui .gr-fields select,.appui .gr-fields input{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;font-size:13px;min-width:0}
+.appui .gr-link{display:flex;gap:8px;align-items:center;padding:8px 8px 8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.appui .gr-link code{flex:1;min-width:0;overflow-wrap:anywhere;font:12px 'Geist Mono',monospace}
+.appui .gr-link button{padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font-size:12.5px;cursor:pointer;flex-shrink:0}
+@media (max-width:820px){.appui .gr-fields{grid-template-columns:1fr}}
 
 /* ── /check — the free SEO & AI-readiness check (inside .dv for its tokens) ───────── */
 .ck{max-width:1080px;margin:0 auto;padding:18px 20px 56px;display:flex;flex-direction:column;gap:28px}
