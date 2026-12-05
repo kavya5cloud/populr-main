@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
-import { rateLimit, requestKey } from "@/lib/throttle";
-import { workspaceKey } from "@/lib/intel";
-import { url as siteUrl } from "@/lib/seo";
-import { pagePath, snippetTag, type AutopilotConfig } from "@/lib/seo/autopilot";
+import { pagePath } from "@/lib/seo/autopilot";
+import { autopilotView as view, autopilotWorkspace as ws } from "@/lib/seo/autopilot-http";
 import { business, originOf, str } from "@/lib/seo/autopilot-input";
 import { autopilotStore } from "@/lib/seo/autopilot-store";
 import { suggestFix } from "@/lib/seo/autopilot-suggest";
@@ -19,26 +16,8 @@ export const maxDuration = 60;
 //   POST    { path } — draft a title and description for a page (saved as "suggested")
 //   PATCH   { path, title, description } — approve a page's fix, edited or as drafted
 //   DELETE  ?path= — drop a page's fix; in automatic mode, undo it and leave the page alone
-
-const ORIGIN = siteUrl("/").replace(/\/$/, "");
-
-// Reads get their own, looser limit: the keys page re-reads settings while it's open, and
-// that mustn't use up the budget for saving, drafting (a model call) or approving.
-async function ws(req: NextRequest, wsid: string | null, write = true): Promise<{ error: NextResponse } | { w: string }> {
-  const session = await getSession();
-  const who = requestKey(req.headers, session?.userId);
-  const limit = write
-    ? rateLimit(`autopilot:${who}`, session ? 40 : 15, 60_000)
-    : rateLimit(`autopilot:r:${who}`, session ? 120 : 60, 60_000);
-  if (!limit.allowed) return { error: NextResponse.json({ error: "rate_limited" }, { status: 429 }) };
-  const w = await workspaceKey(wsid);
-  return w ? { w } : { error: NextResponse.json({ error: "no_key" }, { status: 400 }) };
-}
-
-function view(c: AutopilotConfig | null) {
-  if (!c) return { ok: true, configured: false };
-  return { ok: true, configured: true, ...c, tag: snippetTag(c.siteKey, ORIGIN) };
-}
+//
+// Turning automatic fixes on in one step is /api/seo/autopilot/turn-on.
 
 export async function GET(req: NextRequest) {
   const r = await ws(req, req.nextUrl.searchParams.get("wsid"), false);

@@ -5154,6 +5154,28 @@ a.hk-more:hover{color:#15171a;text-decoration:underline}
 .appui .ap-before{margin:0;font-size:12px;color:var(--dim)}
 .appui .ap-tag{display:flex;gap:8px;align-items:center}
 .appui .ap-tag code{flex:1;font-family:'Geist Mono',monospace;font-size:12px;padding:9px 10px;border-radius:8px;background:var(--panel2);overflow-wrap:anywhere}
+/* "Fix my site": the one-click start, the install guide, and the live/waiting state */
+.appui .ap-start{border-color:color-mix(in srgb,var(--green-ink) 35%,var(--line))}
+.appui .ap-install{display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid color-mix(in srgb,var(--amberr) 35%,var(--line));border-radius:10px;background:color-mix(in srgb,var(--amberr) 4%,var(--panel))}
+.appui .ap-install h4{margin:0;font-size:14px}
+.appui .ap-platforms{display:flex;flex-wrap:wrap;gap:6px}
+.appui .ap-platforms button{padding:6px 11px;border:1px solid var(--line);border-radius:100px;background:var(--bg);color:var(--dim);font:inherit;font-size:12.5px;cursor:pointer}
+.appui .ap-platforms button.on{color:var(--fg);border-color:var(--green-ink);background:color-mix(in srgb,var(--green-ink) 8%,var(--bg))}
+.appui .ap-platforms button:focus-visible{outline:2px solid var(--green-ink);outline-offset:2px}
+.appui .ap-steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:1.5}
+.appui .ap-msg{margin:0;padding:10px 12px;border-radius:8px;background:var(--panel2);font:12px/1.55 'Geist Mono',monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.appui .ap-wait{margin:0;display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--dim)}
+.appui .ap-dot{flex:none;width:8px;height:8px;border-radius:8px;background:var(--amberr);animation:ap-pulse 1.6s ease-in-out infinite}
+@keyframes ap-pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.appui .ap-dot{animation:none}}
+.appui .ap-live{margin:0;padding:10px 12px;border-radius:10px;font-size:13px;color:var(--dim);border:1px solid color-mix(in srgb,var(--green-ink) 35%,transparent);background:color-mix(in srgb,var(--green-ink) 6%,transparent)}
+.appui .ap-live b{color:var(--green-ink);font-weight:600}
+.appui .ap-nudge{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 16px;margin-bottom:14px;border:1px solid color-mix(in srgb,var(--green-ink) 35%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--green-ink) 5%,var(--panel))}
+.appui .ap-nudge div{flex:1;min-width:220px;display:flex;flex-direction:column;gap:2px}
+.appui .ap-nudge b{font-size:14px}
+.appui .ap-nudge span{font-size:13px;color:var(--dim)}
+.appui .ap-nudge.phone-only{display:none}
+@media(max-width:720px){.appui .ap-nudge.phone-only{display:flex}}
 .appui .ap-primary{padding:8px 14px;border:0;border-radius:9px;background:var(--fg);color:var(--bg);font-size:13px;font-weight:500;cursor:pointer;align-self:flex-start}
 .appui .ap-secondary{padding:8px 13px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--fg);font-size:13px;cursor:pointer}
 .appui .ap-link{padding:4px 0;border:0;background:none;color:var(--dim);font-size:12.5px;cursor:pointer;text-decoration:underline;text-underline-offset:2px}

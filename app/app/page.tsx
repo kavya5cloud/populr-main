@@ -16,7 +16,7 @@ import Icon from "@/app/components/Icon";
 import ResizableDash from "./_components/ResizableDash";
 import DashboardSkeleton from "./_components/DashboardSkeleton";
 import SeoAudit from "./_components/SeoAudit";
-import SeoAutopilot from "./_components/SeoAutopilot";
+import SeoAutopilot, { AutopilotNudge } from "./_components/SeoAutopilot";
 import EditorAccess from "./_components/EditorAccess";
 import Section from "@/app/components/Section";
 import DocSkeleton from "@/app/components/DocSkeleton";
@@ -1134,6 +1134,7 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
           <div className={"col" + (mtab === "company" ? " mactive" : "")}>
             <div className="col-head"><span className="ct">Company</span><span className="ca"><button title="Reset" aria-label="Reset" onClick={reset}><Icon name="gear" size={15} /></button></span></div>
             <div className="col-body">
+              {url && <AutopilotNudge url={url} phoneOnly onOpen={() => { setMtab("analytics"); setTab("seo"); }} />}
               <p className="company-desc">{profile?.description || profile?.positioning || "—"}</p>
               <Section id="documents" label="Documents">
                 {DOCS.map((doc) => (
@@ -1210,6 +1211,7 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
 
               {tab === "overview" && (
                 <>
+                  {url && <AutopilotNudge url={url} onOpen={() => setTab("seo")} />}
                   <div className="an-h">How people found you</div>
                   {gscData ? (
                     <div className="an-s">Live · {displaySite(gscData.site)}</div>
@@ -1315,7 +1317,7 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
                       a verified property. Search Console data still appears below when it is
                       connected; the two are complementary, not alternatives. */}
                   {url && <SeoAudit url={url} />}
-                  {url && <SeoAutopilot url={url} />}
+                  {url && <SeoAutopilot url={url} prefill={{ name: profile?.name, description: profile?.oneLiner }} />}
                   {url && <EditorAccess />}
                   {!gscData ? (
                     <div className="placeholder" style={{ marginTop: 18 }}><b style={{ color: "var(--dim)" }}>Search Console</b><br /><span className="mono" style={{ fontSize: 11 }}>Connect it to add your real queries, positions and CTR</span></div>
