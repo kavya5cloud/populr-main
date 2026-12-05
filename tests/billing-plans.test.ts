@@ -258,7 +258,10 @@ describe("the route gate", () => {
   it("answers in the shape both the dashboard and the studio read", async () => {
     state.session = { userId: USER, email: "a@b.c" };
     state.usage.set(usedKey, FREE_AI_ACTIONS);
-    const res = await aiGate({ headers: headers() });
+    // The gate counts against the current month, and usedKey is NOW's month: hold the clock
+    // there, or this stops failing the right way the day the calendar moves on.
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+    const res = await aiGate({ headers: headers() }).finally(() => vi.useRealTimers());
     expect(res!.status).toBe(402);
     const body = await res!.json();
     expect(body.error).toBe("free_limit");
