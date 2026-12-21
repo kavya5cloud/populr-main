@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DOMAIN_RE, type Check } from "@/lib/check/checks";
 import { checkStore } from "@/lib/check/store";
+import Site, { Band } from "../../components/home/Site";
 import { CheckForm, CopySnippet, RunCheck, ShareBar } from "../CheckClient";
 import { OG_DEFAULTS } from "@/lib/seo";
 
@@ -56,47 +57,31 @@ export default async function CheckResultPage({ params }: Props) {
   const { domain, result } = got;
 
   return (
-    <div className="dv">
-      <main className="ck">
-        <header className="ck-top">
-          <a href="/" className="ck-logo">Populr<span>.</span></a>
-          <nav aria-label="Main" className="ck-links">
-            <a href="/check">Check a site</a>
-            <a href="/developers">Developers</a>
-            <a href="/app" className="ck-pill">Get started</a>
-          </nav>
-        </header>
-
+    <Site>
+      <main>
         {!result ? (
-          <section className="ck-hero">
-            <p className="ck-eyebrow"><i aria-hidden="true" />SEO & AI readiness</p>
-            <h1>{domain} hasn&apos;t been checked yet</h1>
-            <p className="ck-sub">It takes about ten seconds.</p>
-            <RunCheck domain={domain} label={`Check ${domain}`} />
-          </section>
+          <Band silk="teal" title={<>{domain} hasn&apos;t been checked yet</>} sub="It takes about ten seconds."><RunCheck domain={domain} label={`Check ${domain}`} /></Band>
         ) : (
           <>
-            <section className="ck-score">
-              <div className="ck-ring" style={{ ["--pct" as string]: `${result.score}`, ["--tone" as string]: result.score >= 75 ? "#9bd33a" : result.score >= 50 ? "#e8b923" : "#e2643f" }} aria-label={`Score ${result.score} out of 100`}>
+            <Band
+              silk={result.score >= 75 ? "teal" : result.score >= 50 ? "ochre" : "clay"} lift
+              title={domain}
+              sub={<>{result.passed} of {result.total} checks passed, grade {result.grade}. Checked {new Date(result.checkedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}.</>}
+            />
+            <div className="hm-wide ck">
+            <section className="hm-sheet ck-score">
+              <div className="ck-ring" style={{ ["--pct" as string]: `${result.score}`, ["--tone" as string]: result.score >= 75 ? "#2f7d5b" : result.score >= 50 ? "#a5711e" : "#a8341f" }} role="img" aria-label={`Score ${result.score} out of 100`}>
                 <span className="ck-ring-n">{result.score}</span>
-                <span className="ck-ring-of">/ 100</span>
+                <span className="ck-ring-of">out of 100</span>
               </div>
               <div className="ck-score-copy">
-                <p className="ck-eyebrow"><i aria-hidden="true" />SEO & AI readiness · grade {result.grade}</p>
-                <h1>{domain}</h1>
-                <p className="ck-sub">{result.passed} of {result.total} checks passed. Checked {new Date(result.checkedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}.</p>
-                <ShareBar domain={domain} score={result.score} />
-              </div>
-            </section>
-
-            <section className="ck-cta">
-              <div>
-                <h2>{result.score >= 90 ? "Keep it that way." : `Fix the ${result.total - result.passed} that failed — without touching code.`}</h2>
+                <h2>{result.score >= 90 ? "Keep it that way" : `Fix the ${result.total - result.passed} that failed without touching code`}</h2>
                 <p>Populr drafts every fix, you approve it, and it goes live: through a one-line snippet, or your coding agent applies it in your site&apos;s code.</p>
-              </div>
-              <div className="ck-cta-btns">
-                <a className="ck-btn lime" href={`/app?url=${encodeURIComponent(result.url)}`}>Fix my site with Populr</a>
-                <a className="ck-btn ghost" href="/developers">Use my coding agent</a>
+                <div className="ck-btns">
+                  <a className="hm-btn" href={`/app?url=${encodeURIComponent(result.url)}`}>{result.passed === result.total ? "Keep it fixed with Populr" : "Fix my site with Populr"}</a>
+                  <a className="hm-btn hm-btn-quiet" href="/developers">Use my coding agent</a>
+                </div>
+                <ShareBar domain={domain} score={result.score} />
               </div>
             </section>
 
@@ -129,13 +114,11 @@ export default async function CheckResultPage({ params }: Props) {
               <CheckForm cta="Check it" />
               <RunCheck domain={domain} label={`Re-check ${domain}`} />
             </section>
+            <p className="ck-foot">Scores count the checks a site passes; each check shows what we found. <a href="/check">How it works</a></p>
+            </div>
           </>
         )}
-
-        <footer className="ck-foot">
-          Scores count the checks a site passes; each check shows what we found. <a href="/check">How it works</a> · <a href="/">Populr</a>
-        </footer>
       </main>
-    </div>
+    </Site>
   );
 }

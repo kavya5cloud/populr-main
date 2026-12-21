@@ -33,8 +33,8 @@ export default function LlmsGenerator() {
     <div className="tl-tool">
       <form className="ck-form" onSubmit={run}>
         <div className="ck-field">
-          <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="yourbusiness.com" aria-label="Website address" inputMode="url" autoComplete="url" spellCheck={false} disabled={busy} />
-          <button type="submit" disabled={busy || !site.trim()}>{busy ? "Reading your site…" : "Generate llms.txt"}</button>
+          <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="yourbusiness.com" aria-label="Website address" inputMode="url" autoComplete="url" spellCheck={false} required disabled={busy} />
+          <button type="submit" disabled={busy}>{busy ? "Reading your site…" : "Generate llms.txt"}</button>
         </div>
         {busy && <p className="ck-hint" role="status">Reading your sitemap and up to twenty pages — about fifteen seconds.</p>}
         {error && <p className="ck-error" role="alert">{error}</p>}
@@ -47,8 +47,8 @@ export default function LlmsGenerator() {
           </p>
           <textarea className="tl-editor" value={text} onChange={(e) => setText(e.target.value)} rows={Math.min(28, text.split("\n").length + 2)} spellCheck={false} aria-label="Your llms.txt" />
           <div className="tl-actions">
-            <button className="ck-btn" onClick={() => navigator.clipboard?.writeText(text).then(() => setCopied(true))}>{copied ? "Copied" : "Copy"}</button>
-            <button className="ck-btn tl-light" onClick={download}>Download llms.txt</button>
+            <button className="hm-btn" onClick={() => navigator.clipboard?.writeText(text).then(() => setCopied(true))}>{copied ? "Copied" : "Copy"}</button>
+            <button className="hm-btn hm-btn-quiet" onClick={download}>Download llms.txt</button>
           </div>
           <p className="ck-hint">Save it at the root of your site, so it&apos;s served at <code>{out.origin}/llms.txt</code> — in most frameworks that means <code>public/llms.txt</code>.</p>
         </div>

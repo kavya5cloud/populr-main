@@ -65,7 +65,7 @@ export default function SitesTable({ sites, answers, training }: { sites: StudyS
         })}
         {!shown.length && <p className="rs-empty">No site matches.</p>}
       </div>
-      {shown.length > limit && <button className="ck-btn tl-light rs-more" onClick={() => setLimit(limit + 100)}>Show more ({shown.length - limit} left)</button>}
+      {shown.length > limit && <button className="hm-btn hm-btn-quiet rs-more" onClick={() => setLimit(limit + 100)}>Show more ({shown.length - limit} left)</button>}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 import { usePathname } from "next/navigation";
+import { Logo } from "@/app/components/home/Mark";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -125,7 +126,7 @@ export default function StudioNav() {
   return (
     <nav className={"st-nav" + (open ? " open" : "")} aria-label="Populr">
       <Link href="/app" className="st-brand">
-        <span className="st-brand-word">Populr<span className="st-brand-acc">.</span></span>
+        <Logo />
       </Link>
 
       {/* The mobile bar. Hidden on desktop by CSS, so the markup costs nothing there. */}

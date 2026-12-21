@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Site, { Band, End, Story } from "@/app/components/home/Site";
 import { allGuides } from "@/lib/guides";
 import { SITE_NAME, url, OG_DEFAULTS } from "@/lib/seo";
+import { guideSilk, onDate } from "./look";
 
 // The guides index.
 //
@@ -45,36 +46,26 @@ export default function GuidesIndex() {
   };
 
   return (
-    <div className="landing">
+    <Site>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <div className="guide">
-        <nav className="g-crumbs" aria-label="Breadcrumb">
-          <Link href="/">Home</Link> <span aria-hidden="true">/</span> Guides
-        </nav>
-
-        <h1>Guides</h1>
-        <p className="g-standfirst">
-          Written by us, about things we actually did. No generated filler — a company arguing
-          that AI content should be grounded in something real should not publish the opposite.
-        </p>
-
-        <ul className="g-list">
+      <main>
+        <Band
+          silk="plum"
+          title="Guides"
+          sub="Written by us, about things we actually did. No generated filler: a company arguing that AI content should be grounded in something real should not publish the opposite."
+        />
+        <div className="hm-measure g-list">
           {guides.map((g) => (
-            <li key={g.slug}>
-              <Link href={`/guides/${g.slug}`}>
-                <h2>{g.title}</h2>
-                <p>{g.description}</p>
-                <span className="g-meta">
-                  <time dateTime={g.published}>
-                    {new Date(g.published).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}
-                  </time>
-                  {" · "}{g.readingMinutes} min read
-                </span>
-              </Link>
-            </li>
+            <Story
+              key={g.slug} href={`/guides/${g.slug}`} silk={guideSilk(g.slug)} title={g.title} sub={g.description}
+              meta={<><time dateTime={g.published}>{onDate(g.published)}</time>, {g.readingMinutes} min read</>}
+            />
           ))}
-        </ul>
-      </div>
-    </div>
+        </div>
+        <End silk="plum" title="Rather have the marketing done?" sub="Populr is an AI CMO for founders without a marketing hire. Paste your website and it builds the plan.">
+          <a className="hm-btn" href="/app">Try it free for 14 days</a>
+        </End>
+      </main>
+    </Site>
   );
 }

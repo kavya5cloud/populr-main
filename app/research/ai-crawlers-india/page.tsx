@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { url, OG_DEFAULTS } from "@/lib/seo";
 import { pct, STUDY, STUDY_PATH, studyStats } from "@/lib/research/ai-crawlers-india";
 import { CRAWLERS } from "@/lib/tools/robots";
-import { ToolFooter, ToolHeader } from "@/app/tools/_components/ToolPage";
+import Site, { Band, End } from "@/app/components/home/Site";
 import SitesTable from "./SitesTable";
 
 // Every figure on this page is computed from lib/research/ai-crawlers-india.json. None is
@@ -80,21 +80,20 @@ const ld = {
 
 export default function Page() {
   return (
-    <div className="dv">
+    <Site>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
-      <main className="ck tl">
-        <ToolHeader />
-        <nav aria-label="Breadcrumb" className="tl-crumbs">
-          <a href="/">Populr</a><span aria-hidden="true">/</span><span aria-current="page">Research: AI crawlers and India&apos;s top websites</span>
-        </nav>
+      <main>
+        <Band
+          silk="sky" lift
+          crumbs={[{ href: "/", label: "Populr" }, { label: "Research" }]}
+          title={<>Do India&apos;s top websites let AI assistants in?</>}
+          sub={<>We read the robots.txt of the {s.total} most popular <code>.in</code> websites — government portals, banks, retailers, news sites, universities — and checked it against {STUDY.crawlers.length} crawlers, from ChatGPT&apos;s to Google&apos;s. Almost all of them let AI search in. A few of the biggest don&apos;t, and three national government sites keep out every crawler, Google included.</>}
+        >
+          <p className="hm-band-meta">{checked} · {s.total} websites</p>
+        </Band>
 
-        <section className="ck-hero">
-          <p className="ck-eyebrow"><i aria-hidden="true" />Research · {checked} · {s.total} websites</p>
-          <h1>Do India&apos;s top websites let AI assistants in?</h1>
-          <p className="ck-sub">We read the robots.txt of the {s.total} most popular <code>.in</code> websites — government portals, banks, retailers, news sites, universities — and checked it against {STUDY.crawlers.length} crawlers, from ChatGPT&apos;s to Google&apos;s. Almost all of them let AI search in. A few of the biggest don&apos;t, and three national government sites keep out every crawler, Google included.</p>
-        </section>
-
-        <section className="rs-stats" aria-label="Key findings">
+        <div className="hm-wide">
+        <section className="hm-sheet rs-stats" aria-label="Key findings">
           <div><b>{openShare}</b><span>of the {s.readable} sites we could read let every AI search crawler in</span></div>
           <div><b>{s.blockAnyAnswers.length}</b><span>block at least one — {s.singleOutAi.length} of them single out AI, led by <strong>amazon.in</strong>, which keeps out ChatGPT search, Claude and Perplexity</span></div>
           <div><b>{s.blockGoogle.length}</b><span>tell every crawler, Googlebot too, not to read their home page</span></div>
@@ -108,7 +107,7 @@ export default function Page() {
             <thead><tr><th>Crawler</th><th>Run by</th><th>What it does</th><th>Blocked by</th></tr></thead>
             <tbody>
               {s.perCrawler.map((c) => (
-                <tr key={c.agent}><td><code>{c.agent}</code></td><td>{c.owner}</td><td>{purpose.get(c.agent)}</td><td>{c.blocked} ({pct(c.blocked, s.readable)})</td></tr>
+                <tr key={c.agent}><td><code>{c.agent}</code></td><td>{c.owner}</td><td>{purpose.get(c.agent)}</td><td>{c.blocked}&nbsp;({pct(c.blocked, s.readable)})</td></tr>
               ))}
             </tbody>
           </table>
@@ -151,7 +150,7 @@ export default function Page() {
           <p>Want one? The <a href="/tools/llms-txt-generator">llms.txt generator</a> builds it from your own sitemap and page descriptions.</p>
         </article>
 
-        <section aria-labelledby="all" className="tl-more">
+        <section aria-labelledby="all" className="rs-all">
           <h2 id="all">All {s.total} sites</h2>
           <SitesTable sites={STUDY.sites} answers={answers} training={training} />
         </section>
@@ -169,19 +168,12 @@ export default function Page() {
           <p>Download it as <a href={`${STUDY_PATH}/data.csv`}>CSV</a> or <a href={`${STUDY_PATH}/data.json`}>JSON</a>. It&apos;s free to use under <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener" target="_blank">CC BY 4.0</a> — cite it as <em>Populr, &quot;Do India&apos;s top websites let AI assistants in?&quot;, {checked}, trypopulr.in{STUDY_PATH}</em>. The script that collected it is <code>scripts/research/ai-crawlers.ts</code> in our repository.</p>
         </article>
 
-        <section className="ck-cta">
-          <div>
-            <h2>Is your site on the list — or should it be?</h2>
-            <p>Check which AI and search crawlers your robots.txt lets in, crawler by crawler, with the exact rule that decides each one.</p>
-          </div>
-          <div className="ck-cta-btns">
-            <a className="ck-btn lime" href="/tools/ai-crawler-checker">Check my site</a>
-            <a className="ck-btn ghost" href="/check">Full SEO &amp; AI check</a>
-          </div>
-        </section>
-
-        <ToolFooter />
+        </div>
+        <End silk="sky" title={<>Is your site on the list, or should it be?</>} sub="Check which AI and search crawlers your robots.txt lets in, crawler by crawler, with the exact rule that decides each one.">
+          <a className="hm-btn" href="/tools/ai-crawler-checker">Check my site</a>
+          <a className="hm-btn hm-btn-line" href="/check">Full SEO &amp; AI check</a>
+        </End>
       </main>
-    </div>
+    </Site>
   );
 }

@@ -3,6 +3,7 @@ import { TOOLS } from "@/lib/mcp/tools";
 import { cursorInstallUrl, installTabs, MCP_URL, VSCODE_INSTALL_URL } from "@/lib/mcp/install";
 import { CopyBlock, InstallTabs, SessionDemo } from "./DevClient";
 import { OG_DEFAULTS } from "@/lib/seo";
+import Site, { Band, End, Faq } from "../components/home/Site";
 
 // Where Populr's MCP server, extension and plugin are published.
 const LISTINGS = [
@@ -48,69 +49,47 @@ const FAQ = [
 export default function Developers() {
   const tabs = installTabs();
   return (
-    <div className="dv">
-      <header className="dv-hero">
-        <div className="dv-frame">
-          <div className="dv-left">
-            <nav className="dv-nav" aria-label="Main">
-              <a href="/" className="dv-logo">Populr.</a>
-              <div className="dv-pills">
-                <a href="#install">Install</a>
-                <a href="/developers/docs">Docs</a>
-                <a href="/check">Free check</a>
-                <a href="/app/keys" className="on">Get a key</a>
-              </div>
-            </nav>
-            <div className="dv-copy">
-              <p className="dv-eyebrow"><i aria-hidden="true" />MCP server · for developers</p>
-              <h1>Ship your SEO <span>from your code editor.</span></h1>
-              <p className="dv-sub">
-                Your team approves SEO changes in Populr. Your AI coding assistant applies them in the code — titles,
-                descriptions, structured data — and checks they&apos;re live. In the HTML, where every crawler reads it.
-              </p>
-              <div className="dv-ctas">
-                <a href="/app/keys" className="dv-btn">Get an access key</a>
-                <a href="/developers/docs" className="dv-btn ghost">Read the docs</a>
-              </div>
-              <p className="dv-works">Works with <b>Claude Code</b> · <b>Cursor</b> · <b>VS Code</b> · <b>Windsurf</b></p>
-              <p className="dv-works dv-listed">
-                Listed on{" "}
-                {LISTINGS.map((l, i) => (
-                  <span key={l.name}>{i > 0 && " · "}<a href={l.url} target="_blank" rel="noopener">{l.name}</a></span>
-                ))}
-              </p>
-            </div>
+    <Site>
+      <main className="dv">
+        <Band
+          silk="indigo"
+          title="Ship your SEO from your code editor"
+          sub={<>Your team approves SEO changes in Populr. Your AI coding assistant applies them in the code (titles, descriptions, structured data) and checks they&apos;re live. In the HTML, where every crawler reads it.</>}
+        >
+          <div className="hm-acts-row">
+            <a href="/app/keys" className="hm-btn">Get an access key</a>
+            <a href="/developers/docs" className="hm-btn hm-btn-line">Read the docs</a>
           </div>
-          <div className="dv-right">
-            <SessionDemo />
-          </div>
-        </div>
-      </header>
+          <SessionDemo />
+          <p className="hm-band-meta">Works with Claude Code, Cursor, VS Code and Windsurf</p>
+          <p className="hm-band-meta dv-listed">
+            Listed on{" "}
+            {LISTINGS.map((l, i) => (
+              <span key={l.name}>{i > 0 && ", "}<a href={l.url} target="_blank" rel="noopener">{l.name}</a></span>
+            ))}
+          </p>
+        </Band>
 
-      <main>
-        <section id="install" className="dv-sec">
-          <p className="dv-kicker">Install</p>
-          <h2>One line. Then sign in.</h2>
+        <section id="install" className="hm-part hm-wide dv-sec">
+          <h2>One line. Then sign in</h2>
           <p className="dv-lead">Add Populr to your editor and sign in with your Populr account when it asks — there&apos;s no key to copy. Prefer a key? <a href="/app/keys">Create one</a> and the keys page fills it into these for you.</p>
           <div className="dv-ext-cta dv-oneclick">
-            <a href={VSCODE_INSTALL_URL} className="dv-btn ghost">Add to VS Code</a>
-            <a href={cursorInstallUrl()} className="dv-btn ghost">Add to Cursor</a>
+            <a href={VSCODE_INSTALL_URL} className="hm-btn hm-btn-quiet">Add to VS Code</a>
+            <a href={cursorInstallUrl()} className="hm-btn hm-btn-quiet">Add to Cursor</a>
             <span className="dv-oneclick-note">Cursor adds Populr and asks you to sign in. VS Code installs the Populr extension.</span>
           </div>
           <InstallTabs tabs={tabs} />
         </section>
 
-        <section className="dv-sec">
-          <p className="dv-kicker">How it works</p>
-          <h2>Approve once. Ship it properly.</h2>
+        <section className="hm-part hm-wide dv-sec">
+          <h2>Approve once. Ship it properly</h2>
           <ol className="dv-steps">
             {STEPS.map((s, i) => (<li key={s.t}><span>{i + 1}</span><h3>{s.t}</h3><p>{s.d}</p></li>))}
           </ol>
         </section>
 
-        <section className="dv-sec">
-          <p className="dv-kicker">Why in code</p>
-          <h2>Not everything that reads your site runs JavaScript.</h2>
+        <section className="hm-part hm-wide dv-sec">
+          <h2>Not everything that reads your site runs JavaScript</h2>
           <p className="dv-lead">Populr&apos;s one-line script applies approved fixes in the browser, and Google reads those. Most AI crawlers and every link preview read only the HTML as served.</p>
           <div className="dv-table-wrap">
             <table className="dv-table">
@@ -125,9 +104,8 @@ export default function Developers() {
           </div>
         </section>
 
-        <section className="dv-sec">
-          <p className="dv-kicker">Tools</p>
-          <h2>{TOOLS.length} tools. Set up, fix and verify — without leaving your editor.</h2>
+        <section className="hm-part hm-wide dv-sec">
+          <h2>{TOOLS.length} tools to set up, fix and verify without leaving your editor</h2>
           <div className="dv-tools">
             {TOOLS.map((t) => (
               <article key={t.name} className={t.annotations.readOnlyHint ? "" : "writes"}>
@@ -139,20 +117,18 @@ export default function Developers() {
           </div>
         </section>
 
-        <section className="dv-sec dv-split">
+        <section className="hm-part hm-wide dv-split">
           <div>
-            <p className="dv-kicker">VS Code &amp; Cursor extension</p>
-            <h2>Or skip the config.</h2>
+            <h2>Or skip the config</h2>
             <p className="dv-lead">The Populr extension connects your editor&apos;s agent to Populr, keeps your key in the editor&apos;s secret storage, and adds commands to audit a page, insert structured data and create llms.txt.</p>
             <div className="dv-ext-cta">
-              <a href="https://open-vsx.org/extension/populr/populr-seo" target="_blank" rel="noopener" className="dv-btn">Get it for Cursor</a>
-              <a href="https://marketplace.visualstudio.com/items?itemName=Populr.populr-seo" target="_blank" rel="noopener" className="dv-btn ghost">Get it for VS Code</a>
-              <a href="/developers/docs#vscode" className="dv-btn ghost">Extension guide</a>
+              <a href="https://open-vsx.org/extension/populr/populr-seo" target="_blank" rel="noopener" className="hm-btn">Get it for Cursor</a>
+              <a href="https://marketplace.visualstudio.com/items?itemName=Populr.populr-seo" target="_blank" rel="noopener" className="hm-btn hm-btn-quiet">Get it for VS Code</a>
+              <a href="/developers/docs#vscode" className="hm-btn hm-btn-quiet">Extension guide</a>
             </div>
           </div>
           <div>
-            <p className="dv-kicker">Security</p>
-            <h2>Scoped, revocable, read-mostly.</h2>
+            <h2>Scoped, revocable, read-mostly</h2>
             <ul className="dv-list">
               <li>A key opens one workspace&apos;s SEO settings — nothing else.</li>
               <li>Shown once, stored as a SHA-256 fingerprint, revocable any time.</li>
@@ -164,21 +140,14 @@ export default function Developers() {
           </div>
         </section>
 
-        <section className="dv-sec">
-          <p className="dv-kicker">Questions</p>
-          <h2>Before you connect it.</h2>
-          <dl className="dv-faq">{FAQ.map((f) => (<div key={f.q}><dt>{f.q}</dt><dd>{f.a}</dd></div>))}</dl>
-        </section>
+        <Faq items={FAQ} />
 
-        <section className="dv-end">
-          <h2>Your SEO, shipped like code.</h2>
+        <End silk="indigo" title="Your SEO, shipped like code">
           <CopyBlock label="Server URL" code={MCP_URL} />
-          <div className="dv-ctas center">
-            <a href="/app/keys" className="dv-btn">Get an access key</a>
-            <a href="/developers/docs" className="dv-btn ghost">Docs</a>
-          </div>
-        </section>
+          <a href="/app/keys" className="hm-btn">Get an access key</a>
+          <a href="/developers/docs" className="hm-btn hm-btn-line">Read the docs</a>
+        </End>
       </main>
-    </div>
+    </Site>
   );
 }

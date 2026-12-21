@@ -14,15 +14,15 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ dom
   const domain = decodeURIComponent((await params).domain).toLowerCase();
   const result = DOMAIN_RE.test(domain) ? await checkStore().get(domain).catch(() => null) : null;
   const value = result ? `${result.score}/100` : "not checked";
-  const tone = !result ? "#9aa39c" : result.score >= 75 ? "#d5ff72" : result.score >= 50 ? "#ffd166" : "#ff8a6b";
+  const tone = !result ? "#55574f" : result.score >= 75 ? "#2f6a4c" : result.score >= 50 ? "#8a5a12" : "#a8341f";
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="210" height="28" viewBox="0 0 210 28" role="img" aria-label="SEO and AI ready: ${esc(value)}, checked by Populr">
   <title>SEO &amp; AI ready: ${esc(value)} — checked by Populr</title>
-  <rect width="210" height="28" rx="6" fill="#0d0f0d"/>
+  <rect width="210" height="28" rx="6" fill="#141513"/>
   <rect x="118" width="92" height="28" rx="6" fill="${tone}"/>
   <rect x="118" width="10" height="28" fill="${tone}"/>
   <g font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="600">
     <text x="12" y="18" fill="#fafafa">SEO &amp; AI ready</text>
-    <text x="164" y="18" fill="#0d0f0d" text-anchor="middle">${esc(value)}</text>
+    <text x="164" y="18" fill="#ffffff" text-anchor="middle">${esc(value)}</text>
   </g>
 </svg>`;
   return new Response(svg, { headers: { "Content-Type": "image/svg+xml; charset=utf-8", "Cache-Control": "public, max-age=3600, s-maxage=3600", "X-Content-Type-Options": "nosniff" } });

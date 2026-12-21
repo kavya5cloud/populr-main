@@ -1,10 +1,9 @@
 "use client";
 import { useState, type FormEvent, type ReactNode } from "react";
-import Icon from "@/app/components/Icon";
+import Site, { Band } from "@/app/components/home/Site";
 
-// Early Access Program — premium application page, native to Populr's dark/mono
-// aesthetic (brand green/teal, not bolt-on blue). Progressive-enhancement form:
-// posts JSON to /api/early-access, swaps to an animated success state on 200.
+// The Early Access Program's application. Posts JSON to /api/early-access and says so when
+// it has been received.
 
 type Benefit = { icon: ReactNode; title: string };
 
@@ -59,49 +58,17 @@ export default function EarlyAccess() {
   }
 
   return (
-    <div className="ea">
-      <div className="ea-glow" aria-hidden="true" />
-      <nav className="ea-nav">
-        <a href="/" className="ea-word">Populr.</a>
-        <a href="/app" className="ea-signin">Open app →</a>
-      </nav>
-
-      {!done ? (
-        <>
-          <header className="ea-hero">
-            <span className="ea-badge"><span className="ea-spark"><Icon name="sparkle" size={13} /></span> Early Access Program</span>
-            <h1>Get Early Access to Populr</h1>
-            <p className="ea-sub">
-              Join a select group of founders and marketers helping shape the future of AI-powered marketing.
-              Get early access to new features, exclusive updates, and direct communication with the team.
-            </p>
-            <div className="ea-cta">
-              <a href="#apply" className="ea-btn ea-btn-pri">Join Early Access</a>
-              <a href="#why" className="ea-btn ea-btn-sec">Learn More</a>
-            </div>
-            <p className="ea-trust">limited early cohort · no spam · unsubscribe anytime</p>
-          </header>
-
-          <section id="why" className="ea-why">
-            <p className="ea-eyebrow">Why join</p>
-            {/* Infinite marquee — BENEFITS rendered twice so the track loops seamlessly. */}
-            <div className="ea-marquee">
-              <div className="ea-mtrack">
-                {[...BENEFITS, ...BENEFITS].map((b, i) => (
-                  <span className="ea-pill" key={i} aria-hidden={i >= BENEFITS.length}>
-                    <span className="ea-pico">{b.icon}</span>
-                    <span className="ea-ptitle">{b.title}</span>
-                  </span>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          <section id="apply" className="ea-apply">
-            <div className="ea-form-wrap">
-              <p className="ea-eyebrow">Request access</p>
-              <h2>Apply to the program</h2>
-              <p className="ea-formsub">Tell us a little about you. We review applications personally.</p>
+    <Site>
+      <main>
+        {done ? (
+          <Band silk="rose" title="You're on the list" sub="Thanks for applying. We'll write to you when there is something new to try, before anyone else sees it.">
+            <div className="hm-acts-row" role="status"><a href="/" className="hm-btn">Back to the home page</a></div>
+          </Band>
+        ) : (
+          <>
+            <Band silk="rose" lift title="Get early access to Populr" sub="Join a small group of founders and marketers who try new features first and tell us what to change. We read every application ourselves." />
+            <div className="hm-measure">
+              <div className="hm-sheet">
               <form className="ea-form" onSubmit={submit}>
                 <div className="ea-row">
                   <label className="ea-field">
@@ -132,38 +99,19 @@ export default function EarlyAccess() {
                   <textarea name="marketingChallenge" rows={3} placeholder="What's the hardest part of marketing for you right now?" />
                 </label>
                 {err && <div className="ea-err" role="alert">{err}</div>}
-                <button className="ea-submit" type="submit" disabled={busy}>
-                  {busy ? "Submitting…" : "Request Early Access"}
+                <button className="hm-btn" type="submit" disabled={busy}>
+                  {busy ? "Sending…" : "Apply for early access"}
                 </button>
               </form>
+              </div>
             </div>
-          </section>
-
-          <footer className="ea-foot">
-            <a href="/">Populr.</a>
-            <div>
-              <a href="/privacy">Privacy</a>
-              <a href="/terms">Terms</a>
-              <a href="mailto:team@trypopulr.in">Contact</a>
-            </div>
-          </footer>
-        </>
-      ) : (
-        <div className="ea-success" role="status">
-          <div className="ea-checkwrap" aria-hidden="true">
-            <svg viewBox="0 0 52 52" className="ea-check">
-              <circle cx="26" cy="26" r="24" fill="none" />
-              <path fill="none" d="M15 27l7 7 15-16" />
-            </svg>
-          </div>
-          <h1>You&apos;re on the list!</h1>
-          <p>
-            Thanks for joining the Populr Early Access Program. We&apos;ll keep you updated with product releases,
-            exclusive previews, and opportunities to try new features before anyone else.
-          </p>
-          <a href="/" className="ea-btn ea-btn-sec">Back to home</a>
-        </div>
-      )}
-    </div>
+            <section className="hm-part hm-measure">
+              <h2>What you get</h2>
+              <ul className="ea-why">{BENEFITS.map((b) => <li key={b.title}>{b.icon}{b.title}</li>)}</ul>
+            </section>
+          </>
+        )}
+      </main>
+    </Site>
   );
 }

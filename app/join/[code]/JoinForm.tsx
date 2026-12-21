@@ -64,7 +64,7 @@ export default function JoinForm({ code }: { code: string }) {
 
       {err && <div className="autherr" role="alert">{err}</div>}
 
-      <button className="join-submit" onClick={submit} disabled={busy || !email || pw.length < 8}>
+      <button className="hm-btn" onClick={submit} disabled={busy || !email || pw.length < 8}>
         {busy ? "Creating…" : "Create my account"}
       </button>
 

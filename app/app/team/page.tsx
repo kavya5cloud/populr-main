@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Logo } from "@/app/components/home/Mark";
 import { workspaceId } from "@/lib/store";
 import BackLink from "@/app/components/BackLink";
 
@@ -58,7 +59,7 @@ export default function TeamPage() {
       <div className="team-wrap">
         <div className="asst-top">
           <BackLink />
-          <span className="app-wordmark">Populr.</span>
+          <Logo />
         </div>
 
         <header className="team-head">

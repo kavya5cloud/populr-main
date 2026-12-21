@@ -4,6 +4,7 @@ import { SUPPORTED_VERSIONS } from "@/lib/mcp/server";
 import { cursorInstallUrl, MCP_URL, VSCODE_INSTALL_URL, installTabs } from "@/lib/mcp/install";
 import { CopyBlock, InstallTabs } from "../DevClient";
 import { OG_DEFAULTS } from "@/lib/seo";
+import Site from "../../components/home/Site";
 
 // The developer documentation. The tools reference is generated from the server's own tool
 // definitions, so the docs can't describe a tool the server doesn't have or miss one it does.
@@ -27,19 +28,15 @@ const props = (t: (typeof TOOLS)[number]) =>
 
 export default function Docs() {
   return (
-    <div className="dv dv-docs">
-      <div className="dvd-top">
-        <a href="/developers" className="dv-logo">Populr.</a>
-        <span className="dvd-crumb">/ developers / docs</span>
-        <a href="/app/keys" className="dv-btn small">Get a key</a>
-      </div>
-      <div className="dvd-grid">
+    <Site first="paper">
+      <div className="dv dvd-grid hm-plain">
         <aside className="dvd-toc" aria-label="On this page">
           {SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
         </aside>
 
-        <article className="dvd-body">
-          <h1>Populr MCP server</h1>
+        <main className="dvd-body">
+          <nav aria-label="Breadcrumb" className="hm-crumbs"><a href="/developers">Developers</a> <span aria-hidden="true">/</span> <span aria-current="page">Docs</span></nav>
+          <div className="dvd-head"><h1>Populr MCP server</h1><a href="/app/keys" className="hm-btn">Get a key</a></div>
           <p className="dvd-lede">Give your AI coding assistant the SEO changes your team approved in Populr, so it can apply them in your site&apos;s code and confirm they&apos;re live.</p>
 
           <section id="overview">
@@ -169,8 +166,8 @@ export default function Docs() {
             </ul>
             <CopyBlock label="Try it" code={`curl -s ${MCP_URL} \\\n  -H "Authorization: Bearer $POPULR_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`} />
           </section>
-        </article>
+        </main>
       </div>
-    </div>
+    </Site>
   );
 }

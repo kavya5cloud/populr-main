@@ -51,7 +51,6 @@ export default function Consent({ clientName, returnsTo, params }: { clientName:
 
   return (
     <section className="oa-card">
-      <p className="oa-eyebrow"><i aria-hidden="true" />Connect an app</p>
       <h1><span className="oa-app">{clientName}</span> wants to use Populr</h1>
       <p className="oa-lead">It will act for your workspace{me?.user ? <> (<b>{me.user.email}</b>)</> : null}, and only through Populr&apos;s SEO tools. It can:</p>
       <ul className="oa-can">{CAN.map((c) => <li key={c}>{c}</li>)}</ul>
@@ -60,13 +59,13 @@ export default function Consent({ clientName, returnsTo, params }: { clientName:
 
       {me === null ? <div className="oa-wait" aria-busy="true" /> : signedOut ? (
         <div className="oa-actions">
-          <button className="ck-btn" onClick={() => setAuthOpen(true)}>Sign in to continue</button>
-          <button className="oa-cancel" onClick={() => decide("deny")} disabled={!!busy}>Cancel</button>
+          <button className="hm-btn" onClick={() => setAuthOpen(true)}>Sign in to continue</button>
+          <button className="hm-btn hm-btn-quiet" onClick={() => decide("deny")} disabled={!!busy}>Cancel</button>
         </div>
       ) : (
         <div className="oa-actions">
-          <button className="ck-btn lime" onClick={() => decide("allow")} disabled={!!busy}>{busy === "allow" ? "Connecting…" : "Allow"}</button>
-          <button className="oa-cancel" onClick={() => decide("deny")} disabled={!!busy}>{busy === "deny" ? "Cancelling…" : "Cancel"}</button>
+          <button className="hm-btn" onClick={() => decide("allow")} disabled={!!busy}>{busy === "allow" ? "Connecting…" : "Allow"}</button>
+          <button className="hm-btn hm-btn-quiet" onClick={() => decide("deny")} disabled={!!busy}>{busy === "deny" ? "Cancelling…" : "Cancel"}</button>
         </div>
       )}
       {error && <p className="ck-error" role="alert">{error}</p>}

@@ -1,0 +1,178 @@
+/* The frame every public page sits in: the bar, the light, page headers, and the foot.
+   Warm paper, one plain grotesque, and drifting light. The palette is globals.css's :root; the
+   light comes from scripts/silk.mjs, and the home page's moves (LightField.tsx). */
+
+html:has(.hm){scroll-padding-top:calc(var(--eab-h,0px) + 80px)}
+.hm{--ink:var(--fg);--mute:var(--dim);--rule:var(--line);--gut:max(20px,calc((100vw - 1200px)/2));
+  background:var(--bg);color:var(--ink);font-size:16px;line-height:1.5;overflow-x:clip}
+:where(.hm) a{color:inherit;text-decoration:none}
+.hm :focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:6px}
+.hm :is([data-tone="light"],[data-tone="black"],[data-silk]) :focus-visible{outline-color:#fff}
+.hm-btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 16px;border:0;border-radius:8px;background:var(--ink);color:#fff!important;font-size:14px;white-space:nowrap;transition:background .2s}
+.hm-btn:hover{background:#33352f}
+.hm-btn:disabled{opacity:.5;cursor:default}
+.hm-btn-quiet{background:#edeee7;color:var(--ink)!important}.hm-btn-quiet:hover{background:#e1e3d9}
+:is(.hm-band,.hm-end) .hm-btn{min-height:46px;padding-inline:20px;font-size:15px;background:#fff;color:var(--ink)!important}
+:is(.hm-band,.hm-end) .hm-btn:hover{background:#e9ebe3}
+:is(.hm-band,.hm-end) .hm-btn-line{background:none;color:#fff!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.6)}
+:is(.hm-band,.hm-end) .hm-btn-line:hover{background:rgba(0,0,0,.16)}
+
+/* A colour of light. --wash is the lightest grey that colour can be multiplied by with white
+   text on its palest streak still at 4.6:1, measured from the image. It goes behind the words;
+   the edges keep their light. */
+[data-silk]{background-size:cover;background-position:center;background-color:#2b6450}
+[data-silk="hero"]{--wash:#7e7e7e;background-image:url(/home/hero.webp)}
+[data-silk="moss"]{--wash:#8c8c8c;background-image:url(/home/moss.webp)}
+[data-silk="teal"]{--wash:#888888;background-image:url(/home/teal.webp)}
+[data-silk="indigo"]{--wash:#aeaeae;background-image:url(/home/indigo.webp)}
+[data-silk="clay"]{--wash:#909090;background-image:url(/home/clay.webp)}
+[data-silk="rose"]{--wash:#878787;background-image:url(/home/rose.webp)}
+[data-silk="ochre"]{--wash:#8a8a8a;background-image:url(/home/ochre.webp)}
+[data-silk="plum"]{--wash:#9b9b9b;background-image:url(/home/plum.webp)}
+[data-silk="sky"]{--wash:#929292;background-image:url(/home/sky.webp)}
+
+/* ── The bar ─────────────────────────────────────────────────────────────── */
+.hm-nav{position:fixed;inset:var(--eab-h,0px) 0 auto;z-index:50;transition:background .3s,color .3s}
+.hm-nav-in{display:flex;align-items:center;gap:24px;height:64px;padding:0 var(--gut)}
+.hm-logo{display:inline-flex;align-items:center;gap:8px;font-size:20px;font-weight:500;letter-spacing:-.03em;transition:opacity .3s}
+.hm-logo svg{width:20px;height:20px}
+.hm-nav nav{display:flex;gap:4px;margin-right:auto}
+.hm-nav nav a{padding:8px 14px;border-radius:8px;font-size:15px;opacity:.78;transition:opacity .2s}
+.hm-nav nav a:hover,.hm-nav[data-on="light"] nav a{opacity:1}
+.hm-nav[data-on="paper"]{background:rgba(251,251,248,.86);backdrop-filter:blur(14px)}
+.hm-nav[data-on="black"]{background:rgba(0,0,0,.82);backdrop-filter:blur(14px)}
+.hm-nav:is([data-on="light"],[data-on="black"]){color:#fff}
+.hm-nav:is([data-on="light"],[data-on="black"]) :focus-visible{outline-color:#fff}
+.hm-nav:is([data-on="light"],[data-on="black"]) .hm-btn{background:#fff;color:#141513!important}
+/* Over the hero the name is already there, large. */
+.hm:has(.hm-hero .hm-brand) .hm-nav[data-on="light"] .hm-logo{opacity:0;pointer-events:none;width:0;margin-right:-38px;overflow:hidden}
+
+
+.hm-menu{display:none;position:relative}
+.hm-menu summary{display:grid;place-items:center;width:40px;height:40px;margin-right:-8px;border-radius:8px;list-style:none;cursor:pointer}
+.hm-menu summary::-webkit-details-marker{display:none}
+.hm-menu svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.hm-menu nav{position:absolute;top:50px;right:-8px;flex-direction:column;gap:0;width:220px;padding:8px;border-radius:14px;background:#fff;color:var(--ink);box-shadow:0 0 0 1px rgba(20,21,19,.06),0 30px 70px -30px rgba(20,21,19,.5)}
+.hm-menu nav a{padding:12px 14px!important;font-size:16px!important;opacity:1!important}
+
+/* ── Hero ────────────────────────────────────────────────────────────────── */
+.hm-hero{--dim:64% 60%;position:relative;isolation:isolate;min-height:calc(100svh - var(--eab-h,0px));display:grid;place-items:center;padding:104px 20px 96px;color:#fff;text-align:center;overflow:hidden;background:#1d4a3a url(/home/hero.webp) center/cover}
+.hm-light{position:absolute;inset:0;z-index:-2;width:100%;height:100%;opacity:0;transition:opacity 1.2s}
+.hm-light[data-on]{opacity:1}
+/* Dots that catch the light in patches. Then the words' shade: a green the light is multiplied
+   by, which deepens the pale streaks instead of greying them. It is as dark as it is because
+   the streaks move, so white text has to clear 4.5:1 over the palest one. */
+.hm-hero::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle,rgba(255,255,255,.5) 1px,transparent 1.5px) 0 0/9px 9px;
+  mask-image:radial-gradient(46% 30% at 88% 62%,#000,transparent),radial-gradient(38% 24% at 14% 72%,rgba(0,0,0,.8),transparent),radial-gradient(60% 22% at 62% 10%,rgba(0,0,0,.6),transparent)}
+.hm-hero::after{content:"";position:absolute;inset:0;z-index:-1;mix-blend-mode:multiply;
+  background:linear-gradient(rgb(84,130,106) 64px,rgba(84,130,106,0) 190px),radial-gradient(var(--dim) at 50% 50%,rgb(80,126,102),rgb(84,130,106) 60%,rgb(140,176,154) 80%,rgb(214,230,216) 100%,#fff 120%)}
+.hm-brand{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:12px;font-size:clamp(30px,3.2vw,42px);font-weight:500;letter-spacing:-.035em}
+.hm-brand svg{width:.86em;height:.86em}
+.hm-hero h1{margin-top:26px;font-size:clamp(38px,5.2vw,74px);font-weight:500;line-height:1.1;letter-spacing:-.02em;text-wrap:balance}
+.hm-sub{margin-top:22px;font-size:clamp(16px,1.35vw,19px);line-height:1.55;color:rgba(255,255,255,.88);text-wrap:balance}
+.hm-form{display:flex;gap:6px;width:min(460px,100%);margin:34px auto 0;padding:6px;border-radius:14px;background:#fff;box-shadow:0 24px 60px -24px rgba(4,20,14,.7)}
+.hm-form:focus-within{box-shadow:0 0 0 3px rgba(255,255,255,.4),0 24px 60px -24px rgba(4,20,14,.7)}
+/* 16px, or iOS zooms the page when the field is tapped. */
+.hm-form input{flex:1;min-width:0;padding:10px 14px;border:0;outline:0!important;background:none;font-size:16px;color:var(--ink)}
+.hm-form input::placeholder{color:#74776f}
+.hm-form button{flex:none;min-height:44px;padding:0 20px;border:0;border-radius:9px;background:var(--ink);color:#fff;font-size:15px;transition:background .2s}
+.hm-form button:hover{background:#33352f}
+.hm-note{margin-top:16px;min-height:1.5em;font-size:14px;color:rgba(255,255,255,.86)}
+.hm-note a{text-decoration:underline;text-underline-offset:3px}
+.hm-down{position:absolute;bottom:22px;left:50%;translate:-50% 0;padding:10px;opacity:.7}
+.hm-down svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.hm-down:hover{opacity:1}
+
+
+/* ── A page's header: the same light, held still ─────────────────────────── */
+.hm-band{position:relative;isolation:isolate;padding:calc(64px + clamp(48px,6.4vw,92px)) 20px clamp(52px,6.4vw,88px);color:#fff;text-align:center;overflow:hidden}
+.hm-band[data-lift]{padding-bottom:calc(clamp(52px,6.4vw,88px) + 88px)}
+.hm-band::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle,rgba(255,255,255,.45) 1px,transparent 1.5px) 0 0/9px 9px;
+  mask-image:radial-gradient(40% 60% at 92% 78%,#000,transparent),radial-gradient(32% 56% at 6% 66%,rgba(0,0,0,.8),transparent)}
+.hm-band::after{content:"";position:absolute;inset:0;z-index:-1;mix-blend-mode:multiply;background:linear-gradient(var(--wash) 64px,transparent 170px),radial-gradient(var(--reach,62% 100%) at 50% 50%,var(--wash) 66%,#fff 125%)}
+.hm-band h1{max-width:18em;margin-inline:auto;font-size:clamp(34px,4.5vw,60px);font-weight:500;line-height:1.1;letter-spacing:-.02em;text-wrap:balance}
+.hm-band-sub{max-width:42em;margin:20px auto 0;font-size:clamp(16px,1.3vw,18px);line-height:1.55;text-wrap:pretty}
+.hm-band-sub a{text-decoration:underline;text-underline-offset:3px}
+.hm-crumbs{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px;margin-bottom:18px;font-size:14px}
+.hm-crumbs a:hover{text-decoration:underline;text-underline-offset:3px}
+.hm-band-meta{margin-top:18px;font-size:14px}
+.hm-acts-row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:28px}
+/* The first thing under a lifted band rests on it, like a sheet on a sill. */
+.hm-sheet{position:relative;z-index:1;margin-top:-88px;border-radius:20px;background:#fff;box-shadow:0 0 0 1px rgba(20,21,19,.05),0 40px 90px -50px rgba(20,21,19,.4);padding:clamp(20px,3.4vw,40px)}
+/* The page's measures: wide for cards and tables, narrow for reading. */
+.hm-wide{max-width:1140px;margin-inline:auto;padding-inline:20px}
+.hm-measure{max-width:760px;margin-inline:auto;padding-inline:20px}
+.hm-part{padding-top:clamp(72px,9vw,128px)}
+.hm-part>h2,.dv-split h2{font-size:clamp(30px,3.8vw,48px);font-weight:400;line-height:1.1;letter-spacing:-.02em;text-align:center;text-wrap:balance}
+/* A page with no light on it starts below the bar instead of under it. */
+.hm-plain{padding-top:calc(64px + clamp(40px,5vw,72px))}
+
+/* ── The last word on a page ─────────────────────────────────────────────── */
+.hm-end{position:relative;isolation:isolate;overflow:hidden;max-width:1100px;margin:clamp(80px,10vw,144px) auto 0;padding:clamp(52px,7vw,92px) 24px;border-radius:24px;color:#fff;text-align:center}
+.hm-end::before{content:"";position:absolute;inset:0;z-index:-1;mix-blend-mode:multiply;background:radial-gradient(var(--reach,60% 110%) at 50% 50%,var(--wash) 66%,#fff 125%)}
+.hm-end h2{font-size:clamp(28px,3.6vw,46px);font-weight:400;line-height:1.12;letter-spacing:-.02em;text-wrap:balance}
+.hm-end p{max-width:44em;margin:16px auto 0;text-wrap:pretty}
+.hm-end .dv-code{flex:0 0 min(520px,100%);margin:0 max(0px,50% - 260px) 8px}
+@media(max-width:1140px){.hm-end{margin-inline:20px}}
+
+/* ── A door: one card on the light ───────────────────────────────────────── */
+.hm-door{position:relative;isolation:isolate;min-height:calc(100svh - var(--eab-h,0px));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:56px 20px;background-color:#1d4a3a}
+.hm-door::before{content:"";position:absolute;inset:0;z-index:-1;mix-blend-mode:multiply;background:radial-gradient(420px 90% at 50% 40%,var(--wash) 50%,#fff)}
+.hm-door>.hm-brand{color:#fff;font-size:30px}
+.hm-door-card{width:min(460px,100%);padding:clamp(24px,5vw,36px);border-radius:18px;background:#fff;color:var(--ink);box-shadow:0 40px 90px -40px rgba(4,20,14,.7)}
+.hm-door-card :focus-visible{outline-color:var(--ink)!important}
+.hm-door-card h1{font-size:28px;font-weight:500;line-height:1.2;letter-spacing:-.02em}
+.hm-door-card>p{margin-top:10px;color:var(--mute)}
+.hm-door-card>.hm-btn{margin-top:22px;min-height:46px;background:var(--ink);color:#fff!important}
+
+.door-links{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:18px}
+.door-links a{text-decoration:underline;text-underline-offset:3px}
+
+/* ── A row that leads to a page, and questions ───────────────────────────── */
+.hm-story{display:grid;grid-template-columns:260px 1fr;gap:20px;margin-top:16px;padding:14px;border-radius:16px;background:#fff;box-shadow:0 0 0 1px var(--rule);transition:box-shadow .2s}
+h2+.hm-story{margin-top:40px}
+.hm-story:hover{box-shadow:0 0 0 1px #bfc1b7}
+.hm-story-art{display:flex;align-items:center;justify-content:center;gap:10px;min-height:156px;border-radius:9px;color:#fff;font-size:30px;font-weight:500;letter-spacing:-.035em}
+.hm-story-art{position:relative;isolation:isolate;overflow:hidden}
+.hm-story-art::before{content:"";position:absolute;inset:0;z-index:-1;mix-blend-mode:multiply;background:radial-gradient(farthest-side,var(--wash) 50%,#fff)}
+.hm-story-art svg{width:26px;height:26px}
+.hm-story-b{position:relative;display:flex;flex-direction:column;gap:6px;padding:6px 56px 6px 0}
+.hm-story-b b{font-size:24px;font-weight:400;line-height:1.25;letter-spacing:-.02em}
+.hm-story-b>span{color:var(--mute);font-size:15px}
+.hm-story-b i{position:absolute;right:4px;bottom:4px;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--rule)}
+.hm-story-b svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+.hm-faq{margin-top:32px}
+.hm-faq details{border-bottom:1px solid var(--rule)}
+.hm-faq summary{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 0;font-size:17px;cursor:pointer;list-style:none}
+.hm-faq summary::-webkit-details-marker{display:none}
+.hm-faq summary svg{flex:none;transition:rotate .25s}
+.hm-faq [open] summary svg{rotate:45deg}
+.hm-faq p{padding:0 40px 22px 0;color:var(--mute);text-wrap:pretty}
+
+
+/* ── Foot ────────────────────────────────────────────────────────────────── */
+.hm-foot{margin-top:clamp(88px,12vw,160px);overflow:hidden}
+.hm-foot-in{display:flex;justify-content:space-between;gap:16px 40px;flex-wrap:wrap;margin:0 var(--gut);padding:20px 0;border-top:1px solid var(--rule);font-size:15px;color:var(--mute)}
+.hm-foot nav,.hm-social{display:flex;flex-wrap:wrap;gap:2px 22px}
+.hm-foot a{padding:6px 0}
+.hm-foot a:hover{color:var(--ink)}
+.hm-foot-word{height:.72em;margin-top:clamp(24px,5vw,64px);font-size:clamp(120px,31vw,520px);font-weight:500;line-height:.92;letter-spacing:-.055em;text-align:center;background:url(/home/hero.webp) center 40%/cover text;color:transparent}
+
+
+@media(max-width:1000px){.hm-band,.hm-end{--reach:200% 200%}}
+@media(max-width:760px){
+  .hm-nav-in{gap:12px;padding:0 20px;height:58px}
+  .hm-nav-in>nav{display:none}
+  .hm-menu{display:block}
+  .hm-nav-in>.hm-btn{margin-left:auto}
+  .hm:has(.hm-hero .hm-brand) .hm-nav[data-on="light"] .hm-logo{width:auto;margin:0;opacity:0}
+  .hm-hero{--dim:170% 64%}
+  .hm h1 br,.hm-sub br{display:none}
+  .hm-story{grid-template-columns:1fr}.hm-story-b{padding-left:6px}
+  .hm-sheet{border-radius:16px}
+}
+@media(max-width:560px){.hm-form-more,.hm-form-full{display:none}.hm-form-short{display:inline}}
+@media(prefers-reduced-motion:reduce){
+  .hm *,.hm *::before,.hm *::after{animation:none!important;transition-duration:.01ms!important}
+}

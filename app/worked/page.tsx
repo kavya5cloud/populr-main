@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { Logo } from "@/app/components/home/Mark";
 import { workspaceId } from "@/lib/store";
 import BackLink from "@/app/components/BackLink";
 
@@ -69,7 +70,7 @@ export default function Worked() {
       <div className="worked">
         <div className="w-top">
           <BackLink />
-          <span className="w-wordmark">Populr.</span>
+          <Logo />
         </div>
 
         <h1>What actually worked</h1>

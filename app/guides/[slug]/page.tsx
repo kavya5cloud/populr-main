@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import Site, { Band, End, Story } from "@/app/components/home/Site";
 import { allGuides, guideBySlug, wordsIn, type Block, type Guide } from "@/lib/guides";
 import { SITE_NAME, url, OG_DEFAULTS } from "@/lib/seo";
+import { guideSilk, onDate } from "../look";
 
 // One guide.
 //
@@ -131,26 +132,18 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
   const others = allGuides().filter((g) => g.slug !== guide.slug).slice(0, 2);
 
   return (
-    <div className="landing">
+    <Site>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData(guide)) }}
       />
-      <article className="guide">
-        <nav className="g-crumbs" aria-label="Breadcrumb">
-          <Link href="/">Home</Link> <span aria-hidden="true">/</span> <Link href="/guides">Guides</Link>
-        </nav>
+      <main>
+        <article>
+        <Band silk={guideSilk(guide.slug)} title={guide.title} sub={guide.description} crumbs={[{ href: "/", label: "Home" }, { href: "/guides", label: "Guides" }]}>
+          <p className="hm-band-meta"><time dateTime={guide.published}>{onDate(guide.published)}</time>, {guide.readingMinutes} min read</p>
+        </Band>
 
-        <h1>{guide.title}</h1>
-        <p className="g-standfirst">{guide.description}</p>
-        <p className="g-meta">
-          <time dateTime={guide.published}>
-            {new Date(guide.published).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}
-          </time>
-          {" · "}{guide.readingMinutes} min read
-        </p>
-
-        <div className="g-body">
+        <div className="hm-measure g-body">
           <Blocks blocks={guide.blocks} />
 
           {guide.faq?.length ? (
@@ -167,24 +160,17 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
             </>
           ) : null}
         </div>
+        </article>
 
-        <aside className="g-next">
+        <aside className="hm-part hm-measure">
           <h2>Read next</h2>
-          <ul>
-            {others.map((g) => (
-              <li key={g.slug}>
-                <Link href={`/guides/${g.slug}`}>{g.title}</Link>
-                <span>{g.description}</span>
-              </li>
-            ))}
-          </ul>
+          {others.map((g) => <Story key={g.slug} href={`/guides/${g.slug}`} silk={guideSilk(g.slug)} title={g.title} sub={g.description} />)}
         </aside>
 
-        <div className="g-cta">
-          <p>Populr is an AI CMO for founders without a marketing hire. Paste your website and it builds the plan.</p>
-          <Link className="btn" href="/app">Try it free for 14 days</Link>
-        </div>
-      </article>
-    </div>
+        <End silk={guideSilk(guide.slug)} title="Rather have the marketing done?" sub="Populr is an AI CMO for founders without a marketing hire. Paste your website and it builds the plan.">
+          <a className="hm-btn" href="/app">Try it free for 14 days</a>
+        </End>
+      </main>
+    </Site>
   );
 }

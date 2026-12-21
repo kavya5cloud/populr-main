@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { issuerFor, redirectLabel } from "@/lib/oauth/core";
 import { checkAuthorize, type AuthorizeParams } from "@/lib/oauth/service";
 import { oauthStore } from "@/lib/oauth/store";
+import { Door } from "@/app/components/home/Site";
 import Consent from "./Consent";
 
 // /oauth/authorize — "Allow <editor> to use Populr?"
@@ -25,19 +26,16 @@ export default async function Authorize({ searchParams }: { searchParams: Promis
   if (!check.ok && "redirect" in check) redirect(check.redirect);
 
   return (
-    <div className="dv">
-      <main className="oa">
-        <a href="/" className="ck-logo">Populr<span>.</span></a>
+    <Door>
         {!check.ok ? (
           <section className="oa-card">
             <h1>This connection can&apos;t continue</h1>
             <p className="oa-lead">{check.show}</p>
-            <a className="ck-btn" href="/developers/docs#connect">Setup guide</a>
+            <a className="hm-btn" href="/developers/docs#connect">Setup guide</a>
           </section>
         ) : (
           <Consent clientName={check.client.name} returnsTo={redirectLabel(check.redirectUri)} params={params} />
         )}
-      </main>
-    </div>
+    </Door>
   );
 }

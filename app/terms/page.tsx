@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Site from "../components/home/Site";
 
 export const metadata: Metadata = {
   // Brand is appended by the root layout's title template — repeating it here
@@ -12,12 +13,8 @@ export const metadata: Metadata = {
 
 export default function Terms() {
   return (
-    <div className="legal">
-      <div className="legal-top">
-        <a href="/">← Populr</a>
-        <span className="legal-wordmark">Populr.</span>
-      </div>
-
+    <Site first="paper">
+    <main className="legal hm-plain">
       <h1>Terms of Service</h1>
       <div className="updated">Last updated: 13 July 2026</div>
 
@@ -102,12 +99,7 @@ export default function Terms() {
 
       <h2>12. Contact</h2>
       <p>Questions about these Terms? Email <a href="mailto:team@trypopulr.in">team@trypopulr.in</a>.</p>
-
-      <div className="legal-foot">
-        <a href="/">Home</a>
-        <a href="/privacy">Privacy Policy</a>
-        <a href="mailto:team@trypopulr.in">Contact</a>
-      </div>
-    </div>
+    </main>
+    </Site>
   );
 }

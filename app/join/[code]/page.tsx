@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { normalizeCode, REFERRALS_PER_REWARD, REWARD_DAYS } from "@/lib/referrals";
+import { Door } from "@/app/components/home/Site";
 import JoinForm from "./JoinForm";
 
 // The page a referral link opens.
@@ -31,12 +32,9 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
   if (!code) redirect("/app");
 
   return (
-    <div className="join-page">
-      <main className="join-card">
-        <span className="join-brand">Populr<span className="join-acc">.</span></span>
-
-        <h1>You&apos;ve been invited.</h1>
-        <p className="join-lede">
+    <Door>
+        <h1>You&apos;ve been invited</h1>
+        <p>
           Create your account and Populr starts running your marketing — writing posts,
           scheduling them, and sending you only what needs a decision.
         </p>
@@ -49,7 +47,6 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
         </div>
 
         <JoinForm code={code} />
-      </main>
-    </div>
+    </Door>
   );
 }

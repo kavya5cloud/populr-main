@@ -30,8 +30,8 @@ export function CheckForm({ initial = "", cta = "Check my site" }: { initial?: s
   return (
     <form className="ck-form" onSubmit={submit}>
       <div className="ck-field">
-        <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="yourbusiness.com" aria-label="Website address" inputMode="url" autoComplete="url" spellCheck={false} disabled={busy} />
-        <button type="submit" disabled={busy || !url.trim()}>{busy ? "Checking…" : cta}</button>
+        <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="yourbusiness.com" aria-label="Website address" inputMode="url" autoComplete="url" spellCheck={false} required disabled={busy} />
+        <button type="submit" disabled={busy}>{busy ? "Checking…" : cta}</button>
       </div>
       {busy && <p className="ck-hint" role="status">Reading the page, robots.txt, llms.txt and sitemap — about ten seconds.</p>}
       {error && <p className="ck-error" role="alert">{error}</p>}
@@ -45,7 +45,7 @@ export function RunCheck({ domain, label = "Run the check" }: { domain: string; 
   const [error, setError] = useState<string | null>(null);
   return (
     <div className="ck-run">
-      <button className="ck-btn" disabled={busy} onClick={async () => {
+      <button className="hm-btn" disabled={busy} onClick={async () => {
         setBusy(true); setError(null);
         const r = await runCheck(domain);
         if (r.domain) router.refresh(); else setError(r.error ?? "The check failed.");
@@ -67,7 +67,8 @@ export function ShareBar({ domain, score }: { domain: string; score: number }) {
     { name: "WhatsApp", href: `https://wa.me/?text=${enc(`${text} ${link}`)}` },
   ];
   return (
-    <div className="ck-share" aria-label="Share this result">
+    <div className="ck-share">
+      <span>Share</span>
       {targets.map((t) => <a key={t.name} href={t.href} target="_blank" rel="noopener noreferrer">{t.name}</a>)}
       <button onClick={() => navigator.clipboard?.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); })}>{copied ? "Copied" : "Copy link"}</button>
     </div>

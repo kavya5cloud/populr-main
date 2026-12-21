@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Logo } from "@/app/components/home/Mark";
 import { humanError, humanThrow } from "@/lib/ui/errors";
 import { workspaceId } from "@/lib/store";
 import {
@@ -41,7 +42,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <div className="asst-wrap">
         <div className="asst-top">
           <BackLink />
-          <span className="app-wordmark">Populr.</span>
+          <Logo />
         </div>
         {children}
       </div>

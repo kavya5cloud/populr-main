@@ -19,7 +19,6 @@ export type LandingCopy = {
   name: string;
   title: string;
   description: string;
-  eyebrow: string;
   h1: string;
   h1Tail: string;
   sub: string;
@@ -28,7 +27,6 @@ export type LandingCopy = {
   ctaShort: string;
   under: string;
   nav: { how: string; pricing: string; start: string };
-  tags: [string, string, string];
   howTitle: string;
   steps: [{ t: string; d: string }, { t: string; d: string }, { t: string; d: string }];
   languagesLine: string;
@@ -47,13 +45,11 @@ export const LANDING: Record<LandingLocale, LandingCopy> = {
     hreflang: "hi-IN", name: "हिन्दी",
     title: "Populr — आपका AI CMO, हिन्दी में",
     description: "Populr आपकी वेबसाइट पढ़ता है, तय करता है कि कौन-सी मार्केटिंग करने लायक है, और उसे हिन्दी समेत 32 भाषाओं में करता है। 14 दिन मुफ़्त।",
-    eyebrow: "अभी अर्ली एक्सेस में",
     h1: "आपका AI CMO।", h1Tail: "यह तय करता है कि क्या करने लायक है — फिर उसे करता है।",
     sub: "अपनी वेबसाइट का पता डालिए। Populr उसे पढ़ता है, आपकी पहचान समझता है और आज की योजना बनाता है — और बताता है कि उसने क्या करने से मना किया।",
     placeholder: "aapkadukaan.in", cta: "मेरी साइट जाँचें", ctaShort: "जाँचें",
     under: "14 दिन मुफ़्त · कार्ड नहीं चाहिए · ज़रूरी हर चीज़ आपकी मंज़ूरी से",
     nav: { how: "कैसे काम करता है", pricing: "क़ीमत", start: "मुफ़्त शुरू करें" },
-    tags: ["आपकी साइट पढ़ता है", "तय करता है", "फिर हर दिन करता है"],
     howTitle: "यह कैसे काम करता है",
     steps: [
       { t: "पढ़ता है", d: "आपकी वेबसाइट, आपके ग्राहक और इस हफ़्ते आपके बाज़ार में क्या चल रहा है।" },
@@ -75,13 +71,11 @@ export const LANDING: Record<LandingLocale, LandingCopy> = {
     hreflang: "mr-IN", name: "मराठी",
     title: "Populr — तुमचा AI CMO, मराठीत",
     description: "Populr तुमची वेबसाइट वाचतो, कोणती मार्केटिंग करण्यासारखी आहे ते ठरवतो, आणि ती मराठीसह 32 भाषांमध्ये करतो. 14 दिवस मोफत.",
-    eyebrow: "सध्या अर्ली ॲक्सेसमध्ये",
     h1: "तुमचा AI CMO.", h1Tail: "काय करण्यासारखं आहे ते तो ठरवतो — आणि मग ते करतो.",
     sub: "तुमच्या वेबसाइटचा पत्ता टाका. Populr ती वाचतो, तुमची ओळख समजून घेतो आणि आजची योजना तयार करतो — आणि त्याने काय करायला नकार दिला तेही सांगतो.",
     placeholder: "tumchidukan.in", cta: "माझी साइट तपासा", ctaShort: "तपासा",
     under: "14 दिवस मोफत · कार्ड नको · महत्त्वाचं सगळं तुमच्या मंजुरीनं",
     nav: { how: "कसं काम करतं", pricing: "किंमत", start: "मोफत सुरू करा" },
-    tags: ["तुमची साइट वाचतो", "ठरवतो", "मग रोज करतो"],
     howTitle: "हे कसं काम करतं",
     steps: [
       { t: "वाचतो", d: "तुमची वेबसाइट, तुमचे ग्राहक आणि या आठवड्यात तुमच्या बाजारात काय चाललं आहे." },
@@ -103,13 +97,11 @@ export const LANDING: Record<LandingLocale, LandingCopy> = {
     hreflang: "fr", name: "Français",
     title: "Populr — votre directeur marketing IA",
     description: "Populr lit votre site, décide quel marketing vaut la peine d'être fait, puis le fait — en français et dans 31 autres langues. 14 jours offerts.",
-    eyebrow: "En accès anticipé",
     h1: "Votre CMO IA.", h1Tail: "Il décide de ce qui vaut la peine d'être fait, puis il le fait.",
     sub: "Saisissez l'adresse de votre site. Populr le lit, comprend votre positionnement et prépare le plan du jour — et vous dit ce qu'il a refusé de faire.",
     placeholder: "votreentreprise.fr", cta: "Analyser mon site", ctaShort: "Analyser",
     under: "14 jours offerts · sans carte · vous validez tout ce qui compte",
     nav: { how: "Fonctionnement", pricing: "Tarif", start: "Essai gratuit" },
-    tags: ["Lit votre site", "Décide", "Puis agit, chaque jour"],
     howTitle: "Comment ça marche",
     steps: [
       { t: "Il lit", d: "Votre site, vos clients et ce qui se passe cette semaine sur votre marché." },
@@ -131,13 +123,11 @@ export const LANDING: Record<LandingLocale, LandingCopy> = {
     hreflang: "de", name: "Deutsch",
     title: "Populr — Ihr KI-Marketingchef",
     description: "Populr liest Ihre Website, entscheidet, welches Marketing sich lohnt, und setzt es um — auf Deutsch und in 31 weiteren Sprachen. 14 Tage kostenlos.",
-    eyebrow: "Jetzt im Early Access",
     h1: "Ihr KI-CMO.", h1Tail: "Er entscheidet, was sich lohnt — und setzt es dann um.",
     sub: "Geben Sie Ihre Website ein. Populr liest sie, versteht Ihre Positionierung und erstellt den Plan für heute — und sagt Ihnen, was es bewusst nicht tut.",
     placeholder: "ihrefirma.de", cta: "Website prüfen", ctaShort: "Prüfen",
     under: "14 Tage kostenlos · keine Karte · Wichtiges geben Sie selbst frei",
     nav: { how: "So funktioniert's", pricing: "Preis", start: "Kostenlos starten" },
-    tags: ["Liest Ihre Website", "Entscheidet", "Und handelt, jeden Tag"],
     howTitle: "So funktioniert es",
     steps: [
       { t: "Lesen", d: "Ihre Website, Ihre Kunden und was diese Woche in Ihrem Markt passiert." },
@@ -159,13 +149,11 @@ export const LANDING: Record<LandingLocale, LandingCopy> = {
     hreflang: "es", name: "Español",
     title: "Populr — tu director de marketing con IA",
     description: "Populr lee tu web, decide qué marketing merece la pena y lo hace — en español y en otros 31 idiomas. 14 días gratis.",
-    eyebrow: "Ya en acceso anticipado",
     h1: "Tu CMO con IA.", h1Tail: "Decide qué merece la pena hacer y luego lo hace.",
     sub: "Escribe la dirección de tu web. Populr la lee, entiende tu posicionamiento y prepara el plan de hoy — y te dice qué ha decidido no hacer.",
     placeholder: "tuempresa.es", cta: "Analizar mi web", ctaShort: "Analizar",
     under: "14 días gratis · sin tarjeta · tú apruebas todo lo importante",
     nav: { how: "Cómo funciona", pricing: "Precio", start: "Empieza gratis" },
-    tags: ["Lee tu web", "Decide", "Y actúa, cada día"],
     howTitle: "Cómo funciona",
     steps: [
       { t: "Lee", d: "Tu web, tus clientes y lo que está pasando esta semana en tu mercado." },
@@ -187,13 +175,11 @@ export const LANDING: Record<LandingLocale, LandingCopy> = {
     hreflang: "pt", name: "Português",
     title: "Populr — o seu diretor de marketing com IA",
     description: "O Populr lê o seu site, decide que marketing vale a pena e faz — em português e em mais 31 idiomas. 14 dias grátis.",
-    eyebrow: "Em acesso antecipado",
     h1: "O seu CMO com IA.", h1Tail: "Decide o que vale a pena fazer — e depois faz.",
     sub: "Escreva o endereço do seu site. O Populr lê-o, percebe o seu posicionamento e prepara o plano de hoje — e diz-lhe o que decidiu não fazer.",
     placeholder: "suaempresa.pt", cta: "Analisar o meu site", ctaShort: "Analisar",
     under: "14 dias grátis · sem cartão · aprova tudo o que importa",
     nav: { how: "Como funciona", pricing: "Preço", start: "Começar grátis" },
-    tags: ["Lê o seu site", "Decide", "E age, todos os dias"],
     howTitle: "Como funciona",
     steps: [
       { t: "Lê", d: "O seu site, os seus clientes e o que está a acontecer esta semana no seu mercado." },
@@ -215,13 +201,11 @@ export const LANDING: Record<LandingLocale, LandingCopy> = {
     hreflang: "it", name: "Italiano",
     title: "Populr — il tuo direttore marketing con IA",
     description: "Populr legge il tuo sito, decide quale marketing vale la pena fare e lo fa — in italiano e in altre 31 lingue. 14 giorni gratis.",
-    eyebrow: "Ora in accesso anticipato",
     h1: "Il tuo CMO con IA.", h1Tail: "Decide cosa vale la pena fare, poi lo fa.",
     sub: "Inserisci l'indirizzo del tuo sito. Populr lo legge, capisce il tuo posizionamento e prepara il piano di oggi — e ti dice cosa ha scelto di non fare.",
     placeholder: "latuaazienda.it", cta: "Analizza il mio sito", ctaShort: "Analizza",
     under: "14 giorni gratis · nessuna carta · approvi tu tutto ciò che conta",
     nav: { how: "Come funziona", pricing: "Prezzo", start: "Inizia gratis" },
-    tags: ["Legge il tuo sito", "Decide", "E agisce, ogni giorno"],
     howTitle: "Come funziona",
     steps: [
       { t: "Legge", d: "Il tuo sito, i tuoi clienti e quello che succede questa settimana nel tuo mercato." },
@@ -243,13 +227,11 @@ export const LANDING: Record<LandingLocale, LandingCopy> = {
     hreflang: "nl", name: "Nederlands",
     title: "Populr — jouw AI-marketingdirecteur",
     description: "Populr leest je website, bepaalt welke marketing de moeite waard is en voert die uit — in het Nederlands en 31 andere talen. 14 dagen gratis.",
-    eyebrow: "Nu in early access",
     h1: "Jouw AI-CMO.", h1Tail: "Hij bepaalt wat de moeite waard is — en doet het dan.",
     sub: "Vul je website in. Populr leest hem, begrijpt je positionering en maakt het plan voor vandaag — en vertelt je wat hij bewust niet doet.",
     placeholder: "jouwbedrijf.nl", cta: "Analyseer mijn site", ctaShort: "Analyseer",
     under: "14 dagen gratis · geen creditcard · jij keurt alles goed wat ertoe doet",
     nav: { how: "Hoe het werkt", pricing: "Prijs", start: "Gratis starten" },
-    tags: ["Leest je site", "Beslist", "En doet het, elke dag"],
     howTitle: "Hoe het werkt",
     steps: [
       { t: "Lezen", d: "Je website, je klanten en wat er deze week in je markt gebeurt." },
@@ -271,13 +253,11 @@ export const LANDING: Record<LandingLocale, LandingCopy> = {
     hreflang: "pl", name: "Polski",
     title: "Populr — Twój dyrektor marketingu z AI",
     description: "Populr czyta Twoją stronę, decyduje, który marketing ma sens, i go realizuje — po polsku i w 31 innych językach. 14 dni za darmo.",
-    eyebrow: "Teraz we wczesnym dostępie",
     h1: "Twój CMO z AI.", h1Tail: "Decyduje, co warto zrobić — a potem to robi.",
     sub: "Wpisz adres swojej strony. Populr ją przeczyta, zrozumie Twoje pozycjonowanie i przygotuje plan na dziś — i powie, czego postanowił nie robić.",
     placeholder: "twojafirma.pl", cta: "Przeanalizuj moją stronę", ctaShort: "Analizuj",
     under: "14 dni za darmo · bez karty · wszystko, co ważne, zatwierdzasz Ty",
     nav: { how: "Jak to działa", pricing: "Cena", start: "Zacznij za darmo" },
-    tags: ["Czyta Twoją stronę", "Decyduje", "I działa, codziennie"],
     howTitle: "Jak to działa",
     steps: [
       { t: "Czyta", d: "Twoją stronę, Twoich klientów i to, co dzieje się w tym tygodniu na Twoim rynku." },

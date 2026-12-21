@@ -39,8 +39,8 @@ export default function CrawlerChecker() {
     <div className="tl-tool">
       <form className="ck-form" onSubmit={run}>
         <div className="ck-field">
-          <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="yourbusiness.com" aria-label="Website address" inputMode="url" autoComplete="url" spellCheck={false} disabled={busy} />
-          <button type="submit" disabled={busy || !site.trim()}>{busy ? "Checking…" : "Check crawlers"}</button>
+          <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="yourbusiness.com" aria-label="Website address" inputMode="url" autoComplete="url" spellCheck={false} required disabled={busy} />
+          <button type="submit" disabled={busy}>{busy ? "Checking…" : "Check crawlers"}</button>
         </div>
         <label className="tl-inline">Page to test <input value={path} onChange={(e) => setPath(e.target.value)} aria-label="Page path" spellCheck={false} /></label>
         {error && <p className="ck-error" role="alert">{error}</p>}

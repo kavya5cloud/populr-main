@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { Logo } from "@/app/components/home/Mark";
 import Billing from "@/app/components/Billing";
 
 type Me = {
@@ -67,7 +68,7 @@ export default function Account() {
       <div className="acct">
         <div className="acct-top">
           <a href="/app" className="acct-back">← back to app</a>
-          <span className="app-wordmark">Populr.</span>
+          <Logo />
         </div>
 
         {me && !me.user && (

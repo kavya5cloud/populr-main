@@ -1,5 +1,8 @@
 "use client";
 import HomeHero from "./HomeHero";
+import Mark, { Logo } from "@/app/components/home/Mark";
+import LightField from "@/app/components/home/LightField";
+import "@/app/components/home/site.css";
 import { FEED_SLOT_MS, feedIsFresh } from "@/lib/agent-feed";
 import AccountConnections from "@/app/components/AccountConnections";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -135,7 +138,6 @@ export default function AppPage() {
 
   const tlogRef = useRef<HTMLDivElement>(null);
   const chatBodyRef = useRef<HTMLDivElement>(null);
-  const dotsRef = useRef<HTMLCanvasElement>(null);
   const hydrated = useRef(false);
 
   const showToast = (m: string) => { setToast(m); setTimeout(() => setToast(""), 2600); };
@@ -390,37 +392,6 @@ export default function AppPage() {
     const s: Saved = { url, profile, competitors, chat, drafts, feed, feedAt, docs: docCache, estTraffic, gscSite, recIds };
     saveState(s);
   }, [url, profile, competitors, chat, drafts, feed, feedAt, docCache, estTraffic, entered, demo, gscSite, recIds]);
-
-  /* ---- onboarding dot canvas ---- */
-  useEffect(() => {
-    if (entered) return;
-    const dcv = dotsRef.current;
-    if (!dcv) return;
-    const dg = dcv.getContext("2d")!;
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let DW = 0, DH = 0, GAP = 0, pts: { x: number; y: number; ph: number }[] = [], raf = 0;
-    const dsize = () => {
-      if (!dcv.parentElement) return;
-      const r = dcv.parentElement.getBoundingClientRect();
-      DW = dcv.width = r.width * devicePixelRatio; DH = dcv.height = r.height * devicePixelRatio;
-      dcv.style.width = r.width + "px"; dcv.style.height = r.height + "px";
-      GAP = 26 * devicePixelRatio; pts = [];
-      for (let y = GAP / 2; y < DH; y += GAP) for (let x = GAP / 2; x < DW; x += GAP) pts.push({ x, y, ph: x * 0.011 + y * 0.017 });
-    };
-    const ddraw = (t: number) => {
-      dg.clearRect(0, 0, DW, DH); const tt = t * 0.00028;
-      for (const d of pts) {
-        const w = Math.sin(d.x * 0.0016 + d.y * 0.0011 + tt * 2 + d.ph) * 0.5 + 0.5;
-        const w2 = Math.sin(d.y * 0.002 - tt * 1.4) * 0.5 + 0.5; const b = w * 0.7 + w2 * 0.3;
-        const a = 0.03 + b * 0.1, s = (1.1 + b * 1.9) * devicePixelRatio;
-        dg.fillStyle = `rgba(250,250,250,${a.toFixed(3)})`; dg.fillRect(d.x - s / 2, d.y - s / 2, s, s);
-      }
-      if (!reduce) raf = requestAnimationFrame(ddraw);
-    };
-    dsize(); addEventListener("resize", dsize);
-    if (reduce) ddraw(0); else raf = requestAnimationFrame(ddraw);
-    return () => { cancelAnimationFrame(raf); removeEventListener("resize", dsize); };
-  }, [entered]);
 
   /* ---- terminal strip stream on enter ---- */
   useEffect(() => {
@@ -952,17 +923,17 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
     return (
       <div className="appui">
         {accountsEnabled && !authUser && (
-          <button className="authbtn" style={{ position: "fixed", top: 16, right: 16, zIndex: 5 }} onClick={() => setAuthOpen(true)}>Sign in</button>
+          <button className="authbtn ob-auth" onClick={() => setAuthOpen(true)}>Sign in</button>
         )}
         {authUser && (
-          <span className="who" style={{ position: "fixed", top: 18, right: 18, zIndex: 5 }}><span className="whoemail">{authUser}</span><button className="lo" onClick={logout}>logout</button></span>
+          <span className="who ob-auth"><span className="whoemail">{authUser}</span><button className="lo" onClick={logout}>logout</button></span>
         )}
         {authOpen && <AuthModal onClose={() => setAuthOpen(false)} />}
         {planStrip}
-        <div className="onboard">
-          <canvas className="dots" ref={dotsRef} aria-hidden="true" />
+        <div className="onboard hm-hero">
+          <LightField />
           <div className="ob-in">
-            <span className="app-wordmark app-wordmark-lg">Populr.</span>
+            <a href="/" className="hm-brand" aria-label="Populr home"><Mark />Populr</a>
             <h1>What are we growing?</h1>
             <p className="s">
               {source === "website"
@@ -985,7 +956,7 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
                 autoComplete="off"
                 spellCheck={false}
               />
-              <button className="go" onClick={() => analyze()} disabled={progress >= 0}>Analyze →</button>
+              <button className="go" onClick={() => analyze()} disabled={progress >= 0}>Analyze</button>
             </div>
             {source !== "website" && (
               <div className="urlbox src-desc">
@@ -1041,7 +1012,7 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
       <div className={"appshell" + (termCollapsed ? " term-collapsed" : "")}>
         <div className="topbar">
           <div className="tb-l">
-            <span className="app-wordmark">Populr.</span>
+            <Logo />
             <span className="sep">·</span>
             <span className="mono" style={{ fontSize: 11, color: "var(--dim)" }}>{profile?.name ? `${profile.name} · AI CMO` : hostOf(url) ? `${hostOf(url)} · AI CMO` : "AI CMO Terminal"}</span>
           </div>
@@ -1558,7 +1529,7 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
       {mustSignIn && !authOpen && (
         <div className="trial-lock">
           <div className="trial-lock-card">
-            <span className="app-wordmark app-wordmark-lg">Populr.</span>
+            <Logo large />
             <h2>Sign in to continue</h2>
             <p>Create a free account to save your analysis and keep using Populr. Your work carries over.</p>
             <button className="acct-btn pri" style={{ marginTop: 18 }} onClick={() => setAuthOpen(true)}>Sign in / Create account</button>
@@ -1578,7 +1549,7 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
       )}
       {planOpen && (() => {
         const sched = channelSchedule();
-        const chColor = (ch: string) => AGENTS.find((a) => a.id === ch)?.color || "#CDA6F2";
+        const chColor = (ch: string) => AGENTS.find((a) => a.id === ch)?.color || "#2f6a4c";
         const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
         const today = new Date();
         const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(today.getDate() + i); return d; });

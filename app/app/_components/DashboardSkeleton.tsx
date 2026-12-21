@@ -1,5 +1,6 @@
 "use client";
 
+import { Logo } from "@/app/components/home/Mark";
 // The dashboard, before it has anything to show.
 //
 // Analysis takes ten to twenty seconds: the profile has to come back before the feed can be
@@ -50,7 +51,7 @@ export default function DashboardSkeleton({ steps, progress }: { steps: string[]
     <div className="appshell skl-shell" aria-busy="true">
       <div className="topbar">
         <div className="tb-l">
-          <span className="app-wordmark">Populr.</span>
+          <Logo />
           <span className="sep">·</span>
           <span className="mono" style={{ fontSize: 11, color: "var(--dim)" }}>reading your site…</span>
         </div>

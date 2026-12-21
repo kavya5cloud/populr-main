@@ -84,8 +84,8 @@ export default function PreviewChecker() {
     <div className="tl-tool">
       <form className="ck-form" onSubmit={run}>
         <div className="ck-field">
-          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="yourbusiness.com/menu" aria-label="Page address" inputMode="url" autoComplete="url" spellCheck={false} disabled={busy} />
-          <button type="submit" disabled={busy || !url.trim()}>{busy ? "Checking…" : "Check preview"}</button>
+          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="yourbusiness.com/menu" aria-label="Page address" inputMode="url" autoComplete="url" spellCheck={false} required disabled={busy} />
+          <button type="submit" disabled={busy}>{busy ? "Checking…" : "Check preview"}</button>
         </div>
         {error && <p className="ck-error" role="alert">{error}</p>}
       </form>

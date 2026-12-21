@@ -1,556 +1,179 @@
-"use client";
+import HeroCheck from "./components/HeroCheck";
 import HeroDemo from "./components/HeroDemo";
-import { HeroCheckCard, useHeroCheck } from "./components/HeroCheck";
-import { useEffect, useRef } from "react";
-import { captureReferral } from "@/lib/referral-client";
-// Counted from the real tables rather than typed in. The first version of this section
-// said 31 languages when there were 32 — a number on a landing page is a claim, and a
-// hardcoded one is a claim with an expiry date nobody sees pass.
+import Icon from "./components/Icon";
+import LightField from "./components/home/LightField";
+import Mark from "./components/home/Mark";
+import Site, { Story } from "./components/home/Site";
+import Stages from "./components/home/Stages";
+import Wall from "./components/home/Wall";
+import { STAGES } from "./components/home/windows";
+import "./components/home/home.css";
+// Counted from the real tables rather than typed in. An earlier version of this page said 31
+// languages when there were 32: a number on a landing page is a claim, and a hardcoded one is
+// a claim with an expiry date nobody sees pass.
 import { LANGUAGE_CODES } from "@/lib/i18n/languages";
 import { EMITTED_REFUSAL_REASONS } from "@/lib/refusals/types";
 import { FREE_AI_ACTIONS, PRICE, TRIAL_DAYS, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
+import { STUDY_PATH, studyStats } from "@/lib/research/ai-crawlers-india";
 
 const INDIAN_LANGUAGES = LANGUAGE_CODES.filter((c) => c.endsWith("-IN")).length;
+const WORDS = ["no", "one", "two", "three", "four", "five", "six"];
+const REASONS = WORDS[EMITTED_REFUSAL_REASONS.length] ?? String(EMITTED_REFUSAL_REASONS.length);
+const STUDIED = studyStats().total;
 
-/**
- * The team, as a studio would list it.
- *
- * Was thirteen flip cards with brand-coloured icons — Reddit, Hacker News, a Link Broker,
- * a UGC Videos agent — which reads as a trading-card set rather than a marketing team, and
- * two of them sold work this product cannot do. An agency's site does not enumerate its
- * staff; it says what it takes responsibility for.
- *
- * Four, because that is what the product genuinely does end to end today. No video, no
- * clips: nothing here renders a file, and a role named for an output we cannot produce is
- * the most expensive line on the page.
- */
-const TEAM: { role: string; does: string }[] = [
-  { role: "Strategy", does: "Reads the site, the analytics and the search data, then decides what the week is for." },
-  { role: "Editorial", does: "Writes the posts and pages in your voice, and rejects its own drafts before you see them." },
-  { role: "Search", does: "Finds the terms worth winning, and says plainly which ones are already lost." },
-  { role: "Publishing", does: "Sends approved work through your own accounts, at the hour it is most likely to be read." },
-];
+// Four, not five. Content strategy is not one of them yet, and listing a file that does not
+// exist is the kind of small lie that costs a customer the first time they click it.
+const DOCUMENTS = ["product-information.md", "competitor-analysis.md", "brand-voice.md", "marketing-strategy.md"];
 
-// What a daily run decides, shown as the product shows it.
-//
-// This replaced a fake terminal that typed itself out character by character. The terminal
-// was a costume: Populr has no command line, so the one thing the hero demonstrated was
-// something the product does not do. Worse, the format put the interesting part — the
-// reason a task was skipped — in a trailing `# comment`, which is where the eye goes last.
-//
-// The frame below shows the same decisions as rows, which is the shape the dashboard
-// actually uses. `verdict` drives the styling; nothing here is styled by hand.
-const PLAN_ROWS: { verdict: "skip" | "do"; task: string; why: string }[] = [
-  { verdict: "skip", task: 'Write 4 articles for "best crm"', why: "Won't rank — three incumbents own the page one" },
-  { verdict: "skip", task: "Daily LinkedIn posts", why: "Your buyers aren't reading LinkedIn this week" },
-  { verdict: "skip", task: "Reply to 14 Reddit threads", why: "11 are low-intent — 3 are queued instead" },
-  { verdict: "do", task: "Fix the pricing page", why: "61% bounce within 9 seconds. Draft attached." },
+// Two kinds of access, kept apart because running them together would overstate what Populr
+// does. Reading is one-way. Publishing goes through an account the customer connects.
+const READS = ["Your website", "Google Analytics 4", "Search Console", "Instagram", "LinkedIn", "X", "YouTube", "Google Business Profile"];
+const PUBLISHES = ["LinkedIn", "Instagram", "Facebook Pages", "X", "Threads", "Pinterest"];
+
+const FAQ = [
+  { q: "Is the site check really free?", a: "Yes. No sign-up and no email. It runs 14 checks on your home page, robots.txt, llms.txt and sitemap, and says what it found on each one." },
+  { q: "Does Populr publish anything without asking me?", a: "Posts wait for your approval unless you choose to let them go out on their own. Automatic SEO fixes are off until you turn them on, and each one is listed with an undo." },
+  { q: "How do the SEO fixes reach my site?", a: "Through one line you paste into your site, with steps for WordPress, Shopify, Wix, Squarespace and Webflow. If you have a developer, Populr can work from their code editor instead." },
+  { q: "What does it turn down?", a: "Work that won't pay off: a channel your buyers don't use, a thread where nobody is looking to buy, a claim there is no evidence for. Every refusal keeps its reason, so you can check later whether it was right." },
+  { q: "Which languages does it write in?", a: `${LANGUAGE_CODES.length}, and ${INDIAN_LANGUAGES} of them are Indian. It writes in the language directly instead of translating from English.` },
+  { q: "Do I need to know marketing?", a: "No. Paste your website's address. Populr tells you what to do, and why." },
+  { q: "What happens when the trial ends?", a: `You move to the free plan: one site and ${FREE_AI_ACTIONS} AI actions a month. You never enter a card to start, so nothing is charged unless you subscribe.` },
 ];
+const FAQ_LD = {
+  "@context": "https://schema.org", "@type": "FAQPage",
+  mainEntity: FAQ.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+};
 
 export default function Landing() {
-  // A referral link lands here. Store the code straight away — the account may not be
-  // created until several screens later, long after the URL has changed.
-  useEffect(() => { captureReferral(window.location.search); }, []);
-
-  const dotsRef = useRef<HTMLCanvasElement>(null);
-  const heroInput = useRef<HTMLInputElement>(null);
-  const heroCheck = useHeroCheck();
-  useEffect(() => {
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    // The typewriter that used to run here is gone with the terminal. It wrote through
-    // innerHTML with a hand-rolled escaper, held a timeout chain no cleanup ever cancelled,
-    // and delayed the hero's most concrete content by four seconds. The frame renders as
-    // markup now, so React owns it and there is nothing to tear down.
-
-    const dcv = dotsRef.current;
-    if (!dcv) return;
-    // `alpha: false` is wrong here — the dots sit over the mesh — but telling the browser
-    // reads are rare lets it keep the surface on the GPU.
-    const dg = dcv.getContext("2d", { desynchronized: true })!;
-
-    // Decoration must never cost the field its smoothness.
-    //
-    // This drew ~760 dots a frame at 60fps, each one assigning fillStyle a freshly built
-    // `rgba(...)` string — 760 allocations and 760 colour parses per frame, on top of
-    // clearing two million pixels. On a mid-range Android that is enough main-thread work
-    // to make typing in the hero input stutter, which is exactly what it did. The input is
-    // the product's first interaction; a background shimmer does not get to degrade it.
-    //
-    // Four changes, none of them visible: cap the pixel ratio, halve the frame rate, group
-    // the fills by opacity, and stop entirely when nobody can see it.
-    const DPR = Math.min(devicePixelRatio || 1, 2);
-    /** A slow shimmer gains nothing from 60fps and costs twice the work. */
-    const FRAME_MS = 1000 / 30;
-    /** Opacity buckets. fillStyle is set once per bucket instead of once per dot. */
-    const STEPS = 10;
-
-    let DW = 0, DH = 0, GAP = 0, dots: { x: number; y: number; ph: number }[] = [], raf = 0;
-    let last = 0, visible = true;
-    const buckets: { x: number; y: number; s: number }[][] = Array.from({ length: STEPS }, () => []);
-
-    const dsize = () => {
-      if (!dcv.parentElement) return;
-      const r = dcv.parentElement.getBoundingClientRect();
-      DW = dcv.width = r.width * DPR;
-      DH = dcv.height = r.height * DPR;
-      GAP = 26 * DPR;
-      dots = [];
-      for (let y = GAP / 2; y < DH; y += GAP)
-        for (let x = GAP / 2; x < DW; x += GAP) dots.push({ x, y, ph: x * 0.011 + y * 0.017 });
-    };
-
-    const paint = (t: number) => {
-      dg.clearRect(0, 0, DW, DH);
-      const tt = t * 0.00028;
-      for (const b of buckets) b.length = 0;
-      for (const d of dots) {
-        const w = Math.sin(d.x * 0.0016 + d.y * 0.0011 + tt * 2 + d.ph) * 0.5 + 0.5;
-        const w2 = Math.sin(d.y * 0.002 - tt * 1.4) * 0.5 + 0.5;
-        const b = w * 0.7 + w2 * 0.3;
-        const s = (1.1 + b * 1.9) * DPR;
-        // Quantised, not rounded to a colour string: the difference between 0.031 and 0.034
-        // opacity on a 2px dot is not perceivable, and pretending it is costs a parse.
-        const step = Math.min(STEPS - 1, (b * STEPS) | 0);
-        buckets[step].push({ x: d.x - s / 2, y: d.y - s / 2, s });
-      }
-      for (let i = 0; i < STEPS; i++) {
-        const list = buckets[i];
-        if (!list.length) continue;
-        dg.fillStyle = `rgba(250,250,250,${(0.03 + (i / STEPS) * 0.1).toFixed(3)})`;
-        for (const r of list) dg.fillRect(r.x, r.y, r.s, r.s);
-      }
-    };
-
-    const ddraw = (t: number) => {
-      raf = requestAnimationFrame(ddraw);
-      if (!visible || t - last < FRAME_MS) return;
-      last = t;
-      paint(t);
-    };
-
-    dsize();
-    addEventListener("resize", dsize);
-
-    // Scrolled past, or the tab is in the background: the loop keeps being scheduled but
-    // paints nothing. A canvas animating under content nobody is looking at is pure cost.
-    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; }, { threshold: 0 });
-    io.observe(dcv);
-    const onHidden = () => { visible = document.visibilityState === "visible"; };
-    document.addEventListener("visibilitychange", onHidden);
-
-    if (reduce) paint(0);
-    else raf = requestAnimationFrame(ddraw);
-    return () => {
-      cancelAnimationFrame(raf);
-      removeEventListener("resize", dsize);
-      document.removeEventListener("visibilitychange", onHidden);
-      io.disconnect();
-    };
-  }, []);
-
-  // The hero frame carries its own nav, so the site's sticky nav waits until the hero has
-  // scrolled away. Rendered with the class already on, so it never flashes in and out on
-  // load; this only takes it off (and back) as the visitor scrolls.
-  useEffect(() => {
-    const root = document.querySelector(".landing");
-    const hero = document.querySelector("header.hero-clean");
-    if (!root || !hero || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([e]) => root.classList.toggle("hero-visible", e.intersectionRatio > 0.2), { threshold: [0, 0.2, 0.5] });
-    io.observe(hero);
-    return () => io.disconnect();
-  }, []);
-
   return (
-    <div className="landing hero-visible">
-      <nav>
-        <div className="nav-in">
-          <a href="/" className="logo" aria-label="Populr home">Populr.</a>
-          {/* One door.
-              This held a two-column hover panel with eight destinations — Dashboard, Launch
-              workspace, Integrations, Guides — plus an Early access button beside Try free.
-              A visitor deciding between four entrances has not been given a choice, they
-              have been given homework. The hero input is the way in; everything else here
-              is a link for someone who already knows what they want. */}
-          <div className="nav-r">
-            <a href="#how" className="nav-compact">How it works</a>
-            <a href="#pricing">Pricing</a>
-            <a href="/app" className="btn">Start free</a>
+    <Site>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(FAQ_LD).replace(/</g, "\\u003c") }} />
+
+      <main>
+        <section className="hm-hero" data-tone="light">
+          <LightField />
+          <div className="hm-hero-in">
+            <p className="hm-brand"><Mark />Populr</p>
+            <h1>Your AI CMO fixes your SEO <br />and writes your posts</h1>
+            <p className="hm-sub">And it tells you what it refused to do. <br />Paste your website to see what Google and ChatGPT can&apos;t read.</p>
+            <HeroCheck note={`The check is free, no sign-up. Populr is free for ${TRIAL_DAYS} days, no card.`} />
           </div>
-        </div>
-      </nav>
+          <a href="#plan" className="hm-down" aria-label="Skip to how it works">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7l6 5 6-5M6 13l6 5 6-5" /></svg>
+          </a>
+        </section>
 
-      <header className="hero-clean">
-        {/* The dot field's effect still looks for its canvas; kept, and hidden, rather than
-            unpicking an effect the rest of the page never sees. */}
-        <canvas className="dots" ref={dotsRef} aria-hidden="true" hidden />
+        <Stages stages={STAGES} before="It" joins={[" your site,", " your day and"]} after=" your posts" />
 
-        {/* After the reference the founder chose: one white frame, clean and quiet. Copy on
-            the left with its own small nav; a soft green panel on the right with nothing on
-            it but three tags. The product demo that used to crowd this panel now has a
-            section of its own, just below. */}
-        <div className="hc-frame">
-          <div className="hc-left">
-            <div className="hc-nav">
-              <a href="/" className="hc-logo" aria-label="Populr home">Populr.</a>
-              {/* role="navigation" on a div, not a <nav>: the site nav is styled and hidden by
-                  `.landing nav` rules, and a <nav> here caught all of them — including the one
-                  that hides the site nav while the hero is on screen. */}
-              <div className="hc-pills" role="navigation" aria-label="Main">
-                <a href="#how">How it works</a>
-                <a href="/check">Free SEO check</a>
-                <a href="/tools">Free tools</a>
-                <a href="#pricing">Pricing</a>
-                <a href="/app" className="on">Start free</a>
-              </div>
+        <section className="hm-sec hm-wallsec">
+          <h2>All the small jobs that marketing is made of</h2>
+          <p className="hm-lede">What Populr makes, shown for a bakery we made up.</p>
+          <Wall />
+        </section>
+
+        {/* The product, working: a replay of a real run of the research and strategy agents. */}
+        <section className="hm-sec">
+          <h2>Ask about your market. Watch it check before it answers.</h2>
+          <div className="hm-replay"><HeroDemo /></div>
+        </section>
+
+        <section id="integrations" className="hm-sec hm-connect">
+          <h2>Works with the accounts you already have</h2>
+          <p className="hm-lede">Nothing to migrate. Populr reads what exists and writes back through it.</p>
+          <div className="hm-hub" aria-hidden="true">
+            <div className="hm-bloom" />
+            <div className="hm-disc"><Mark /></div>
+          </div>
+          <div className="hm-two">
+            <div>
+              <h3>Reads</h3>
+              <p>Enough to know what your business is and where its customers come from.</p>
+              <ul>{READS.map((s) => <li key={s}>{s}</li>)}</ul>
             </div>
-
-            <div className="hc-copy">
-              <p className="hc-eyebrow"><i aria-hidden="true" />Now in early access</p>
-              <h1>Your AI CMO. <span>It fixes your SEO, writes your posts, and tells you what it refused to do.</span></h1>
-              <hr />
-              <p className="hc-sub">
-                Paste your website. In ten seconds you&apos;ll see what Google and ChatGPT can&apos;t read on
-                it — then Populr fixes it and builds today&apos;s plan.
-              </p>
-              {/* With JavaScript, the address runs the free check — the panel beside it shows it
-                  working — and opens the full report at /check/<domain>. Without it, this is
-                  still a plain GET form: /app reads ?url= and starts on arrival. type="text"
-                  because type="url" rejects "linear.app" for lacking a scheme, and nobody types
-                  https://. */}
-              <form
-                className="hc-form"
-                action="/app"
-                method="get"
-                onSubmit={(e) => {
-                  const field = e.currentTarget.elements.namedItem("url") as HTMLInputElement | null;
-                  if (!field) return;
-                  field.value = field.value.trim();
-                  if (!field.value) return;
-                  e.preventDefault();
-                  if (heroCheck.state.kind !== "checking") void heroCheck.run(field.value);
-                  // On a phone the panel sits below the form: bring the progress into view.
-                  if (window.innerWidth < 960) {
-                    requestAnimationFrame(() => document.querySelector(".hc-checkpanel")?.scrollIntoView({ behavior: "smooth", block: "start" }));
-                  }
-                }}
-              >
-                <input ref={heroInput} type="text" name="url" placeholder="yourcompany.com" aria-label="Your website"
-                  inputMode="url" autoComplete="url" autoCapitalize="off" autoCorrect="off" spellCheck={false}
-                  enterKeyHint="go" required />
-                {/* " my site" drops on narrow phones, where the full label squeezed the field
-                    until its placeholder read "yourcompany.con". */}
-                <button type="submit">Analyze<span className="hc-btn-more"> my site</span></button>
-              </form>
-              <p className="hc-under">The check is free, no sign-up · Populr is free for {TRIAL_DAYS} days, no card</p>
+            <div>
+              <h3>Publishes through</h3>
+              <p>Your own connected accounts. Populr never posts from a page of its own.</p>
+              <ul>{PUBLISHES.map((s) => <li key={s}>{s}</li>)}</ul>
             </div>
           </div>
+        </section>
 
-          {/* What Populr finds, shown before anyone signs up: an example until the visitor
-              types their address, then the check running. The founder's photograph stays as
-              the light behind the whole frame. */}
-          <div className="hc-media hc-checkpanel">
-            <HeroCheckCard state={heroCheck.state} onFocusInput={() => heroInput.current?.focus()} />
-          </div>
-        </div>
-      </header>
-
-      {/* The product, working. A replay of a real run of the research and strategy agents,
-          moved here from the hero so the first screen can stay quiet. */}
-      <section className="hc-demo-band" aria-labelledby="hc-demo-h">
-        <div className="wrap">
-          <p className="hc-demo-eyebrow">See it work</p>
-          <h2 id="hc-demo-h">Ask about your market. Watch it check before it answers.</h2>
-          <HeroDemo />
-        </div>
-      </section>
-
-      {/* The product, shown rather than described.
-          It used to sit inside the hero, under the input, which made the first screen carry
-          a headline, a form and a whole dashboard at once. The reference gives its product
-          shot a section of its own, and the frame reads as software precisely because it is
-          not competing with the statement above it. */}
-      <section id="plan" className="shot">
-        <div className="wrap">
-          {/* The product frame.
-              Arcade's hero ends on a framed screenshot of the app. The frame is the whole
-              trick: the same content in a bare div reads as a picture of software, and
-              inside a bordered container with its own title bar it reads as software.
-
-              Labelled as an example rather than left to imply real account data — the
-              numbers below are illustrative and there is no honest way to present them
-              as anything else. */}
-          <figure className="frame">
-            <div className="frame-bar">
-              <span className="frame-live" aria-hidden="true" />
-              <span className="frame-title">Today&apos;s plan</span>
-              <span className="frame-tag">example</span>
-            </div>
-            <div className="frame-body">
-              <p className="frame-lede">
-                Populr checked your site, GA4 and Search Console. Here is what it decided —
-                and what it refused to do.
-              </p>
-              <ul className="plan">
-                {PLAN_ROWS.map((r) => (
-                  <li key={r.task} className={"plan-row plan-" + r.verdict}>
-                    <span className="plan-verdict">{r.verdict === "do" ? "Do today" : "Skipped"}</span>
-                    <span className="plan-main">
-                      <span className="plan-task">{r.task}</span>
-                      <span className="plan-why">{r.why}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <figcaption className="frame-foot">
-              Three things skipped, one worth your morning. The reason is always attached.
-            </figcaption>
-          </figure>
-        </div>
-      </section>
-
-      {/* How it works, told as three acts rather than three features.
-          
-          The middle act is the one nobody else in the category has. Every competitor's
-          "step 2" is a list of agents producing more; ours is the product deciding what not
-          to do and writing down why. That is the whole argument, so it gets the space.
-          
-          The documents are named as files on purpose. "Populr understands your brand" is a
-          claim; product-information.md is a thing you can open and correct. */}
-      {/* The argument, drawn.
-          ref 1 leads with "+247%" because it is a mock and can say anything. We cannot —
-          there is no performance number here that would be true for a reader who has not
-          used it. What IS true is the shape of a week: most of what could be done is not
-          worth doing. So the big number counts decisions, not results, and the matrix is
-          that same count drawn instead of described. Marked as an example, like the plan
-          card above it. */}
-      <section id="decided" className="dec">
-        <div className="wrap">
-          <p className="label">A week, decided</p>
-          <h2 style={{ marginTop: 14 }}>Thirty-one things it could do. <em>Three worth doing.</em></h2>
-          <div className="dec-grid">
-            <div className="dec-panel">
-              <div className="dec-head">
-                <span className="dec-k">Considered this week</span>
-                <span className="dec-tag">example</span>
-              </div>
-              <div className="dec-big">34<i>tasks</i></div>
-              <div className="dec-dots" role="img" aria-label="Thirty-four candidate tasks: thirty-one declined, three done.">
-                {Array.from({ length: 34 }, (_, i) => (
-                  <span key={i} className={i < 3 ? "dec-dot on" : "dec-dot"} />
-                ))}
-              </div>
-              <div className="dec-legend">
-                <span><i className="dec-dot on" /> 3 done</span>
-                <span><i className="dec-dot" /> 31 declined, each with a reason</span>
-              </div>
-            </div>
-            <div className="dec-side">
-              <div className="dec-stat">
-                <span className="dec-k">Channels ranked, every week</span>
-                <b>7</b>
-              </div>
-              <div className="dec-stat">
-                <span className="dec-k">Languages it writes natively</span>
-                <b>{LANGUAGE_CODES.length}</b>
-                <em>{INDIAN_LANGUAGES} of them Indian</em>
-              </div>
-              <div className="dec-stat">
-                <span className="dec-k">Reasons it can give for declining</span>
-                <b>{EMITTED_REFUSAL_REASONS.length}</b>
-                <em>a closed set, so they can be counted</em>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="how" className="band">
-        <div className="wrap">
-          <p className="label">How it works</p>
-          <h2 style={{ marginTop: 14 }}>Read the business. <em>Decide. Then publish.</em></h2>
-          <p className="band-lede">
-            Most tools start at step three and generate. <em>Populr will not write a line
-            until it can say who your buyers are and what you sell.</em>
-          </p>
-
-          <div className="act">
-            <div className="act-n mono">01</div>
-            <div className="act-b">
+        <section id="how" className="hm-black" data-tone="black">
+          <h2>You have the last word</h2>
+          <p className="hm-lede">Most tools start by generating. Populr won&apos;t write a line until it can say who your buyers are.</p>
+          <ol className="hm-acts">
+            <li data-silk="teal">
               <h3>It reads first</h3>
-              <p>
-                One URL. Populr reads your site, and your GA4 and Search Console if you connect
-                them, then writes four documents about your business — and keeps them where you
-                can read and correct them.
-              </p>
-              {/* Four, not five. Content strategy is not one of them yet, and listing a file
-                  that does not exist is the kind of small lie that costs a customer the first
-                  time they click it. */}
-              <ul className="docs-strip">
-                {["product-information.md", "competitor-analysis.md", "brand-voice.md", "marketing-strategy.md"].map((d) => (
-                  <li key={d} className="mono">{d}</li>
-                ))}
-              </ul>
-              <p className="act-note">Every agent reads these before it writes a word, so nothing drifts off-message.</p>
-            </div>
-          </div>
-
-          <div className="act">
-            <div className="act-n mono">02</div>
-            <div className="act-b">
-              <h3>It decides — and says no</h3>
-              <p>
-                This is the part other tools skip. Populr looks at everything it could do today
-                and refuses most of it, with the reason attached. Four articles for a keyword
-                three incumbents already own is not work, it is a quarter.
-              </p>
-              <div className="act-receipt">
-                <div><span className="mono">skipped</span> Write 4 articles for &quot;best crm&quot; <em>— won&apos;t rank</em></div>
-                <div><span className="mono">skipped</span> Daily LinkedIn posts <em>— your buyers aren&apos;t there this week</em></div>
-                <div className="do"><span className="mono">do today</span> Fix the pricing page <em>— 61% leave in 9s</em></div>
+              <p>One address. Populr reads your site, plus Analytics and Search Console if you connect them, and writes four documents you can open and correct.</p>
+              <div className="hm-panel">
+                <ul className="pn-docs">{DOCUMENTS.map((d) => <li key={d}><Icon name="doc" size={15} />{d}</li>)}</ul>
               </div>
-              <p className="act-note">You can disagree with any of it. The reasoning is always shown.</p>
-            </div>
-          </div>
-
-          <div className="act">
-            <div className="act-n mono">03</div>
-            <div className="act-b">
-              <h3>You approve. It publishes.</h3>
-              <p>
-                The few things worth doing arrive written, in your voice, sized for where they
-                are going. Approve one and it publishes through your own connected account.
-                Nothing leaves without you.
-              </p>
-              <p className="act-note">Disconnect an account and Populr stops reaching it immediately.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="team">
-        <div className="wrap">
-          <p className="label">The team</p>
-          <h2 style={{ marginTop: 14 }}>Four roles, <em>and one of them is saying no.</em></h2>
-          <p className="start-lede">
-            Not a roster to browse. This is who does the work, in the order they do it.
-          </p>
-
-          <ol className="team">
-            {TEAM.map((t) => (
-              <li key={t.role} className="team-row">
-                <span className="team-role">{t.role}</span>
-                <span className="team-does">{t.does}</span>
-              </li>
-            ))}
+            </li>
+            <li data-silk="rose">
+              <h3>It decides, and says no</h3>
+              <p>It looks at everything it could do this week and turns most of it down, for one of {REASONS} reasons, always shown.</p>
+              <div className="hm-panel">
+                <p className="pn-big">34 <small>jobs considered</small><span className="wn-tag">Example</span></p>
+                {/* The shape of a week, counted in decisions rather than results: there is no
+                    performance number here that would be true for someone who hasn't used it. */}
+                <div className="pn-dots" role="img" aria-label="Thirty-four jobs considered: three done, thirty-one turned down.">
+                  {Array.from({ length: 34 }, (_, i) => <i key={i} data-on={i < 3 || undefined} />)}
+                </div>
+                <p className="pn-key"><span><i data-on />3 done</span><span><i />31 turned down</span></p>
+              </div>
+            </li>
+            <li data-silk="ochre">
+              <h3>You approve, it publishes</h3>
+              <p>Drafts arrive in your voice, sized for where they are going. Disconnect an account and Populr stops reaching it at once.</p>
+              <div className="hm-panel">
+                <ul className="pn-queue">
+                  <li><b>LinkedIn post</b><em data-tone="ok">Approved</em></li>
+                  <li><b>Instagram caption</b><em>Waiting for you</em></li>
+                  <li><b>Pricing page title</b><em>Waiting for you</em></li>
+                  <li><b>Thread for X</b><em data-tone="no">Rejected</em></li>
+                </ul>
+              </div>
+            </li>
           </ol>
-        </div>
-      </section>
+        </section>
 
-      {/* What Populr plugs into.
-          Two columns because they are two different kinds of access and conflating them
-          would overstate what we do. Reading a site or an analytics property is one-way and
-          needs nothing from you beyond a URL. Publishing goes through an account you connect
-          yourself, and it is the half people are right to be careful about — so the note
-          under it says plainly that nothing leaves without approval.
-
-          The publish list is SOCIAL_PLATFORMS from lib/social/types.ts, in the same order.
-          Whether a given platform reaches the real provider depends on app credentials being
-          configured, which is an environment fact and not something a static page can claim,
-          so the copy says "through your own account" rather than "live". */}
-      <section id="integrations" className="integrations">
-        <div className="wrap">
-          <div style={{ textAlign: "center" }}>
-            <p className="label">Connects to</p>
-            {/* The space before <br /> is for everything that reads text rather than pixels.
-                Without it a crawler, a screen reader's text view and a search snippet all
-                get "accountsyou". It collapses at the line end, so nothing visible moves. */}
-            <h2 style={{ marginTop: 14 }}>Works with the accounts{" "}<br />you already have.</h2>
-            <p className="sub">No new tool to migrate into. Populr reads what exists and writes back through it.</p>
-          </div>
-
-          <div className="int-grid">
-            <div className="int-card">
-              <p className="label">Reads</p>
-              <p className="int-lede">Enough to know what your business is and where revenue comes from.</p>
-              <div className="int-chips">
-                {["Your website", "Google Analytics 4", "Search Console", "Instagram", "LinkedIn", "X", "YouTube", "Google Business Profile"].map((s) => (
-                  <span className="int-chip" key={s}>{s}</span>
-                ))}
-              </div>
+        <section id="pricing" className="hm-sec hm-pricing">
+          <h2>One price. {TRIAL_DAYS} days free.</h2>
+          <div className="hm-prices">
+            <div className="hm-price" data-silk="hero">
+              <h3>Populr</h3>
+              <p className="hm-amt">${PRICE.monthly}<small> a month</small></p>
+              <p>or ${PRICE.yearly} a year, which is {YEARLY_MONTHS_FREE} months free</p>
+              <ul>{["Publishing to your accounts", "Automatic SEO fixes", "Images and video", "Cancel anytime"].map((t) => <li key={t}><Icon name="check" size={14} />{t}</li>)}</ul>
+              <a href="/app" className="hm-btn">Try free for {TRIAL_DAYS} days</a>
             </div>
-
-            <div className="int-card">
-              <p className="label">Publishes through</p>
-              <p className="int-lede">Your own connected account — Populr never posts from a Populr page.</p>
-              <div className="int-chips">
-                {["LinkedIn", "Instagram", "Facebook Pages", "X", "Threads", "Pinterest"].map((s) => (
-                  <span className="int-chip" key={s}>{s}</span>
-                ))}
-              </div>
-              <p className="int-note">
-                Every post waits for your approval. Disconnect an account and Populr stops
-                reaching it immediately.
-              </p>
+            <div className="hm-price">
+              <h3>Free</h3>
+              <p className="hm-amt">$0<small> for as long as you like</small></p>
+              <p>Where you land when a trial ends</p>
+              <ul>{["One site", `${FREE_AI_ACTIONS} AI actions a month`, "Site checks and free tools"].map((t) => <li key={t}><Icon name="check" size={14} />{t}</li>)}</ul>
+              <a href="/tools" className="hm-btn hm-btn-quiet">See the free tools</a>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* borderBottom:0 used to live here to stop the last section drawing a divider above
-          the footer. Sections are cards now — that inline style only knocked the bottom out
-          of this one. */}
-      <section id="pricing">
-        <div className="wrap">
-          <p className="label">Pricing</p>
-          <h2 style={{ marginTop: 14 }}>One price. <em>{TRIAL_DAYS} days free.</em></h2>
-          <div className="price-grid">
-            <div className="price">
-              <div>
-                <div className="amt">${PRICE.monthly}<small> /mo after your free trial</small></div>
-                <p className="price-year">or ${PRICE.yearly} a year, {YEARLY_MONTHS_FREE} months free</p>
-                <p className="inc">publishing · automatic SEO fixes · images and video · cancel anytime</p>
-              </div>
-              <a href="/app" className="btn btn-lg">Try free for {TRIAL_DAYS} days</a>
-            </div>
-            <div className="price price-free">
-              <div>
-                <div className="amt">$0<small> /mo, for as long as you like</small></div>
-                <p className="price-year">When a trial ends, you stay on the free plan</p>
-                <p className="inc">one site · {FREE_AI_ACTIONS} AI actions a month · free tools and site checks</p>
-              </div>
-              <a href="/tools" className="price-link">See the free tools</a>
-            </div>
+        <section className="hm-sec hm-narrow">
+          <h2>From our research</h2>
+          <Story href={STUDY_PATH} silk="sky" meta="26 Oct 2026" title="Do India's top websites let AI assistants in?" sub={`We read the robots.txt of ${STUDIED} of them.`} />
+        </section>
+
+        <section id="faq" className="hm-sec hm-narrow">
+          <h2>FAQs</h2>
+          <div className="hm-faq">
+            {FAQ.map((f) => (
+              <details key={f.q}>
+                <summary>{f.q}<Icon name="plus" size={16} /></summary>
+                <p>{f.a}</p>
+              </details>
+            ))}
           </div>
-        </div>
-      </section>
-
-      {/* Entry point into the existing Launch Workspace (/studio/launch). This is the
-          bridge from "I write posts" to "Populr runs my marketing" — it links to the
-          workspace that already exists rather than introducing another one. */}
-      <footer>
-        <div className="wrap" style={{ display: "flex", justifyContent: "space-between", width: "100%", flexWrap: "wrap", gap: 10 }}>
-          <a href="/" className="footer-logo" aria-label="Populr home">Populr.</a>
-          <span style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-            <a href="#how" style={{ color: "var(--faint)", textDecoration: "none" }}>how it works</a>
-            <a href="#pricing" style={{ color: "var(--faint)", textDecoration: "none" }}>pricing</a>
-            {/* Both of these were reachable only from the sitemap. Search Console reported
-                them as crawled-but-not-indexed, which is what an orphan page earns: the
-                crawler has no signal that anything on the site considers them worth linking
-                to. Footer links are the cheapest way to say otherwise. */}
-            <a href="/guides" style={{ color: "var(--faint)", textDecoration: "none" }}>guides</a>
-            <a href="/check" style={{ color: "var(--faint)", textDecoration: "none" }}>free SEO check</a>
-            <a href="/tools" style={{ color: "var(--faint)", textDecoration: "none" }}>free tools</a>
-            <a href="/research/ai-crawlers-india" style={{ color: "var(--faint)", textDecoration: "none" }}>research</a>
-            <a href="/worked" style={{ color: "var(--faint)", textDecoration: "none" }}>what worked</a>
-            <a href="/early-access" style={{ color: "var(--faint)", textDecoration: "none" }}>early access</a>
-            <a href="mailto:team@trypopulr.in" style={{ color: "var(--faint)", textDecoration: "none" }}>contact</a>
-            <a href="/privacy" className="foot-btn">Privacy Policy</a>
-            <a href="/terms" className="foot-btn">Terms of Service</a>
-          </span>
-        </div>
-      </footer>
-    </div>
+        </section>
+      </main>
+    </Site>
   );
 }

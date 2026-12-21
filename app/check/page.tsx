@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { runChecks } from "@/lib/check/checks";
+import Site, { Band, Faq } from "../components/home/Site";
 import { CheckForm } from "./CheckClient";
 
 // /check — the free SEO & AI-readiness check. Indexable: it's a tool people search for.
@@ -24,27 +25,15 @@ const FAQ = [
 
 export default function CheckPage() {
   return (
-    <div className="dv">
-      <main className="ck">
-        <header className="ck-top">
-          <a href="/" className="ck-logo">Populr<span>.</span></a>
-          <nav aria-label="Main" className="ck-links">
-            <a href="/tools">Free tools</a>
-            <a href="/guides">Guides</a>
-            <a href="/developers">Developers</a>
-            <a href="/app" className="ck-pill">Get started</a>
-          </nav>
-        </header>
-
-        <section className="ck-hero">
-          <p className="ck-eyebrow"><i aria-hidden="true" />Free · 10 seconds · no sign-up</p>
-          <h1>Can Google — and ChatGPT — find your business?</h1>
-          <p className="ck-sub">Fourteen checks on what search engines and AI assistants read: your titles, structured data, link previews, llms.txt and whether AI crawlers are let in. Get a score you can share and a fix for everything that fails.</p>
+    <Site>
+      <main>
+        <Band silk="teal" title="Can Google and ChatGPT find your business?" sub="Fourteen checks on what search engines and AI assistants read: your titles, structured data, link previews, llms.txt and whether AI crawlers are let in. You get a score to share and a fix for everything that fails.">
           <CheckForm />
-        </section>
+          <p className="hm-band-meta">Free, about ten seconds, no sign-up</p>
+        </Band>
 
-        <section className="ck-what" aria-labelledby="what">
-          <h2 id="what">What it checks</h2>
+        <section className="hm-part hm-wide">
+          <h2>What it checks</h2>
           <div className="ck-what-grid">
             {(["search", "ai"] as const).map((g) => (
               <div key={g} className="ck-what-col">
@@ -57,17 +46,10 @@ export default function CheckPage() {
           </div>
         </section>
 
-        <section className="ck-faq" aria-labelledby="faq">
-          <h2 id="faq">Questions</h2>
-          {FAQ.map((f) => (
-            <details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>
-          ))}
-        </section>
+        <Faq items={FAQ} />
 
-        <footer className="ck-foot">
-          <a href="/">Populr</a> — the AI CMO for small businesses. <a href="/tools">Free tools</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a>
-        </footer>
+        <p className="hm-measure ck-more">Only need one thing? There are <a href="/tools">free tools</a> for llms.txt, robots.txt, structured data, link previews and Google titles.</p>
       </main>
-    </div>
+    </Site>
   );
 }

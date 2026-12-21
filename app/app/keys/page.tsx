@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Logo } from "@/app/components/home/Mark";
 import { loadLocal } from "@/lib/store";
 import EditorAccess from "../_components/EditorAccess";
 import SeoAutopilot from "../_components/SeoAutopilot";
@@ -38,7 +39,7 @@ export default function KeysPage() {
       <div className="keys-wrap">
         <div className="asst-top">
           <BackLink />
-          <span className="app-wordmark">Populr.</span>
+          <Logo />
         </div>
         <KeysHeader enabled={!!me && !signedOut} />
 

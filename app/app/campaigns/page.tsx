@@ -1,5 +1,6 @@
 "use client";
 import { humanError } from "@/lib/ui/errors";
+import { Logo } from "@/app/components/home/Mark";
 import { useCallback, useEffect, useState } from "react";
 import { loadState, workspaceId, type Profile } from "@/lib/store";
 import { CAMPAIGN_GOALS, type CampaignTask } from "@/lib/services/contracts";
@@ -404,7 +405,7 @@ Give 4-8 tasks total across the timeline, each concrete enough to execute. Never
     <div className="missions">
       <div className="m-top">
         <BackLink />
-        <span className="m-wordmark">Populr.</span>
+        <Logo />
       </div>
 
       <h1>Marketing plans</h1>
