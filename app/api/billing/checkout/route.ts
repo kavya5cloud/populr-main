@@ -3,6 +3,7 @@ import { Checkout } from "@polar-sh/nextjs";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
 import { billingConfig } from "@/lib/billing/polar";
+import { ugcPlanOffered } from "@/lib/billing/ugc";
 import { SITE_URL } from "@/lib/seo";
 
 export const runtime = "nodejs";
@@ -46,20 +47,23 @@ export async function GET(req: NextRequest) {
   const cfg = billingConfig();
   if (!cfg.configured) return back("not_configured");
 
-  // The one thing the caller may choose, and only between these two.
-  const yearly = req.nextUrl.searchParams.get("plan") === "yearly";
+  // The one thing the caller may choose, and only between these three.
+  const plan = req.nextUrl.searchParams.get("plan");
+  const yearly = plan === "yearly", ugc = plan === "ugc";
   if (yearly && !cfg.yearlyProductId) return back("yearly_unavailable");
+  if (ugc && !ugcPlanOffered()) return back("ugc_unavailable");
+  const productId = ugc ? cfg.ugcProductId : yearly ? cfg.yearlyProductId : cfg.productId;
 
   // Rebuilt from scratch. Whatever else arrived in the query string is dropped.
   const url = new URL(req.url);
   url.search = "";
-  url.searchParams.set("products", yearly ? cfg.yearlyProductId : cfg.productId);
+  url.searchParams.set("products", productId);
   // externalCustomerId is Polar's own field for "your id for this person". Using it rather
   // than metadata alone means Polar links its customer to our user natively, which is what
   // makes the billing portal resolvable later without storing a second id.
   url.searchParams.set("customerExternalId", session.userId);
   if (session.email) url.searchParams.set("customerEmail", session.email);
-  url.searchParams.set("metadata", JSON.stringify({ user_id: session.userId }));
+  url.searchParams.set("metadata", JSON.stringify({ user_id: session.userId, ...(ugc ? { plan: "ugc" } : {}) }));
 
   const handler = Checkout({
     accessToken: cfg.token,
@@ -67,7 +71,7 @@ export async function GET(req: NextRequest) {
     theme: "dark",
     // Access is not live the moment they land — the webhook arrives on its own schedule —
     // so the panel polls rather than assuming. See app/components/Billing.tsx.
-    successUrl: `${SITE_URL}/app?subscribed=1`,
+    successUrl: `${SITE_URL}${ugc ? "/studio/ugc" : "/app"}?subscribed=1`,
   });
 
   try {
@@ -86,7 +90,7 @@ export async function GET(req: NextRequest) {
         event: "checkout_no_redirect",
         status: res.status,
         server: cfg.server,
-        productId: cfg.productId,
+        productId,
         tokenPrefix: cfg.token.slice(0, 12),
         detail: detail.slice(0, 400),
       }));
@@ -99,7 +103,7 @@ export async function GET(req: NextRequest) {
     // The SDK throws on network trouble and on some API rejections. An uncaught throw here
     // is a 500, which the browser also declines to render.
     console.error(JSON.stringify({
-      event: "checkout_threw", server: cfg.server, productId: cfg.productId, detail: String(e).slice(0, 400),
+      event: "checkout_threw", server: cfg.server, productId, detail: String(e).slice(0, 400),
     }));
     return back("checkout_failed");
   }

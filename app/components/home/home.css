@@ -113,6 +113,38 @@
 @keyframes hd-pulse{50%{box-shadow:0 0 0 4px rgba(47,106,76,.18)}}
 @keyframes hd-blink{50%{opacity:0}}
 
+/* For people who built an agent: the studio's own posts, in the studio's own dark. */
+.hm-agents{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);align-items:center;gap:clamp(28px,4vw,64px);max-width:1280px;margin:0 auto;padding:clamp(28px,5vw,72px) 0 clamp(28px,5vw,72px) clamp(24px,5vw,72px);border-radius:28px;overflow:hidden;color:#fff;background:#0b0d0c}
+.hm-agents h2,.hm-ext h2{font-size:clamp(30px,3.6vw,48px);font-weight:400;line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
+.hm-agents>div>p:not(.hm-small){margin:18px 0 28px;font-size:17px;line-height:1.5;color:#b9bdb4;text-wrap:pretty}
+.hm-agents .hm-btn{background:#fff;color:var(--ink)!important}
+.hm-small{margin-top:20px;font-size:13.5px;color:#999e94}
+.hm-reels{list-style:none;display:flex;gap:16px;overflow-x:auto;scrollbar-width:none;padding-right:clamp(20px,4vw,48px)}
+.hm-reels::-webkit-scrollbar{display:none}
+.hm-reels li{flex:none;width:clamp(176px,17vw,226px)}
+.hm-reels li:nth-child(even){margin-top:28px}
+.hm-reels .ug-reel{display:block;width:100%;aspect-ratio:9/16;border-radius:18px;font-family:var(--font);background:#12251d;box-shadow:0 0 0 1px rgba(255,255,255,.1)}
+
+/* The extension: what it does to a file, next to where to get it. */
+.hm-ext{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));align-items:center;gap:clamp(32px,6vw,88px);max-width:1160px;margin:0 auto}
+.hm-ext>div>p{margin-top:18px;max-width:46ch;font-size:17px;line-height:1.5;color:var(--mute);text-wrap:pretty}
+.hm-ext>div>.hm-count{margin-top:26px;color:var(--ink)}
+.hm-count b{font-size:34px;font-weight:500;letter-spacing:-.02em;margin-right:4px}
+.hm-gets{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.hm-editor{padding:clamp(18px,3.4vw,44px);border-radius:24px;background:#24407a url(/home/indigo.webp) center/cover}
+.hm-editor>div{border-radius:14px;overflow:hidden;background:#111413;color:#d9dcd4;box-shadow:0 34px 60px -30px rgba(0,0,0,.7)}
+.ed-tab{padding:0 10px;background:#1a1e1c;font-size:13px}
+.ed-tab span{display:inline-block;padding:11px 14px;background:#111413;color:#e9ebe4}
+.hm-editor pre{margin:0;padding:16px 0 18px;font:13px/1.75 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre;overflow-x:auto}
+.hm-editor pre i{display:inline-block;width:44px;padding-right:16px;text-align:right;font-style:normal;color:#7f867d}
+.hm-editor pre :is(del,ins){display:block;text-decoration:none}
+.hm-editor pre del{background:rgba(224,108,90,.16);color:#f3b3a6}
+.hm-editor pre ins{background:rgba(96,178,128,.16);color:#b4e3c6}
+.ed-chat{display:grid;gap:10px;padding:16px;border-top:1px solid #272c29;background:#161a18;font-size:14px;line-height:1.5}
+.ed-chat p:first-child{justify-self:end;padding:9px 13px;border-radius:12px;background:#2a302d;color:#fff}
+.ed-chat code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+@media(max-width:900px){.hm-agents{grid-template-columns:minmax(0,1fr);padding-right:0}.hm-agents>div{padding-right:24px}}
+
 /* Accounts: Populr at the centre of a bloom, and the names below. */
 .hm-hub{position:relative;height:clamp(260px,32vw,400px);margin-top:12px;display:grid;place-items:center}
 .hm-bloom{position:absolute;inset:0;margin:auto;width:min(880px,100%);background:url(/home/moss.webp) center/cover;
@@ -153,6 +185,7 @@
 
 /* ── Price, research, questions ──────────────────────────────────────────── */
 .hm-prices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px;max-width:920px;margin:48px auto 0}
+.hm-prices[data-three]{grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));max-width:1160px}
 .hm-price{position:relative;isolation:isolate;display:flex;flex-direction:column;padding:28px;border-radius:18px;background-color:#fff;box-shadow:0 0 0 1px var(--rule);overflow:hidden}
 .hm-price h3{font-size:18px}
 .hm-amt{margin-top:18px;font-size:52px;line-height:1.05;letter-spacing:-.035em}.hm-amt small{font-size:16px;letter-spacing:0}

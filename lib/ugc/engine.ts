@@ -32,8 +32,8 @@ type HookTemplate = { build: (b: UgcBrief) => string; why: string; base: number;
 
 const HOOK_TEMPLATES: HookTemplate[] = [
   {
-    build: (b) => `I stopped ${sayable(b.outcome.replace(/^(get|getting|to)\s+/i, ""), 8)} the hard way.`,
-    why: "Leads with a change of behaviour, not a product name — the viewer sees themselves before they see an ad.",
+    build: (b) => `The part of ${sayable(b.product, 5)} nobody sees.`,
+    why: "Promises something the viewer can't see elsewhere, so they wait for it instead of scrolling.",
     base: 0.72,
   },
   {
@@ -42,7 +42,7 @@ const HOOK_TEMPLATES: HookTemplate[] = [
     base: 0.68,
   },
   {
-    build: (b) => `${sayable(b.objection ?? "", 10)} — that's what I thought too.`,
+    build: (b) => `${sayable(b.objection ?? "", 10)} — fair question. Here's the answer.`,
     why: "Opens on the objection itself, which disarms the viewer already thinking it.",
     base: 0.78,
     needsObjection: true,
@@ -94,8 +94,8 @@ export function generateCtas(brief: UgcBrief): Cta[] {
   const product = sayable(brief.product, 4);
   return [
     { id: id("cta", product, "soft"), text: `Link's in the bio if you want to try ${product}.`, kind: "soft" as const },
-    { id: id("cta", product, "direct"), text: `Start free — takes about a minute.`, kind: "direct" as const },
-    { id: id("cta", product, "curiosity"), text: `I'll show the rest of the workflow in the next one.`, kind: "curiosity" as const },
+    { id: id("cta", product, "direct"), text: `Look up ${product} and see for yourself.`, kind: "direct" as const },
+    { id: id("cta", product, "curiosity"), text: `Ask what you want to see next, and we'll film it.`, kind: "curiosity" as const },
   ];
 }
 
@@ -105,21 +105,21 @@ export function generateCtas(brief: UgcBrief): Cta[] {
 const SCENE_PLANS: Record<UgcBrief["format"], (b: UgcBrief, hook: Hook) => { line: string; visual: string }[]> = {
   testimonial: (b, h) => [
     { line: h.text, visual: "Face to camera, handheld, no intro card." },
-    { line: `I'm ${sayable(b.audience, 6)} and ${sayable(b.outcome, 10)} used to take me most of a day.`, visual: "Cut to the old way — messy tabs, notes, spreadsheet." },
-    { line: `Now I use ${sayable(b.product, 5)} for it.`, visual: "Screen recording, one real task, no speed-up." },
-    { line: `The part that changed things: ${sayable(b.outcome, 12)}.`, visual: "Hold on the result on screen." },
+    { line: `[Say who you are, and what you did before you found ${sayable(b.product, 5)}.]`, visual: "Where you actually are: shop, kitchen, desk. Natural light." },
+    { line: `I went with ${sayable(b.product, 5)}. It's for ${sayable(b.audience, 8)}.`, visual: "The product in your hands, or in use." },
+    { line: `What I got: ${sayable(b.outcome, 12)}. [Say what that changed for you.]`, visual: "Hold on the result, close up." },
   ],
   product_demo: (b, h) => [
     { line: h.text, visual: "Straight into the screen recording — no talking head." },
-    { line: `This is the actual thing, not a mockup.`, visual: "Cursor moving through the real product." },
-    { line: `Watch what happens when I ${sayable(b.outcome, 10)}.`, visual: "One unbroken take of the core action." },
+    { line: `This is ${sayable(b.product, 5)}, as it is.`, visual: "The real product, no props." },
+    { line: `${sayable(b.outcome, 12)}.`, visual: "One unbroken take of it being made or used." },
     { line: `That's the whole flow.`, visual: "End on the finished output, full screen." },
   ],
   unboxing: (b, h) => [
-    { line: h.text, visual: "First open — signup screen, unedited." },
-    { line: `First thing I noticed as ${sayable(b.audience, 6)}:`, visual: "Point at the one thing that stands out." },
-    { line: `Ninety seconds in, ${sayable(b.outcome, 10)}.`, visual: "Timer overlay, real elapsed time." },
-    { line: `That's further than I got with the last three I tried.`, visual: "Result on screen." },
+    { line: h.text, visual: "The first moment: opening the box, the door or the page. Unedited." },
+    { line: `First thing I noticed: [say it as you see it].`, visual: "Point at the one thing that stands out." },
+    { line: `It promises ${sayable(b.outcome, 12)}.`, visual: "Close on the product doing that." },
+    { line: `[Say whether it did.]`, visual: "Your honest reaction, then the result." },
   ],
   day_in_life: (b, h) => [
     { line: h.text, visual: "Morning, desk, real environment." },
@@ -129,17 +129,44 @@ const SCENE_PLANS: Record<UgcBrief["format"], (b: UgcBrief, hook: Hook) => { lin
   ],
   problem_solution: (b, h) => [
     { line: h.text, visual: "Close on the frustrating moment." },
-    { line: b.objection ? `Everyone says ${sayable(b.objection, 10)}.` : `The problem isn't effort, it's the process.`, visual: "Show the failure state clearly." },
+    { line: b.objection ? `People say ${sayable(b.objection, 10)}.` : `If you're one of ${sayable(b.audience, 8)}, you know this one: [say the problem].`, visual: "Show the problem clearly." },
     { line: `Here's the fix: ${sayable(b.product, 5)}.`, visual: "Cut to the product doing the one job." },
     { line: `Same task, ${sayable(b.outcome, 10)}.`, visual: "Before and after side by side." },
   ],
   comparison: (b, h) => [
     { line: h.text, visual: "Split screen set-up shot." },
-    { line: `Left is how I used to do it.`, visual: "The manual process, real time." },
+    { line: `Left is the usual way.`, visual: "The usual way, in real time." },
     { line: `Right is ${sayable(b.product, 5)}.`, visual: "Same task in the product." },
     { line: `${sayable(b.outcome, 12)}.`, visual: "Both results on screen together." },
   ],
+  wall_of_text: (b) => [
+    { line: `${sayable(b.product, 6)} is for ${sayable(b.audience, 10)}.`, visual: "The place it happens, nobody posing." },
+    { line: `${sayable(b.outcome, 16)}.`, visual: "The same shot, held." },
+    { line: `that's the whole idea.`, visual: "The same shot, held." },
+  ],
+  slideshow: (b, h) => [
+    { line: h.text, visual: "The product, close." },
+    { line: `Who it's for: ${sayable(b.audience, 10)}.`, visual: "The place." },
+    { line: `What you get: ${sayable(b.outcome, 12)}.`, visual: "The product in use." },
+    { line: `${sayable(b.product, 6)}. Link in bio.`, visual: "The front door, or the page." },
+  ],
+  chat: (b) => [
+    { line: `hi, what is ${sayable(b.product, 6)}?`, visual: "A message comes in." },
+    { line: `${sayable(b.outcome, 14)}.`, visual: "The answer." },
+    { line: `who's it for?`, visual: "A second question." },
+    { line: `${sayable(b.audience, 12)}. The link's in our bio.`, visual: "The answer." },
+  ],
+  reasons: (b) => [
+    { line: `${sayable(b.outcome, 9)}`, visual: "The product, well lit." },
+    { line: `Made for ${sayable(b.audience, 8)}`, visual: "The product, well lit." },
+  ],
+  reply: (b) => [
+    { line: `${sayable(b.outcome, 12)}.`, visual: "The product, close." },
+    { line: `It's for ${sayable(b.audience, 10)}.`, visual: "The place." },
+  ],
 };
+
+const WORDS_ONLY = (format: UgcBrief["format"]) => FORMAT_META[format].group !== "camera";
 
 /** Style rewrites the opening line rather than tagging it — voice has to be audible. */
 function applyCreatorStyle(line: string, style: CreatorStyle, brief: UgcBrief): string {
@@ -147,10 +174,13 @@ function applyCreatorStyle(line: string, style: CreatorStyle, brief: UgcBrief): 
     // Prepend a whole sentence rather than splicing into the hook: lowercasing the first
     // character mangles acronyms ("AI" → "aI"), and the hook is the line that has to land.
     case "founder": return `I built ${sayable(brief.product, 4)}. ${line}`;
-    case "skeptic": return `I didn't think this would work. ${line}`;
-    case "expert": return `I've done this job for years. ${line}`;
-    case "newcomer": return `I'd never done this before. ${line}`;
-    case "power_user": return `${line} And there's a shortcut most people miss.`;
+    // The rest are read by someone we have never met, so the line about them is a slot. A
+    // script that says "I've done this for years" is a false testimonial the moment the
+    // person reading it hasn't.
+    case "skeptic": return `[Say what you doubted at first.] ${line}`;
+    case "expert": return `[Say what you do, and for how long.] ${line}`;
+    case "newcomer": return `First time here. ${line}`;
+    case "power_user": return `${line} [Say how often you come back.]`;
   }
 }
 
@@ -161,7 +191,7 @@ export function generateScript(brief: UgcBrief, hook: Hook): ScriptScene[] {
   return beats.map((b, i) => ({
     index: i,
     at: Math.round(i * per),
-    line: i === 0 ? applyCreatorStyle(b.line, brief.creatorStyle, brief) : b.line,
+    line: i === 0 && !WORDS_ONLY(brief.format) ? applyCreatorStyle(b.line, brief.creatorStyle, brief) : b.line,
     visual: b.visual,
   }));
 }
@@ -180,6 +210,18 @@ export function generateHashtags(brief: UgcBrief, limit = 6): string[] {
 
 function caption(brief: UgcBrief, hook: Hook, cta: Cta): string {
   return `${hook.text}\n\n${brief.outcome} — for ${brief.audience}.\n\n${cta.text}`;
+}
+
+// ---- AI clip shots ----
+
+/** Shots for an AI-made clip when no model wrote any: the product, the place, hands. */
+export function clipShots(brief: UgcBrief): string[] {
+  const product = sayable(brief.product, 6);
+  return [
+    `Close-up of hands at work on what ${product} offers: ${sayable(brief.outcome, 14)}`,
+    `The place it happens, early light, nobody in frame`,
+    `The finished result set down in front of the camera`,
+  ];
 }
 
 // ---- Versions ----
@@ -209,6 +251,7 @@ export function buildVersion(brief: UgcBrief, hook: Hook, cta: Cta, label: strin
     wordCount: words(spoken),
     caption: caption(brief, hook, cta),
     hashtags: generateHashtags(brief),
+    clip: clipShots(brief),
     status: "draft",
   };
 }
@@ -255,7 +298,7 @@ export function decideVersion(pkg: UgcPackage, versionId: string, status: "appro
 export function editVersion(
   pkg: UgcPackage,
   versionId: string,
-  patch: { caption?: string; scenes?: { index: number; line?: string; visual?: string }[] },
+  patch: { caption?: string; hook?: string; scenes?: { index: number; line?: string; visual?: string }[]; clip?: string[]; videoJobId?: string },
   now = Date.now(),
 ): UgcPackage {
   return {
@@ -268,7 +311,7 @@ export function editVersion(
           return p ? { ...s, line: p.line ?? s.line, visual: p.visual ?? s.visual } : s;
         })
         : v.scenes;
-      const next = { ...v, caption: patch.caption ?? v.caption, scenes };
+      const next = { ...v, hook: patch.hook ? { ...v.hook, text: patch.hook } : v.hook, caption: patch.caption ?? v.caption, scenes, clip: patch.clip ?? v.clip, videoJobId: patch.videoJobId ?? v.videoJobId };
       return { ...next, wordCount: words(scenes.map((s) => s.line).join(" ")) };
     }),
     updatedAt: now,

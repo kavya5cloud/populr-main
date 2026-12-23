@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Icon from "./Icon";
-import { PRICE, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
+import { PRICE, UGC_PLAN, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
 
 // Subscribing, and managing it afterwards.
 //
@@ -33,6 +33,7 @@ type Status = {
   manageable: boolean;
   status: string | null;
   daysLeft: number | null;
+  ugc?: { offered: boolean; active: boolean; status: string | null; until: number | null; manageable: boolean };
   plan?: { tier: string; aiUsed: number; aiLimit: number; canSubscribeYearly: boolean };
 };
 
@@ -47,6 +48,7 @@ type Status = {
 const BILLING_ERROR: Record<string, string> = {
   not_configured: "Subscriptions aren't switched on yet. Nothing was charged.",
   yearly_unavailable: "Yearly billing isn't open yet. Nothing was charged.",
+  ugc_unavailable: "The UGC plan isn't open yet. Nothing was charged.",
   rate_limited: "Too many attempts in a row. Wait a minute and try again.",
   checkout_failed: "We couldn't open checkout. Nothing was charged — try again shortly.",
   portal_unavailable: "The billing portal isn't available for this account yet.",
@@ -111,9 +113,9 @@ export default function Billing() {
   // Both are plain navigations into server routes that redirect on to Polar. No fetch, no
   // URL handed to the browser to act on — the identity of the customer is decided on the
   // server and never travels through the client.
-  const go = useCallback((action: "checkout" | "portal", yearly = false) => {
+  const go = useCallback((action: "checkout" | "portal", plan?: "yearly" | "ugc") => {
     setBusy(action); setErr(null);
-    window.location.href = `/api/billing/${action}${yearly ? "?plan=yearly" : ""}`;
+    window.location.href = `/api/billing/${action}${plan ? `?plan=${plan}` : ""}`;
   }, []);
 
   if (!s) return null;
@@ -217,7 +219,7 @@ export default function Billing() {
               {busy === "checkout" ? <span className="btn-spin" aria-label="Starting" /> : `Subscribe — $${PRICE.monthly}/month`}
             </button>
             {s.plan?.canSubscribeYearly && (
-              <button className="bill-btn" onClick={() => go("checkout", true)} disabled={busy !== null}>
+              <button className="bill-btn" onClick={() => go("checkout", "yearly")} disabled={busy !== null}>
                 Yearly — ${PRICE.yearly}, {YEARLY_MONTHS_FREE} months free
               </button>
             )}
@@ -228,6 +230,23 @@ export default function Billing() {
           <p className="bill-until">Subscriptions aren&apos;t open yet.</p>
         )}
       </div>
+
+      {/* Its own subscription, so its own line: having one says nothing about the other. */}
+      {s.ugc && (s.ugc.offered || s.ugc.status) && (
+        <div className="bill-ugc">
+          <div>
+            <b>UGC plan</b>
+            <span>
+              {s.ugc.status === "past_due" ? "We couldn't take your last payment. Update your card to make more videos."
+                : s.ugc.active ? `${UGC_PLAN.videos} AI videos a month.${s.ugc.until ? ` ${s.ugc.status === "canceled" ? "Ends" : "Renews"} ${new Date(s.ugc.until).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}.` : ""}`
+                : `Scripts, creators and ${UGC_PLAN.videos} AI videos a month, for $${UGC_PLAN.monthly}. On its own or with your plan.`}
+            </span>
+          </div>
+          {s.ugc.status
+            ? s.ugc.manageable && !s.manageable && <button className="bill-btn" onClick={() => go("portal")} disabled={busy !== null}>Manage billing</button>
+            : <button className="bill-btn" onClick={() => go("checkout", "ugc")} disabled={busy !== null}>Add for ${UGC_PLAN.monthly}/month</button>}
+        </div>
+      )}
     </div>
   );
 }

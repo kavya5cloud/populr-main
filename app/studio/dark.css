@@ -1,0 +1,20 @@
+/* The video studio's room is dark, the way an edit suite is: the footage is the brightest thing
+   in it. This is the only place the palette in globals.css is set again, and it sets all of it,
+   so every rule that reads a token follows. tests/light-theme.test.ts holds both to the same
+   contrast. */
+.studio-dark{
+  --bg:#0b0d0c; --panel:#131615; --panel2:#1c201e;
+  --fg:#f4f5f0; --dim:#b5bab1; --faint:#969c92;
+  --line:#262a28; --edge:#262a28; --edge-strong:#3b413d;
+  --acc-ink:#8fd0ab; --acc-text:#8fd0ab; --green-ink:#8fd0ab; --ok:#8fd0ab;
+  --amberr:#e8bb70; --redd:#f29a88;
+  color-scheme:dark;
+}
+.studio-dark.studio-light .st-nav,.studio-dark .st-nav{background:var(--bg)}
+.studio-dark.studio-light .st-nav.open .st-links{background:var(--panel);box-shadow:0 18px 40px rgba(0,0,0,.6)}
+.studio-dark ::selection{background:#2f6a4c;color:#fff}
+.studio-dark .st-card-gen,.studio-dark .st-card-gen:hover:disabled{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.studio-dark .st-card-gen:hover:not(:disabled){background:#fff;border-color:#fff;color:var(--bg)}
+.studio-dark .lw-chip.lwa-chip-btn.on{background:rgba(143,208,171,.14)}
+.studio-dark .ugc-slot,.studio-dark .ugc-checks{background:rgba(232,187,112,.14)}
+.studio-dark ::-webkit-scrollbar-thumb{background:#363c38}

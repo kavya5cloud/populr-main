@@ -11,6 +11,7 @@ import { submit } from "@/lib/creative/lifecycle";
 import { seedanceConfigured } from "@/lib/creative/providers/seedance";
 import { storageConfigured } from "@/lib/creative/storage";
 import { aiGate } from "@/lib/billing/meter";
+import { overLimit, videoAllowance } from "@/lib/creative/allowance";
 
 export const runtime = "nodejs";
 
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": String(limit.retryAfter) } });
   }
 
-  const denied = await aiGate(req, { paidOnly: true });
+  const denied = await aiGate(req, { paidOnly: true, ugc: true });
   if (denied) return denied;
 
   let body: Record<string, unknown>;
@@ -43,6 +44,11 @@ export async function POST(req: NextRequest) {
   if (!storageConfigured() && process.env.NODE_ENV === "production") {
     return NextResponse.json({ error: "storage_unavailable" }, { status: 503 });
   }
+
+  const tooMany = (hint: string, status = 429) => NextResponse.json({ error: "video_limit", detail: hint, hint }, { status });
+  const allowance = await videoAllowance(creativeJobs(), key, session?.userId ?? null).catch(() => null);
+  if (!allowance) return tooMany("We couldn't check how many videos you have left. Try again in a moment.", 503);
+  if (allowance.refusal) return tooMany(allowance.refusal);
 
   const assetKind = String(body.assetKind || "hero_video");
   if (!(ASSET_KINDS as readonly string[]).includes(assetKind)) {
@@ -96,6 +102,11 @@ export async function POST(req: NextRequest) {
   // retried fetch or a replayed POST from buying a second video.
   if (!created) {
     return NextResponse.json({ ok: true, id: job.id, status: job.status, duplicate: true });
+  }
+
+  if (await overLimit(creativeJobs(), key, allowance).catch(() => true)) {
+    await creativeJobs().update(job.id, { status: "cancelled", error: "over_limit" });
+    return tooMany("That's one more video than you have left.");
   }
 
   const submitted = await submit(creativeContext(), job, prepared.prepared.videoSpec);

@@ -25,10 +25,10 @@ export const SOURCE_LABEL: Record<SourceType, string> = {
 /** Turn whatever the user typed (handle, name, or URL) into a canonical public URL. */
 export function canonicalSource(source: SourceType, raw: string): { url: string; display: string } {
   const t = raw.trim();
-  if (source === "website" || /^https?:\/\//.test(t)) {
+  if (source === "website" || /^https?:\/\//i.test(t)) {
     let u = t;
-    if (!/^https?:\/\//.test(u)) u = "https://" + u;
-    return { url: u, display: t.replace(/^https?:\/\//, "") };
+    if (!/^https?:\/\//i.test(u)) u = "https://" + u;
+    return { url: u, display: t.replace(/^https?:\/\//i, "") };
   }
   const handle = t.replace(/^@/, "").replace(/\/+$/, "");
   switch (source) {

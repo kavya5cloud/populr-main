@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { TOOLS } from "@/lib/mcp/tools";
-import { cursorInstallUrl, installTabs, MCP_URL, VSCODE_INSTALL_URL } from "@/lib/mcp/install";
+import { EXTENSION, cursorInstallUrl, installTabs, MCP_URL, VSCODE_INSTALL_URL } from "@/lib/mcp/install";
 import { CopyBlock, InstallTabs, SessionDemo } from "./DevClient";
 import { OG_DEFAULTS } from "@/lib/seo";
 import Site, { Band, End, Faq } from "../components/home/Site";
@@ -10,8 +10,8 @@ const LISTINGS = [
   { name: "MCP Registry", url: "https://registry.modelcontextprotocol.io/?q=in.trypopulr" },
   { name: "Smithery", url: "https://smithery.ai/servers/kavyax888/populr-seo" },
   { name: "Cursor Directory", url: "https://cursor.directory/plugins/populr" },
-  { name: "VS Code Marketplace", url: "https://marketplace.visualstudio.com/items?itemName=Populr.populr-seo" },
-  { name: "Open VSX", url: "https://open-vsx.org/extension/populr/populr-seo" },
+  { name: "VS Code Marketplace", url: EXTENSION.vscode },
+  { name: "Open VSX", url: EXTENSION.cursor },
 ];
 
 // /developers — Populr's MCP server, for the people who ship the site.
@@ -122,8 +122,8 @@ export default function Developers() {
             <h2>Or skip the config</h2>
             <p className="dv-lead">The Populr extension connects your editor&apos;s agent to Populr, keeps your key in the editor&apos;s secret storage, and adds commands to audit a page, insert structured data and create llms.txt.</p>
             <div className="dv-ext-cta">
-              <a href="https://open-vsx.org/extension/populr/populr-seo" target="_blank" rel="noopener" className="hm-btn">Get it for Cursor</a>
-              <a href="https://marketplace.visualstudio.com/items?itemName=Populr.populr-seo" target="_blank" rel="noopener" className="hm-btn hm-btn-quiet">Get it for VS Code</a>
+              <a href={EXTENSION.cursor} target="_blank" rel="noopener" className="hm-btn">Get it for Cursor</a>
+              <a href={EXTENSION.vscode} target="_blank" rel="noopener" className="hm-btn hm-btn-quiet">Get it for VS Code</a>
               <a href="/developers/docs#vscode" className="hm-btn hm-btn-quiet">Extension guide</a>
             </div>
           </div>

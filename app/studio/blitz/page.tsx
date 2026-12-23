@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { humanError, humanThrow } from "@/lib/ui/errors";
-import { loadState } from "@/lib/store";
+import { loadState, workspaceId } from "@/lib/store";
 import {
   CREATOR_STYLE_META, FORMAT_META, UGC_FORMATS, VOICE_STYLE_META,
   type UgcPackage, type UgcVersion,
@@ -39,12 +39,12 @@ export default function BlitzPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [profile, setProfile] = useState<{ name: string; audience: string; outcome: string } | null>(null);
+  const [profile, setProfile] = useState<{ name: string; audience: string; outcome: string; site?: string; language?: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const d = await fetch("/api/ugc").then((r) => r.json());
+      const d = await fetch(`/api/ugc?wsid=${encodeURIComponent(workspaceId())}`).then((r) => r.json());
       if (!d?.ok) { setErr(humanError(d)); return; }
       // Anything still awaiting a decision, newest first.
       const list: Row[] = (d.packages as UgcPackage[])
@@ -64,7 +64,7 @@ export default function BlitzPage() {
     // wrong workspace and find nothing for anyone whose profile never reached the cloud.
     loadState().then(({ saved }) => {
       const p = saved?.profile;
-      if (p?.name) setProfile({ name: p.name, audience: p.audience || "founders", outcome: p.oneLiner || p.positioning || "" });
+      if (p?.name) setProfile({ name: p.name, audience: p.audience || "people who need it", outcome: p.oneLiner || p.positioning || "", site: saved?.url, language: p.language });
     }).catch(() => {});
   }, [load]);
 
@@ -72,7 +72,7 @@ export default function BlitzPage() {
     setBusy(tag); setErr(null); setNote(null);
     try {
       const r = await fetch("/api/ugc", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ wsid: workspaceId(), ...body }),
       });
       const d = await r.json();
       if (!r.ok || d.error) { setErr(humanError(d, r.status)); return null; }
@@ -96,6 +96,8 @@ export default function BlitzPage() {
       creatorStyle: "founder",
       voiceStyle: "conversational",
       versions: 3,
+      site: profile.site,
+      language: profile.language,
     }, "gen");
     if (!d?.ok) return;
     setNote(`Today's batch is ready — ${FORMAT_META[formatForToday()].label.toLowerCase()}, ${d.package.versions.length} versions.`);

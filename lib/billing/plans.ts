@@ -9,6 +9,20 @@ export const PRICE = { monthly: 15, yearly: 150, currency: "USD" } as const;
 /** Two months free, stated as a sum rather than typed in. */
 export const YEARLY_MONTHS_FREE = Math.round((PRICE.monthly * 12 - PRICE.yearly) / PRICE.monthly);
 
+/**
+ * UGC on its own: scripts, creators and AI videos, without the rest of Populr.
+ *
+ * Priced by what the videos cost. At $0.76 for a ten-second clip, twenty come to about $15.20
+ * and the payment provider keeps about $1.80 of a $20 payment, so someone who uses all of them
+ * leaves about $3. Check that sum before changing either number.
+ */
+export const UGC_PLAN = { monthly: 20, videos: 20, currency: "USD" } as const;
+
+/** AI videos a month with the main plan. */
+export const PLAN_VIDEOS = 5;
+/** AI videos before paying, for good: enough to see one of your own. */
+export const TRIAL_VIDEOS = 1;
+
 export const TRIAL_DAYS = 14;
 
 /**

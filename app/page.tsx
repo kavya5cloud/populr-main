@@ -1,6 +1,6 @@
-import HeroCheck from "./components/HeroCheck";
 import HeroDemo from "./components/HeroDemo";
 import Icon from "./components/Icon";
+import AgentReels from "./components/home/AgentReels";
 import LightField from "./components/home/LightField";
 import Mark from "./components/home/Mark";
 import Site, { Story } from "./components/home/Site";
@@ -13,7 +13,11 @@ import "./components/home/home.css";
 // a claim with an expiry date nobody sees pass.
 import { LANGUAGE_CODES } from "@/lib/i18n/languages";
 import { EMITTED_REFUSAL_REASONS } from "@/lib/refusals/types";
-import { FREE_AI_ACTIONS, PRICE, TRIAL_DAYS, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
+import { SHOW_CONTENT_ENGINE } from "@/lib/flags";
+import { EXTENSION } from "@/lib/mcp/install";
+import { FREE_AI_ACTIONS, PRICE, PLAN_VIDEOS, TRIAL_DAYS, UGC_PLAN, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
+import { ugcPlanOffered } from "@/lib/billing/ugc";
+import { seedanceConfigured } from "@/lib/creative/providers/seedance";
 import { STUDY_PATH, studyStats } from "@/lib/research/ai-crawlers-india";
 
 const INDIAN_LANGUAGES = LANGUAGE_CODES.filter((c) => c.endsWith("-IN")).length;
@@ -45,6 +49,8 @@ const FAQ_LD = {
 };
 
 export default function Landing() {
+  // Shown once it can be bought, and once there is something to make the videos.
+  const ugcPlan = ugcPlanOffered();
   return (
     <Site>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(FAQ_LD).replace(/</g, "\\u003c") }} />
@@ -55,8 +61,16 @@ export default function Landing() {
           <div className="hm-hero-in">
             <p className="hm-brand"><Mark />Populr</p>
             <h1>Your AI CMO fixes your SEO <br />and writes your posts</h1>
-            <p className="hm-sub">And it tells you what it refused to do. <br />Paste your website to see what Google and ChatGPT can&apos;t read.</p>
-            <HeroCheck note={`The check is free, no sign-up. Populr is free for ${TRIAL_DAYS} days, no card.`} />
+            <p className="hm-sub">Paste your website. It opens your marketing: who to reach, what to post, <br />which videos to film, and what it refused to do.</p>
+            {/* A plain form, so it works before any script loads. /app reads ?url= and starts on
+                arrival. type="text" because type="url" rejects "linear.app" for lacking a scheme. */}
+            <form className="hm-form" action="/app" method="get">
+              <input type="text" name="url" placeholder="yourcompany.com" aria-label="Your website"
+                inputMode="url" autoComplete="url" autoCapitalize="off" autoCorrect="off" spellCheck={false}
+                enterKeyHint="go" required />
+              <button type="submit">Start<span className="hm-form-more"> my marketing</span></button>
+            </form>
+            <p className="hm-note">Free for {TRIAL_DAYS} days, no card. Only want an SEO score? <a href="/check">Run the free check</a></p>
           </div>
           <a href="#plan" className="hm-down" aria-label="Skip to how it works">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7l6 5 6-5M6 13l6 5 6-5" /></svg>
@@ -77,6 +91,20 @@ export default function Landing() {
           <div className="hm-replay"><HeroDemo /></div>
         </section>
 
+        {SHOW_CONTENT_ENGINE && (
+          <section id="agents" className="hm-sec">
+            <div className="hm-agents" data-tone="black">
+              <div>
+                <h2>Built an AI agent? Market your agent.</h2>
+                <p>Record it doing one job. Populr writes the post, puts the captions on and gives you the video.</p>
+                <a href="/studio/ugc?for=agent" className="hm-btn">Make a video of your agent</a>
+                <p className="hm-small">Shown for an inbox agent we made up.</p>
+              </div>
+              <AgentReels />
+            </div>
+          </section>
+        )}
+
         <section id="integrations" className="hm-sec hm-connect">
           <h2>Works with the accounts you already have</h2>
           <p className="hm-lede">Nothing to migrate. Populr reads what exists and writes back through it.</p>
@@ -94,6 +122,30 @@ export default function Landing() {
               <h3>Publishes through</h3>
               <p>Your own connected accounts. Populr never posts from a page of its own.</p>
               <ul>{PUBLISHES.map((s) => <li key={s}>{s}</li>)}</ul>
+            </div>
+          </div>
+        </section>
+
+        <section id="extension" className="hm-sec">
+          <div className="hm-ext">
+            <div>
+              <h2>Fix your SEO inside your code editor</h2>
+              <p>Ask your editor&apos;s agent to set up Populr SEO. It writes the titles, descriptions and structured data you approved into your code.</p>
+              <p className="hm-count"><b>{EXTENSION.downloads.toLocaleString("en-US")}+</b> downloads</p>
+              <div className="hm-gets">
+                <a href={EXTENSION.vscode} target="_blank" rel="noopener" className="hm-btn">Download for VS Code</a>
+                <a href={EXTENSION.cursor} target="_blank" rel="noopener" className="hm-btn hm-btn-quiet">Download for Cursor</a>
+              </div>
+            </div>
+            <div className="hm-editor" role="img" aria-label="Example: the editor's agent replaces a page title of Home with one that says what the bakery sells and where.">
+              <div aria-hidden="true">
+                <p className="ed-tab"><span>layout.tsx</span></p>
+                <pre><i>12</i>{"export const metadata = {\n"}<del><i>13</i>{'  title: "Home",\n'}</del><ins><i>13</i>{"  title: \"Sourdough and brownies in\n"}<i />{"    Indiranagar | Asha's Bakery\",\n"}</ins><ins><i>14</i>{"  description: \"Baked by 7 am.\n"}<i />{"    Order by 9 for the same day.\",\n"}</ins><i>15</i>{"};"}</pre>
+                <div className="ed-chat">
+                  <p>Set up Populr SEO for this project</p>
+                  <p>2 approved fixes written to <code>layout.tsx</code>. Review the change before you deploy.</p>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -138,15 +190,24 @@ export default function Landing() {
         </section>
 
         <section id="pricing" className="hm-sec hm-pricing">
-          <h2>One price. {TRIAL_DAYS} days free.</h2>
-          <div className="hm-prices">
+          <h2>{ugcPlan ? "Simple prices." : "One price."} {TRIAL_DAYS} days free.</h2>
+          <div className="hm-prices" data-three={ugcPlan || undefined}>
             <div className="hm-price" data-silk="hero">
               <h3>Populr</h3>
               <p className="hm-amt">${PRICE.monthly}<small> a month</small></p>
               <p>or ${PRICE.yearly} a year, which is {YEARLY_MONTHS_FREE} months free</p>
-              <ul>{["Publishing to your accounts", "Automatic SEO fixes", "Images and video", "Cancel anytime"].map((t) => <li key={t}><Icon name="check" size={14} />{t}</li>)}</ul>
+              <ul>{["Publishing to your accounts", "Automatic SEO fixes", seedanceConfigured() ? `Images, and ${PLAN_VIDEOS} AI videos a month` : "Images and video scripts", "Cancel anytime"].map((t) => <li key={t}><Icon name="check" size={14} />{t}</li>)}</ul>
               <a href="/app" className="hm-btn">Try free for {TRIAL_DAYS} days</a>
             </div>
+            {ugcPlan && (
+              <div className="hm-price">
+                <h3>UGC only</h3>
+                <p className="hm-amt">${UGC_PLAN.monthly}<small> a month</small></p>
+                <p>Just the videos, without the rest</p>
+                <ul>{[`${UGC_PLAN.videos} AI videos a month`, "Scripts for people to film", "Finding creators near you", "Cancel anytime"].map((t) => <li key={t}><Icon name="check" size={14} />{t}</li>)}</ul>
+                <a href="/studio/ugc" className="hm-btn hm-btn-quiet">Make a video</a>
+              </div>
+            )}
             <div className="hm-price">
               <h3>Free</h3>
               <p className="hm-amt">$0<small> for as long as you like</small></p>

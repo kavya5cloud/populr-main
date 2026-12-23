@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import StudioNav from "./StudioNav";
+import "./dark.css";
 
 // The studio shell, and where the Content Engine's light theme is switched on.
 //
@@ -29,8 +30,11 @@ export default function StudioShell({ children }: { children: React.ReactNode })
   const path = usePathname();
   const light = path === "/studio" || path.startsWith("/studio/");
 
+  // Making videos, and finding people to film them, happens in the dark room.
+  const dark = path.startsWith("/studio/ugc") || path.startsWith("/studio/creators");
+
   return (
-    <div className={"studio" + (light ? " studio-light" : "")}>
+    <div className={"studio" + (light ? " studio-light" : "") + (dark ? " studio-dark" : "")}>
       <StudioNav />
       <main className="st-main">{children}</main>
     </div>

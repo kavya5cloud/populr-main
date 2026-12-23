@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Site from "../components/home/Site";
+import { UGC_PLAN } from "@/lib/billing/plans";
+import { ugcPlanOffered } from "@/lib/billing/ugc";
 
 export const metadata: Metadata = {
   // Brand is appended by the root layout's title template — repeating it here
@@ -40,7 +42,7 @@ export default function Terms() {
       <p>
         New accounts include a free trial period (currently 14 days, or 30 days through a referral link). After the trial,
         an account moves to a free plan with a limited monthly allowance, and paid features require a subscription
-        (currently $15/month or $150/year). Fixes already live on your site keep working on the free plan. Pricing, limits
+        (currently $15/month or $150/year{ugcPlanOffered() ? `, or $${UGC_PLAN.monthly}/month for the UGC plan, which covers UGC and ${UGC_PLAN.videos} AI videos a month` : ""}). Fixes already live on your site keep working on the free plan. Pricing, limits
         and trial length may change with notice. You may stop using the Service at any time.
       </p>
 

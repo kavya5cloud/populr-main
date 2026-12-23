@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { isSafePublicUrl, rateLimit, requestKey } from "@/lib/throttle";
+import { aiLimit, isSafePublicUrl } from "@/lib/throttle";
 import { streamText } from "@/lib/services/llm-stream";
 import { aiGate } from "@/lib/billing/meter";
 
@@ -18,7 +18,7 @@ export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
   const session = await getSession();
-  const limit = rateLimit(requestKey(req.headers, session?.userId), session ? 20 : 8, 60_000);
+  const limit = aiLimit(req.headers, session?.userId);
   if (!limit.allowed) {
     return NextResponse.json(
       { error: "rate_limited", hint: `Too many requests. Try again in ${limit.retryAfter} seconds.` },

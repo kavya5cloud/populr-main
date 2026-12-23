@@ -48,7 +48,9 @@ export default function EarlyAccessBanner() {
   // them early access there reads as an ad in their own account.
   const suppressed =
     path?.startsWith("/app") || path?.startsWith("/worked") ||
-    path?.startsWith("/account") || path === "/studio/blitz";
+    path?.startsWith("/account") || path === "/studio/blitz" ||
+    // It announces that videos are coming, which is no thing to say above the place that makes them.
+    path?.startsWith("/studio/ugc") || path?.startsWith("/studio/creators");
   const hidden = dismissed || suppressed;
 
   // Publish the banner height so sticky sub-navs can offset below it (0 when hidden).

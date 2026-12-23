@@ -5,27 +5,23 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { SHOW_CONTENT_ENGINE } from "@/lib/flags";
+import { loadLocal } from "@/lib/store";
 
-// Five places, named after what you want rather than what runs.
+// Named after what you want rather than what runs. "Market Intelligence", "Learning Engine" and
+// "Creative Studio" are what the subsystems are called in the code, and every one of them made
+// the reader translate before they could choose.
 //
-// This was eight links, and before that seventeen. The count was never the real problem —
-// the names were. "Market Intelligence", "Learning Engine" and "Creative Studio" are what
-// the subsystems are called in the code, and every one of them made the reader translate
-// before they could choose.
-//
-// Campaigns, the AI team, market intelligence, the learning engine and automation are all
-// still here and still running. They are implementation now, not navigation: things Populr
-// does, not places you visit. Every route below still resolves, and so do the ones that
-// left the list.
+// Grouped by the order the work happens in: make it, publish it, see how it did. What you set
+// once sits at the bottom, out of the way of what you do every day.
 
-const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
 const svg = (children: ReactNode) => (
-  <svg viewBox="0 0 24 24" width="18" height="18" {...stroke} aria-hidden="true">{children}</svg>
+  <svg viewBox="0 0 24 24" width="17" height="17" {...stroke} aria-hidden="true">{children}</svg>
 );
 
 type Item = { href: string; label: string; icon: ReactNode; match?: (p: string) => boolean };
 
-const NAV: Item[] = [
+const DAY: Item[] = [
   {
     // First, and deliberately outside /studio: the whole point is that a founder can read
     // this and stop, without entering the workspace at all.
@@ -36,6 +32,9 @@ const NAV: Item[] = [
     href: "/app", label: "Home",
     icon: svg(<><path d="M4 11l8-6 8 6" /><path d="M6 10v9h12v-9" /></>),
   },
+];
+
+const MAKE: Item[] = [
   // Create only appears when there is something behind it. A nav item that redirects to the
   // page you came from is worse than one that isn't there.
   ...(SHOW_CONTENT_ENGINE ? [{
@@ -43,13 +42,44 @@ const NAV: Item[] = [
     icon: svg(<><path d="M4 20l1.2-4.2L16.4 4.6a2.05 2.05 0 0 1 2.9 2.9L8.2 18.8 4 20z" /><path d="M14.5 6.5l3 3" /></>),
     // images and motion are absent: both routes redirect to /studio/create, and a nav item
     // that highlights for a page you are bounced off is worse than no nav item.
-    match: (p: string) => p === "/studio" || /^\/studio\/(create|documents|ads|videos|ugc|blitz|library)$/.test(p),
+    match: (p: string) => p === "/studio" || /^\/studio\/(create|documents|ads|videos|blitz|library)$/.test(p),
+  }, {
+    href: "/studio/ugc", label: "UGC studio",
+    icon: svg(<><rect x="6.5" y="3" width="11" height="18" rx="2.6" /><path d="M10.5 9.4v5.2l4-2.6z" /></>),
+  },
+  {
+    href: "/studio/creators", label: "Creators",
+    icon: svg(<><circle cx="12" cy="8.2" r="3.7" /><path d="M5 20c.6-3.7 3.4-5.7 7-5.7s6.4 2 7 5.7" /></>),
   }] : []),
+];
+
+const PUBLISH: Item[] = [
   {
     href: "/studio/social", label: "Publishing",
     icon: svg(<><rect x="3" y="4.5" width="18" height="16" rx="2.5" /><path d="M3 9h18M8 2.5v4M16 2.5v4" /></>),
     match: (p) => p === "/studio/social" || p === "/studio/publishing",
   },
+  {
+    // A launch plan and the agents' work on it, step by step.
+    href: "/studio/launch", label: "Launch",
+    icon: svg(<><path d="M5 19c1-4 3-7 7-11l4-4 4 4-4 4c-4 4-7 6-11 7z" /><path d="M9 15l-2 2" /></>),
+  },
+];
+
+const MEASURE: Item[] = [
+  {
+    href: "/studio/learning", label: "Results",
+    icon: svg(<><path d="M4 19V5M4 19h16" /><path d="M8 16l4-6 3 3 5-7" /></>),
+    // Opportunities and performance are both "how is it going", so they live together.
+    match: (p) => p === "/studio/learning" || p === "/studio/market" || p === "/worked",
+  },
+  {
+    href: "/studio/intelligence", label: "Intelligence",
+    icon: svg(<><path d="M12 3a6 6 0 0 0-3.6 10.8V17h7.2v-3.2A6 6 0 0 0 12 3z" /><path d="M9.6 20h4.8" /></>),
+  },
+];
+
+const SET_UP: Item[] = [
   {
     // The nine agents and what they each did today, across the workspace. "Team" used to
     // open the launch workspace below, while the dashboard's "team" link opened this — two
@@ -57,21 +87,6 @@ const NAV: Item[] = [
     // called what it is.
     href: "/app/team", label: "Team",
     icon: svg(<><circle cx="9" cy="8" r="3" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><path d="M16 5.5a3 3 0 0 1 0 5.6" /><path d="M17.5 19a5.5 5.5 0 0 0-2-4.2" /></>),
-  },
-  {
-    // A launch plan and the agents' work on it, step by step.
-    href: "/studio/launch", label: "Launch",
-    icon: svg(<><path d="M5 19c1-4 3-7 7-11l4-4 4 4-4 4c-4 4-7 6-11 7z" /><path d="M9 15l-2 2" /></>),
-  },
-  {
-    href: "/studio/intelligence", label: "Intelligence",
-    icon: svg(<><path d="M12 3a6 6 0 0 0-3.6 10.8V17h7.2v-3.2A6 6 0 0 0 12 3z" /><path d="M9.6 20h4.8" /></>),
-  },
-  {
-    href: "/studio/learning", label: "Results",
-    icon: svg(<><path d="M4 19V5M4 19h16" /><path d="M8 16l4-6 3 3 5-7" /></>),
-    // Opportunities and performance are both "how is it going", so they live together.
-    match: (p) => p === "/studio/learning" || p === "/studio/market" || p === "/worked",
   },
   {
     // Before Settings, because it is a decision about the business rather than about the
@@ -85,6 +100,26 @@ const NAV: Item[] = [
     match: (p) => p === "/studio/integrations" || p === "/studio/jobs" || p === "/account",
   },
 ];
+
+const GROUPS = [
+  { label: null, items: DAY }, { label: "Make", items: MAKE }, { label: "Publish", items: PUBLISH }, { label: "Measure", items: MEASURE }, { label: null, items: SET_UP },
+].filter((g) => g.items.length);
+const NAV = GROUPS.flatMap((g) => g.items);
+
+/** Whose marketing this is. Read after the page loads: the server doesn't know. */
+function Workspace() {
+  const [who, setWho] = useState<{ name: string; site: string } | null>(null);
+  useEffect(() => {
+    const s = loadLocal(), site = (s?.url ?? "").replace(/^https?:\/\/(www\.)?/i, "").replace(/\/.*$/, "");
+    if (site) setWho({ name: s?.profile?.name || site, site });
+  }, []);
+  return (
+    <Link href="/app" className="st-who">
+      <span className="st-who-ic" aria-hidden="true">{who ? [...who.name][0]?.toUpperCase() : svg(<path d="M12 6v12M6 12h12" />)}</span>
+      <span className="st-who-t"><b>{who?.name ?? "Add your website"}</b><small>{who?.site ?? "So it knows your business"}</small></span>
+    </Link>
+  );
+}
 
 function NavLink({ item, path }: { item: Item; path: string }) {
   const active = item.match ? item.match(path) : path === item.href;
@@ -144,7 +179,13 @@ export default function StudioNav() {
       </button>
 
       <div className="st-links" id="st-links">
-        {NAV.map((i) => <NavLink key={i.href} item={i} path={path} />)}
+        <Workspace />
+        {GROUPS.map((g, n) => (
+          <div key={g.label ?? n} className="st-group" role="group" aria-label={g.label ?? undefined}>
+            {g.label && <p aria-hidden="true">{g.label}</p>}
+            {g.items.map((i) => <NavLink key={i.href} item={i} path={path} />)}
+          </div>
+        ))}
       </div>
     </nav>
   );

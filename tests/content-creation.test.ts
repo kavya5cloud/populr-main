@@ -120,8 +120,8 @@ describe("UGC engine", () => {
   it("only offers the objection hook when an objection was given", () => {
     const without = generateHooks(brief).map((h) => h.text);
     const withObjection = generateHooks({ ...brief, objection: "it can't know my brand" }).map((h) => h.text);
-    expect(without.some((t) => t.includes("that's what I thought too"))).toBe(false);
-    expect(withObjection.some((t) => t.includes("that's what I thought too"))).toBe(true);
+    expect(without.some((t) => t.includes("fair question"))).toBe(false);
+    expect(withObjection.some((t) => t.includes("fair question"))).toBe(true);
   });
 
   it("scripts are built from the brief, not stock lines", () => {

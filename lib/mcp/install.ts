@@ -74,3 +74,13 @@ export function installTabs(key?: string) {
     },
   ];
 }
+
+/**
+ * Where the extension is downloaded, and how often it has been: 1,079 on Open VSX and 124 on the
+ * VS Code Marketplace, read from both on 23 December 2026. Rounded down. Raise it when they do.
+ */
+export const EXTENSION = {
+  vscode: "https://marketplace.visualstudio.com/items?itemName=Populr.populr-seo",
+  cursor: "https://open-vsx.org/extension/populr/populr-seo",
+  downloads: 1200,
+} as const;

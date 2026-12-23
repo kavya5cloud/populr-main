@@ -13,6 +13,8 @@ export type BillingConfig = {
   productId: string;
   /** The yearly plan, a separate product in Polar. Empty means yearly isn't offered. */
   yearlyProductId: string;
+  /** The UGC plan, also its own product. Empty means it isn't offered. */
+  ugcProductId: string;
   webhookSecret: string;
   /** Polar keeps sandbox and production entirely separate, down to the tokens. */
   server: "sandbox" | "production";
@@ -36,6 +38,7 @@ export function billingConfig(): BillingConfig {
     : "sandbox" as const;
 
   const yearlyProductId = process.env.POLAR_PRODUCT_ID_YEARLY || "";
+  const ugcProductId = process.env.POLAR_PRODUCT_ID_UGC || "";
 
-  return { token, productId, yearlyProductId, webhookSecret, server, configured: Boolean(token && productId) };
+  return { token, productId, yearlyProductId, ugcProductId, webhookSecret, server, configured: Boolean(token && productId) };
 }

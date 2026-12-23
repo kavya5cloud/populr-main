@@ -67,7 +67,8 @@ describe("unsupported media surfaces are not exposed", () => {
     // The surfaces that do work stay in it.
     expect(branches).toContain("create");
     expect(branches).toContain("videos");
-    expect(branches).toContain("ugc");
+    // The video studio has its own place in the panel now.
+    expect(nav).toContain('href: "/studio/ugc"');
   });
 
   it("no Studio page passes images or motion to the Job Engine", () => {

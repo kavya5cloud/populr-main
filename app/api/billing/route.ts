@@ -5,6 +5,7 @@ import { accessForUser, accessMessage } from "@/lib/billing/gate";
 import { planFor } from "@/lib/billing/meter";
 import { billingConfig } from "@/lib/billing/polar";
 import { subscriptionRepo } from "@/lib/billing/store";
+import { ugcPlanFor, ugcPlanOffered } from "@/lib/billing/ugc";
 import { SITE_URL } from "@/lib/seo";
 
 export const runtime = "nodejs";
@@ -25,10 +26,12 @@ export async function GET(req: NextRequest) {
   const limit = rateLimit(requestKey(req.headers, session.userId), 60, 60_000);
   if (!limit.allowed) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
 
-  const [access, sub] = await Promise.all([
+  const [access, sub, ugc] = await Promise.all([
     accessForUser(session.userId),
     subscriptionRepo().get(session.userId).catch(() => null),
+    ugcPlanFor(session.userId).catch(() => null),
   ]);
+  const ugcSub = ugc?.subscription ?? null;
 
   return NextResponse.json({
     ok: true,
@@ -52,6 +55,14 @@ export async function GET(req: NextRequest) {
       };
     })(),
     plan: await planFor(session.userId, access),
+    // The UGC plan is separate, so it has its own line and can be held with or without the other.
+    ugc: {
+      offered: ugcPlanOffered(),
+      active: Boolean(ugc?.allowed),
+      status: ugcSub && ugcSub.status !== "revoked" ? ugcSub.status : null,
+      until: ugc?.until ?? null,
+      manageable: Boolean(ugcSub && ugcSub.status !== "revoked" && !ugcSub.externalId.startsWith("comp_")),
+    },
     subscribed: Boolean(sub && sub.status !== "revoked"),
     // A comped subscription has no Polar customer behind it, so the portal would open on
     // nothing. Offering "Manage billing" for a row we wrote by hand is a button that cannot

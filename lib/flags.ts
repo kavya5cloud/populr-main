@@ -43,6 +43,7 @@ export const CONTENT_ENGINE_PATHS = [
   "/studio/motion",
   "/studio/ugc",
   "/studio/blitz",
+  "/studio/creators",
   "/studio/library",
 ] as const;
 
@@ -55,6 +56,7 @@ export const CONTENT_ENGINE_API_PATHS = [
   "/api/content/generate",
   "/api/content/edit",
   "/api/ugc",
+  "/api/creators",
 ] as const;
 
 /** True when `pathname` belongs to the content engine and the flag is off. */

@@ -45,6 +45,7 @@ export const CHANNELS: Record<string, string> = {
   linkedin: "LinkedIn",
   articles: "Articles",
   hn: "Hacker News",
+  ugc: "UGC videos",
 };
 
 /** Storage key: server-derived user id when signed in (unspoofable), else anonymous wsid. */

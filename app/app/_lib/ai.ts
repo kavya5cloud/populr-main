@@ -19,7 +19,10 @@ export function reportPlanRefusal(status: number, code: unknown) {
   window.dispatchEvent(new CustomEvent(PLAN_REFUSED, { detail: String(code ?? "") }));
 }
 
-export async function ai(prompt: string, url?: string): Promise<string> {
+/** What a refusal carries besides its sentence: why, and how many seconds to wait. */
+export type AiError = Error & { code?: string; retryAfter?: number };
+
+export async function ai(prompt: string, url?: string, opts: { /** Fail if the page can't be opened. */ needPage?: boolean } = {}): Promise<string> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
   let r: Response;
@@ -27,7 +30,7 @@ export async function ai(prompt: string, url?: string): Promise<string> {
     r = await fetch("/api/generate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt, url: url || null }),
+      body: JSON.stringify({ prompt, url: url || null, ...opts }),
       signal: controller.signal,
     });
   } catch (e) {
@@ -50,7 +53,8 @@ export async function ai(prompt: string, url?: string): Promise<string> {
     // hint, because a raw code beats an empty toast.
     if (typeof d.hint === "string" && d.hint.trim()) {
       const err = new Error(d.hint.trim());
-      (err as Error & { code?: string }).code = String(d.error || r.status);
+      (err as AiError).code = String(d.error || r.status);
+      (err as AiError).retryAfter = Number(r.headers.get("Retry-After")) || undefined;
       throw err;
     }
     const detail = [d.error, d.kind, d.provider, d.model, d.status, d.detail]

@@ -20,6 +20,7 @@ export const dynamic = "force-static";
 const ROUTE_LABEL: Record<string, string> = {
   "/": "Home",
   "/early-access": "Early Access",
+  "/creators": "Film for local businesses",
   "/developers": "Populr MCP server for developers",
   "/developers/docs": "MCP server documentation",
   "/guides": "Guides",

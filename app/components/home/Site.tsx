@@ -32,6 +32,7 @@ export default function Site({ children, first = "light" }: { children: ReactNod
           <a href="/research/ai-crawlers-india">Research</a>
           <a href="/developers">Developers</a>
           <a href="/early-access">Early access</a>
+          <a href="/creators">For creators</a>
           <a href="mailto:team@trypopulr.in">Contact</a>
           <a href="/privacy">Privacy policy</a>
           <a href="/terms">Terms of service</a>

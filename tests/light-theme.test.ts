@@ -44,6 +44,19 @@ describe("one palette for the whole product", () => {
     }
   });
 
+  it("the video studio's dark room sets the whole palette again, and every ink clears AA there too", () => {
+    const dark = /\.studio-dark\{[\s\S]*?\}/.exec(read("../app/studio/dark.css"))?.[0] ?? "";
+    const at = (name: string) => new RegExp(`${name}:(#[0-9a-f]{6})`, "i").exec(dark)?.[1] ?? "";
+    for (const ink of INKS) for (const surface of SURFACES) {
+      expect(at(ink) && at(surface), `${ink} or ${surface} is missing`).toBeTruthy();
+      expect(ratio(at(ink), at(surface)), `${ink} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+    }
+    // And it stays in that room.
+    const shell = read("../app/studio/StudioShell.tsx");
+    expect(shell).toContain('path.startsWith("/studio/ugc")');
+    expect(css).not.toContain("studio-dark");
+  });
+
   it("white clears AA on the two fills it is set on", () => {
     for (const fill of ["--fg", "--acc"]) expect(ratio("#ffffff", token(fill)), fill).toBeGreaterThanOrEqual(4.5);
   });

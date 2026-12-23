@@ -409,7 +409,7 @@ function isUnsupportedModelAttempt(kind: string, body: string) {
 }
 
 async function callProvider(provider: ProviderConfig, model: string, key: string, prompt: string, requestId: string, retried = false, temperature: number = LLM_TEMPERATURE,
-  signal?: AbortSignal,
+  signal?: AbortSignal, maxTokens = MAX_OUTPUT_TOKENS,
 ): Promise<{ ok: true; text: string } | { ok: false; attempt: LLMAttempt }> {
   const started = Date.now();
   const promptChars = prompt.length;
@@ -424,12 +424,12 @@ async function callProvider(provider: ProviderConfig, model: string, key: string
     keyPrefixMatch: provider.prefix ? key.startsWith(provider.prefix) : true,
     promptChars,
     estPromptTokens: estTokens(promptChars),
-    maxOutputTokens: provider.capabilities.maxOutputTokens ?? MAX_OUTPUT_TOKENS,
+    maxOutputTokens: provider.capabilities.maxOutputTokens ?? Math.min(MAX_OUTPUT_TOKENS, maxTokens),
     retried,
     appUrlConfigured: Boolean(process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL),
   });
 
-  const maxOutput = provider.capabilities.maxOutputTokens ?? MAX_OUTPUT_TOKENS;
+  const maxOutput = provider.capabilities.maxOutputTokens ?? Math.min(MAX_OUTPUT_TOKENS, maxTokens);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), provider.capabilities.timeoutMs ?? 45_000);
   // The caller's cancellation and our own timeout both abort the same request, and the
@@ -766,11 +766,16 @@ async function siteSummary(sql: Sql | null, url: string, requestId: string): Pro
   return html ? extractSummary(html) : null;
 }
 
+/** What a site's page says, as generateText({ url }) shows it to the model. For checking a draft against. */
+export async function siteText(url: string): Promise<string | null> {
+  return siteSummary(db(), url, randomUUID()).catch(() => null);
+}
+
 type GenResult =
   | { ok: true; text: string; provider: string; model: string; retried: boolean }
   /** `cancelled` separates "the caller left" from "everything failed" — the first is not
    *  an outage and must not be reported, retried or fallen back from as if it were. */
-  | { ok: false; lastAttempt: LLMAttempt | null; cancelled?: boolean };
+  | { ok: false; lastAttempt: LLMAttempt | null; cancelled?: boolean; /** The page couldn't be opened and the caller needs it. */ unreadable?: boolean };
 
 // Per-instance in-flight de-duplication: concurrent requests for the same cacheKey share
 // one generation instead of each firing its own LLM chain (thundering-herd guard). This is
@@ -823,6 +828,11 @@ export function streamConfig() {
 export async function generateText(opts: {
   prompt: string;
   url?: string | null;
+  /**
+   * Refuse when the page can't be opened, instead of guessing from its address. For anything
+   * that decides who a business is: a mistyped address used to come back as an invented one.
+   */
+  needPage?: boolean;
   sql?: Sql | null;
   requestId?: string;
   /**
@@ -837,6 +847,13 @@ export async function generateText(opts: {
    * for both.
    */
   temperature?: number;
+  /**
+   * The most this answer can need, reasoning included. A provider counts the whole allowance
+   * against the per-minute limit before writing a word, so asking for 4,096 to write 800 is
+   * how two people at once use up a minute meant for five. A provider with its own set budget
+   * keeps it.
+   */
+  maxTokens?: number;
   /**
    * Try this provider first. Everything else stays in the chain behind it.
    *
@@ -871,7 +888,7 @@ export async function generateText(opts: {
   const rawPrompt = opts.prompt;
   const sql = opts.sql ?? db();
   const temperature = typeof opts.temperature === "number" ? opts.temperature : LLM_TEMPERATURE;
-  const cacheKey = buildCacheKey(opts.url || null, rawPrompt, opts.cacheSalt || "");
+  const cacheKey = buildCacheKey(opts.url || null, rawPrompt, `${opts.needPage ? "page:" : ""}${opts.cacheSalt || ""}`);
 
   if (sql) {
     const hit = await getCachedAnalysis(sql, cacheKey, ANALYSIS_TTL_MS);
@@ -909,6 +926,7 @@ export async function generateText(opts: {
     let sitePrefix = "";
     if (opts.url) {
       const site = await siteSummary(sql, opts.url, requestId);
+      if (!site && opts.needPage) return { ok: false, lastAttempt: null, unreadable: true };
       sitePrefix = site
         ? `Key page details for ${opts.url} (fetched just now):\n---\n${site}\n---\n\n`
         : `(Note: ${opts.url} could not be fetched — infer what you can from the domain name.)\n\n`;
@@ -921,7 +939,7 @@ export async function generateText(opts: {
         if (deadModels.has(deadKey(provider.name, model))) continue model;
         if (opts.signal?.aborted) return { ok: false, lastAttempt, cancelled: true };
         const prompt = promptFor(provider.name);
-        let attempt = await callProvider(provider, model, key, prompt, requestId, false, temperature, opts.signal);
+        let attempt = await callProvider(provider, model, key, prompt, requestId, false, temperature, opts.signal, opts.maxTokens);
         if (attempt.ok) {
           if (sql) await putCachedAnalysis(sql, cacheKey, opts.url || null, attempt.text, provider.name, model);
           return { ok: true, text: attempt.text, provider: provider.name, model, retried: false };
@@ -958,7 +976,7 @@ export async function generateText(opts: {
         for (const delayMs of [2000, 4000]) {
           if (opts.signal?.aborted) return { ok: false, lastAttempt, cancelled: true };
           await sleep(delayMs);
-          attempt = await callProvider(provider, model, key, prompt, requestId, true, temperature, opts.signal);
+          attempt = await callProvider(provider, model, key, prompt, requestId, true, temperature, opts.signal, opts.maxTokens);
           if (attempt.ok) {
             if (sql) await putCachedAnalysis(sql, cacheKey, opts.url || null, attempt.text, provider.name, model);
             return { ok: true, text: attempt.text, provider: provider.name, model, retried: true };
@@ -994,6 +1012,8 @@ export async function generateText(opts: {
     logEvent("llm_generate_complete", { requestId, provider: result.provider, model: result.model, status: 200, elapsedMs: Date.now() - started, ...(result.retried ? { retried: true } : {}), ...(leader ? {} : { coalesced: true }) });
     return { ok: true, text: result.text, provider: result.provider, model: result.model, cached: false, ...(leader ? {} : { coalesced: true }) };
   }
+
+  if (result.unreadable) return { ok: false, status: 422, error: "page_unreadable", message: "The page couldn't be opened." };
 
   const lastAttempt = result.lastAttempt;
 

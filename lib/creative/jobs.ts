@@ -152,6 +152,14 @@ export interface CreativeJobRepo {
   /** Non-terminal jobs untouched since `before` — the sweeper's input. */
   stale(before: number, limit?: number): Promise<CreativeJob[]>;
   list(workspaceKey: string, limit?: number): Promise<CreativeJob[]>;
+  /**
+   * How many videos have been started since `since`, for the spending caps.
+   *
+   * For one workspace, videos that came to nothing aren't counted: nobody should lose one of
+   * theirs to our failure. Across everyone (null) all of them are, because a provider that
+   * keeps failing can still be charging.
+   */
+  countSince(since: number, workspaceKey: string | null): Promise<number>;
 }
 
 function newId(): string {
@@ -207,6 +215,11 @@ export class InMemoryCreativeJobRepo implements CreativeJobRepo {
       .filter((j) => j.workspaceKey === workspaceKey)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .slice(0, limit);
+  }
+
+  async countSince(since: number, workspaceKey: string | null) {
+    return [...this.rows.values()].filter((j) => Date.parse(j.createdAt) >= since
+      && (workspaceKey === null || (j.workspaceKey === workspaceKey && j.status !== "failed" && j.status !== "cancelled"))).length;
   }
 }
 
@@ -330,5 +343,16 @@ export class NeonCreativeJobRepo implements CreativeJobRepo {
       SELECT * FROM creative_jobs WHERE workspace_key = ${workspaceKey}
       ORDER BY created_at DESC LIMIT ${limit}`) as Row[];
     return rows.map(toJob);
+  }
+
+  async countSince(since: number, workspaceKey: string | null) {
+    await ensureTable(this.sql);
+    const from = new Date(since).toISOString();
+    const rows = (workspaceKey === null
+      ? await this.sql`SELECT COUNT(*)::int AS n FROM creative_jobs WHERE created_at >= ${from}`
+      : await this.sql`
+          SELECT COUNT(*)::int AS n FROM creative_jobs
+          WHERE created_at >= ${from} AND workspace_key = ${workspaceKey} AND status NOT IN ('failed', 'cancelled')`) as { n: number }[];
+    return rows[0]?.n ?? 0;
   }
 }

@@ -56,6 +56,20 @@ export function feedIsFresh(generatedAt: number | undefined, now: number = Date.
 type Pool = { summary: (f: FeedFacts) => string; angles: ((f: FeedFacts) => FeedItem)[] };
 
 const POOLS: Record<string, Pool> = {
+  // Things a person can film on a phone this week. Each names a shot, not a topic, because
+  // "make a video about your brand" is where most people stop.
+  ugc: {
+    summary: (f) => `Videos to film for ${f.brand}`,
+    angles: [
+      (f) => [`Film the job being done at ${f.brand}, start to finish, no talking`, "Write script"],
+      (f) => [`Answer the first question ${f.audience} ask before buying`, "Write script"],
+      (f) => [`Walk through ${f.brand} the way a first-time customer sees it`, "Write script"],
+      (f) => [`Ask a real customer on camera why they chose ${f.brand}`, "Write script"],
+      (f) => [`Before and after, filmed from the same spot`, "Write script"],
+      (f) => [`Say the objection you hear most, then show the answer`, "Write script"],
+      (f) => [`Show the step behind ${f.brand} that nobody sees`, "Write script"],
+    ],
+  },
   reddit: {
     summary: (f) => `Discussion angles for ${f.host}`,
     angles: [

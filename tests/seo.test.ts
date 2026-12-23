@@ -78,9 +78,10 @@ describe("per-page metadata", () => {
   // state this site was actually in — every page inherited the root title — so it is worth
   // asserting rather than eyeballing.
   async function collect() {
-    const [root, ea, privacy, terms, dev, devDocs, check, tools, crawlers, llms, schema, serp, research, linkPreview, robotsGen] = await Promise.all([
+    const [root, ea, creators, privacy, terms, dev, devDocs, check, tools, crawlers, llms, schema, serp, research, linkPreview, robotsGen] = await Promise.all([
       import("@/app/layout"),
       import("@/app/early-access/layout"),
+      import("@/app/creators/page"),
       import("@/app/privacy/page"),
       import("@/app/terms/page"),
       import("@/app/developers/page"),
@@ -100,6 +101,7 @@ describe("per-page metadata", () => {
     return [
       { path: "/", title: title(root.metadata), meta: root.metadata },
       { path: "/early-access", title: title(ea.metadata), meta: ea.metadata },
+      { path: "/creators", title: title(creators.metadata), meta: creators.metadata },
       { path: "/privacy", title: title(privacy.metadata), meta: privacy.metadata },
       { path: "/terms", title: title(terms.metadata), meta: terms.metadata },
       { path: "/developers", title: title(dev.metadata), meta: dev.metadata },

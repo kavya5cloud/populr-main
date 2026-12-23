@@ -37,5 +37,5 @@ export default function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/studio", "/studio/:path*", "/api/content/:path*", "/api/ugc/:path*"],
+  matcher: ["/studio", "/studio/:path*", "/api/content/:path*", "/api/ugc/:path*", "/api/creators", "/api/creators/:path*"],
 };

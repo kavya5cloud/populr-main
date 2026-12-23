@@ -4,7 +4,15 @@ type Bucket = { count: number; resetAt: number };
 
 const buckets = new Map<string, Bucket>();
 
-export function rateLimit(key: string, limit: number, windowMs = 60_000) {
+/**
+ * Counted per limit as well as per caller.
+ *
+ * Most routes pass the bare address as the key, so with one count between them a dashboard
+ * making fifteen small requests, each allowed sixty, had already spent the eight or twelve
+ * allowed for writing something. The first thing a visitor asked for was refused.
+ */
+export function rateLimit(caller: string, limit: number, windowMs = 60_000) {
+  const key = `${caller}|${limit}|${windowMs}`;
   const now = Date.now();
   const current = buckets.get(key);
   if (!current || now >= current.resetAt) {
@@ -23,6 +31,16 @@ export function rateLimit(key: string, limit: number, windowMs = 60_000) {
 export function requestKey(headers: Headers, fallback = "anon") {
   const ip = headers.get("x-forwarded-for")?.split(",")[0]?.trim() || headers.get("x-real-ip")?.trim() || fallback;
   return ip || fallback;
+}
+
+/**
+ * The limit on AI requests, counted apart from everything else.
+ *
+ * An account is counted as itself. A visitor is counted by address, with room for a few people
+ * at once, because Indian mobile networks put many phones behind one.
+ */
+export function aiLimit(headers: Headers, userId?: string | null) {
+  return userId ? rateLimit(`ai:user:${userId}`, 20) : rateLimit(`ai:${requestKey(headers)}`, 16);
 }
 
 function isPrivateIPv4(host: string) {

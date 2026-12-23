@@ -8,6 +8,7 @@ import type { Access } from "./access";
 import { accessForUser } from "./gate";
 import { billingConfig } from "./polar";
 import { ANON_AI_ACTIONS, ANON_IP_PER_DAY, FREE_AI_ACTIONS, PRICE } from "./plans";
+import { ugcPlanFor } from "./ugc";
 import { usageRepo } from "./usage-store";
 
 // What each kind of person may spend on AI, asked by every route that spends it.
@@ -50,6 +51,8 @@ export type GateOpts = {
   cost?: number;
   /** Not on the free plan at all: images, video, automatic mode. */
   paidOnly?: boolean;
+  /** Part of the UGC plan as well as the main one. */
+  ugc?: boolean;
   /** The site this action reads, on routes that name one. The free plan covers one site. */
   siteUrl?: string | null;
 };
@@ -79,6 +82,7 @@ async function siteOf(userId: string): Promise<string | null> {
 export async function checkAccount(userId: string, opts: GateOpts = {}, now: number = Date.now()): Promise<Refusal | null> {
   const access = await accessForUser(userId, now);
   if (access.allowed) return null;
+  if (opts.ugc && await ugcPlanFor(userId, now).then((p) => p.allowed, () => true)) return null;
   const on = enforcing();
 
   if (opts.paidOnly) return on ? REFUSE.paid() : null;

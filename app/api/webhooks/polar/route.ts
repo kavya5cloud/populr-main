@@ -2,6 +2,7 @@ import { Webhooks } from "@polar-sh/nextjs";
 import { normalizeStatus } from "@/lib/billing/access";
 import { billingConfig } from "@/lib/billing/polar";
 import { subscriptionRepo } from "@/lib/billing/store";
+import { isUgcPlanKey, ugcPlanKey } from "@/lib/billing/ugc";
 import { isHandled } from "@/lib/billing/webhook";
 
 export const runtime = "nodejs";
@@ -46,6 +47,22 @@ function periodEnd(raw: SubscriptionLike["currentPeriodEnd"]): number | null {
 }
 
 /**
+ * Which of the two subscriptions this is.
+ *
+ * The product decides, because a customer can switch products inside one subscription from
+ * Polar's own portal. Only for a product we don't recognise (an env var not set yet) do we go
+ * by what we knew before, then by what checkout wrote down. Getting this wrong would hand the
+ * whole product to someone who bought videos.
+ */
+function isUgcPlan(data: SubscriptionLike, knownKey: string | null): boolean {
+  const c = billingConfig();
+  const product = data.productId || "";
+  if (product && product === c.ugcProductId) return true;
+  if (product && (product === c.productId || product === c.yearlyProductId)) return false;
+  return knownKey ? isUgcPlanKey(knownKey) : data.metadata?.plan === "ugc";
+}
+
+/**
  * Record whatever Polar just told us.
  *
  * One handler for every subscription event. They differ in name and in the status they
@@ -61,7 +78,7 @@ async function record(type: string, data: SubscriptionLike): Promise<void> {
   // Renewals and cancellations may not resend the checkout metadata, so fall back to the
   // subscription we already know.
   const known = await repo.byExternalId(externalId).catch(() => null);
-  const userId = userIdOf(data) ?? known?.userId ?? null;
+  const userId = userIdOf(data) ?? known?.userId.replace(/^ugc:/, "") ?? null;
 
   if (!userId) {
     // Loud: it means checkout stopped attaching the customer id, and every payment from now
@@ -74,9 +91,16 @@ async function record(type: string, data: SubscriptionLike): Promise<void> {
   }
 
   const status = normalizeStatus(String(data.status ?? ""));
+  const key = isUgcPlan(data, known?.userId ?? null) ? ugcPlanKey(userId) : userId;
+
+  // Switched from one plan to the other: the old one is over, or they'd have both for the
+  // price of one.
+  if (known && known.userId !== key) {
+    await repo.upsert({ ...known, status: "revoked", externalId: `${externalId}:moved`, updatedAt: Date.now() });
+  }
 
   await repo.upsert({
-    userId,
+    userId: key,
     externalId,
     status,
     currentPeriodEnd: periodEnd(data.currentPeriodEnd),
@@ -86,7 +110,7 @@ async function record(type: string, data: SubscriptionLike): Promise<void> {
     updatedAt: Date.now(),
   });
 
-  console.info(JSON.stringify({ event: "polar_webhook", type, userId, status }));
+  console.info(JSON.stringify({ event: "polar_webhook", type, userId, plan: isUgcPlanKey(key) ? "ugc" : "populr", status }));
 }
 
 export const POST = Webhooks({

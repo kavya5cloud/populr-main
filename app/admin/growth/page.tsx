@@ -109,9 +109,9 @@ export default function Growth() {
             <div className="mu-two">
               <section className="mu-card">
                 <h2>Channels</h2>
-                {data.bySource.length === 0 ? <p className="mu-empty">Nothing counted yet. Signups and checks show here from now on.</p> : (
+                {data.bySource.length === 0 ? <p className="mu-empty">Nothing counted yet. Signups, and people who tried their site, show here from now on.</p> : (
                   <div className="gr-scroll"><table className="mu-table">
-                    <thead><tr><th>Channel</th><th>Signups</th><th>Checks</th><th>Check → signup</th></tr></thead>
+                    <thead><tr><th>Channel</th><th>Signups</th><th>Tried their site</th><th>Tried → signup</th></tr></thead>
                     <tbody>{data.bySource.map((r) => <tr key={r.source}><td><code>{r.source}</code></td><td>{r.signups}</td><td>{r.checks}</td><td>{rate(r)}</td></tr>)}</tbody>
                   </table></div>
                 )}
@@ -120,7 +120,7 @@ export default function Growth() {
                 <h2>Landing pages</h2>
                 {data.byLanding.length === 0 ? <p className="mu-empty">Nothing counted yet.</p> : (
                   <div className="gr-scroll"><table className="mu-table">
-                    <thead><tr><th>First page</th><th>Signups</th><th>Checks</th></tr></thead>
+                    <thead><tr><th>First page</th><th>Signups</th><th>Tried their site</th></tr></thead>
                     <tbody>{data.byLanding.map((r) => <tr key={r.landing}><td><code>{r.landing}</code></td><td>{r.signups}</td><td>{r.checks}</td></tr>)}</tbody>
                   </table></div>
                 )}
@@ -131,7 +131,7 @@ export default function Growth() {
               <h2>Posts</h2>
               {data.byCampaign.length === 0 ? <p className="mu-empty">No tagged links used yet. Make one below for each post.</p> : (
                 <div className="gr-scroll"><table className="mu-table">
-                  <thead><tr><th>Post</th><th>Channel</th><th>Signups</th><th>Checks</th><th>Check → signup</th></tr></thead>
+                  <thead><tr><th>Post</th><th>Channel</th><th>Signups</th><th>Tried their site</th><th>Tried → signup</th></tr></thead>
                   <tbody>{data.byCampaign.map((r) => <tr key={`${r.source}/${r.campaign}`}><td><code>{r.campaign}</code></td><td>{r.source}</td><td>{r.signups}</td><td>{r.checks}</td><td>{rate(r)}</td></tr>)}</tbody>
                 </table></div>
               )}

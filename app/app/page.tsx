@@ -14,7 +14,7 @@ import { matchGscSite, displaySite } from "@/lib/gsc-match";
 import { fetchPushStatus, subscribePush, unsubscribePush, type PushStatus } from "@/lib/push-client";
 import { AIProcessing } from "@/app/components/ai-processing";
 import { extractJson, LlmJsonError } from "@/lib/llm-json";
-import { isContentEnginePath } from "@/lib/flags";
+import { isContentEnginePath, SHOW_CONTENT_ENGINE } from "@/lib/flags";
 import Icon from "@/app/components/Icon";
 import ResizableDash from "./_components/ResizableDash";
 import DashboardSkeleton from "./_components/DashboardSkeleton";
@@ -24,9 +24,10 @@ import EditorAccess from "./_components/EditorAccess";
 import Section from "@/app/components/Section";
 import DocSkeleton from "@/app/components/DocSkeleton";
 import { DELIVERABLE_RULES } from "@/lib/cmo/quality-rules";
-import { ai, hostOf, PLAN_REFUSED } from "./_lib/ai";
+import { ai, hostOf, PLAN_REFUSED, type AiError } from "./_lib/ai";
 import { streamAi } from "./_lib/stream";
 import { SOURCES, SOURCE_LABEL, canonicalSource, type SourceType } from "./_lib/sources";
+import { arrivalFor } from "./_lib/arrival";
 import { logRecBatch, logRecEvent } from "./_lib/telemetry";
 import { trialSnapshot } from "./_lib/trial";
 import { PRICE } from "@/lib/billing/plans";
@@ -127,6 +128,15 @@ export default function AppPage() {
   const [planOpen, setPlanOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [resuming, setResuming] = useState<string | null>(null);
+  /** Sent here with a site while the saved workspace is still being read. */
+  const [arriving, setArriving] = useState(false);
+  /** The saved workspace has been read, from this browser and from the account. */
+  const [settled, setSettled] = useState(false);
+  /** A different site typed on the home page, waiting for "yes, start over". */
+  const [switchTo, setSwitchTo] = useState<string | null>(null);
+  const [startError, setStartError] = useState("");
+  /** Their page can't be opened, so ask what they do instead. */
+  const [askWhat, setAskWhat] = useState(false);
   const [gscData, setGscData] = useState<null | {
     site: string; impressions: string; clicks: string; ctr: string; position: string;
     deltas: { impressions: string; clicks: string; ctr: string; position: string };
@@ -194,6 +204,9 @@ export default function AppPage() {
 
     const local = loadLocal();
     if (local?.profile) apply(local);
+    // Someone sent here by the home page sees their dashboard taking shape, not a second form
+    // asking for the address they just typed.
+    else if (new URLSearchParams(window.location.search).get("url")) setArriving(true);
     // Whether there is a workspace is now known, so a branch can be chosen without guessing.
     setHydrating(false);
 
@@ -202,7 +215,7 @@ export default function AppPage() {
       setCloud(cloud);
       if (saved?.profile) apply(saved);
       hydrated.current = true;
-    })();
+    })().catch(() => {}).finally(() => setSettled(true));
   }, []);
 
   /* ---- auth status ---- */
@@ -213,24 +226,31 @@ export default function AppPage() {
   // parameter is stripped from the address bar so a refresh cannot re-run a generation
   // nobody asked for a second time.
   //
-  // An existing session wins. Somebody who already has a site analyzed should not have it
-  // replaced by a stale link.
+  // Nothing happens until the saved workspace is known, local copy and account copy both.
+  // This used to look at `entered` on the first render, before either had been applied, so a
+  // person with a workspace had their chat replaced and one business's profile written over
+  // another's address. Now: same site opens it, a different site asks first.
   const autoStarted = useRef(false);
   useEffect(() => {
-    if (autoStarted.current || entered || progress >= 0) return;
-    const incoming = new URLSearchParams(window.location.search).get("url");
+    if (!settled || autoStarted.current) return;
+    const incoming = new URLSearchParams(window.location.search).get("url")?.trim();
     if (!incoming) return;
-
     autoStarted.current = true;
-    setInputUrl(incoming);
 
     const clean = new URL(window.location.href);
     clean.searchParams.delete("url");
     window.history.replaceState({}, "", clean.toString());
 
-    void analyze(incoming);
+    const move = arrivalFor(incoming, entered ? url : null);
+    // On a phone the dashboard is one column at a time, and this is the one they came for.
+    setMtab("agents"); setOpen((o) => ({ ...o, ugc: true }));
+    if (move.kind === "start") {
+      setInputUrl(incoming);
+      fetch("/api/growth/start", { method: "POST", keepalive: true }).catch(() => {});
+      void analyze(incoming);
+    } else if (move.kind === "ask") setSwitchTo(move.url);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entered, progress]);
+  }, [settled, entered, url]);
 
   const loadMe = useCallback(async () => {
     const d = await fetch("/api/auth/me").then((r) => r.json());
@@ -429,6 +449,7 @@ export default function AppPage() {
     if (!raw) return;
     const { url: u, display } = canonicalSource(source, raw);
     setUrl(u); setProgress(0); setGscError(null); setGscSite(""); setRecIds({});
+    setArriving(false); setStartError("");
     const steps = 5;
     const bump = (n: number) => setProgress(n);
     let lastErr: unknown = null;
@@ -455,10 +476,19 @@ export default function AppPage() {
           // output budget is spent before the first character of JSON is written.
           const txt = await ai(
             `Analyze ${subject} using the page content above.${srcNote}${descLine}\nRespond ONLY with JSON, no markdown fences, no preamble:\n{"name":"company name","oneLiner":"what it does in one sentence","audience":"who buys it","positioning":"2-sentence positioning summary","competitors":["3-4 real competitor company names"],"voice":"3 adjectives for brand voice","description":"a 4-sentence company overview for a dashboard sidebar"}`,
-            source === "gbp" ? undefined : u
+            source === "gbp" ? undefined : u,
+            // With their own line about the business there's something true to go on without it.
+            { needPage: source === "website" && !sourceDesc.trim() },
           );
           p = normalizeProfile(extractJson<Profile>(txt));
-        } catch (e) { lastErr = e; }
+        } catch (e) {
+          lastErr = e;
+          if ((e as AiError)?.code === "page_unreadable") { setAskWhat(true); break; }
+          // Busy, and it says for how long: wait it out rather than spend the second try on
+          // the same answer.
+          const wait = (e as AiError)?.code === "rate_limited" ? (e as AiError).retryAfter ?? 0 : 0;
+          if (attempt === 0 && wait > 0 && wait <= 60) await new Promise((r) => setTimeout(r, wait * 1000 + 500));
+        }
       }
       if (!p) throw lastErr || new Error("profile_failed");
       bump(3);
@@ -495,7 +525,7 @@ export default function AppPage() {
       const insP = ai(
         `You are Populr, an AI CMO for ${p.name} — ${p.oneLiner}. Audience: ${p.audience}. Competitors: ${(p.competitors || []).join(", ")}.
 Output ONLY compact valid JSON (no markdown, no prose). Each item's first string is a specific, descriptive opportunity in 6-12 words. Do not mention Populr unless the analyzed site is Populr. Never invent counts or statistics anywhere. Exactly this shape:
-{"feed":{"reddit":{"summary":"short channel note, no numbers","items":[["short thread angle","Draft reply"]]},"seo":{"summary":"short channel note, no numbers","items":[["short keyword or fix","Draft post"]]},"geo":{"summary":"short channel note, no numbers","items":[["short AI-search gap","Fix gap"]]},"x":{"summary":"short channel note, no numbers","items":[["short post idea","Draft"]]},"linkedin":{"summary":"short channel note, no numbers","items":[["short post idea","Review"]]},"articles":{"summary":"short channel note, no numbers","items":[["short article title","Open"]]}}}
+{"feed":{"ugc":{"summary":"short channel note, no numbers","items":[["one thing to film on a phone","Write script"]]},"reddit":{"summary":"short channel note, no numbers","items":[["short thread angle","Draft reply"]]},"seo":{"summary":"short channel note, no numbers","items":[["short keyword or fix","Draft post"]]},"geo":{"summary":"short channel note, no numbers","items":[["short AI-search gap","Fix gap"]]},"x":{"summary":"short channel note, no numbers","items":[["short post idea","Draft"]]},"linkedin":{"summary":"short channel note, no numbers","items":[["short post idea","Review"]]},"articles":{"summary":"short channel note, no numbers","items":[["short article title","Open"]]}}}
 Give exactly 2 items per channel, all specific to ${p.name}. Keep it short so the JSON is complete.`
       ).then((t) => {
         try {
@@ -532,7 +562,10 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
     } catch (e) {
       setProgress(-1);
       setDemo(false);
-      showToast(`Analysis failed: ${aiErrorText(e ?? lastErr).slice(0, 180)}`);
+      // On the start screen, beside the address: a toast is only drawn on the dashboard, so
+      // this used to put someone back at an empty form with no reason given.
+      const why = aiErrorText(e ?? lastErr).slice(0, 180);
+      setStartError((e as AiError)?.code ? why : `${display} couldn't be read: ${why}`);
     }
   }, [inputUrl, source, sourceDesc]);
 
@@ -560,6 +593,7 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
         x: `Write a concise X post or thread starter for ${brand}.`,
         seo: `Write an SEO deliverable for ${brand}.`,
         geo: `Write an AI-search / GEO deliverable for ${brand}.`,
+        ugc: `Write a script for a 30-second vertical video about ${brand}, filmed on a phone by the owner, their staff or a real customer. Give: a hook for the first two seconds; four shots, each with the time, what is on screen and the words said; the caption. Use at least one concrete detail from the page. Never write a personal experience as if it happened: where the person filming has to say something true about themselves, leave a slot in square brackets, like [how you found us]. If a hired creator films it, the caption must say it is a paid partnership.`,
         articles: `Write a long-form article brief or outline for ${brand}.`,
       };
       // The same rules the server-side engines carry. Without them this path — the one that
@@ -739,9 +773,15 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
 
   function reset() {
     if (!confirm("Analyze a different website? Current session will be cleared.")) return;
+    clearWorkspace();
+    try { localStorage.removeItem("cosmos.state"); } catch {}
+  }
+
+  /** Empties the screen only. The saved copy is replaced when a new analysis finishes, so a
+   *  site that can't be read costs nothing: a reload brings the old workspace back. */
+  function clearWorkspace() {
     setEntered(false); setProfile(null); setInputUrl(""); setUrl(""); setProgress(-1);
     setChat([]); setDrafts([]); setCompetitors([]); setGscSite(""); setGscError(null); setFeed({}); setDocCache({}); setEstTraffic(null); setRecIds({});
-    try { localStorage.removeItem("cosmos.state"); } catch {}
   }
 
   const pendingDrafts = useMemo(() => drafts.filter((d) => !d.published), [drafts]);
@@ -751,10 +791,11 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
     const withWork = AGENTS.filter((a) => {
       const hasFeed = !!(feed[a.id]?.items?.length);
       const hasDrafts = pendingDrafts.some((d) => d.channel === a.id);
-      return hasFeed || hasDrafts;
+      // Always there, so a workspace saved before the UGC agent existed gets it too.
+      return hasFeed || hasDrafts || (a.id === "ugc" && !!profile);
     });
     return withWork.length ? withWork : AGENTS.slice(0, 6);
-  }, [feed, pendingDrafts]);
+  }, [feed, pendingDrafts, profile]);
 
   async function togglePush() {
     if (!pushStatus?.configured || pushBusy) return;
@@ -910,10 +951,10 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
   // returning customer watching the new-visitor screen and then being thrown somewhere else.
   if (hydrating) return <div className="appui" />;
 
-  if (!entered && progress >= 0) {
+  if (!entered && (progress >= 0 || arriving)) {
     return (
       <div className="appui">
-        <DashboardSkeleton steps={steps} progress={progress} />
+        <DashboardSkeleton steps={steps} progress={Math.max(0, progress)} />
         {planStrip}
       </div>
     );
@@ -958,14 +999,16 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
               />
               <button className="go" onClick={() => analyze()} disabled={progress >= 0}>Analyze</button>
             </div>
-            {source !== "website" && (
+            {(source !== "website" || askWhat) && (
               <div className="urlbox src-desc">
                 <input
                   value={sourceDesc}
                   onChange={(e) => setSourceDesc(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && analyze()}
                   type="text"
-                  placeholder="what do you do? (optional)"
+                  placeholder={askWhat ? "what do you do, and for whom?" : "what do you do? (optional)"}
+                  aria-label="What you do"
+                  maxLength={300}
                   autoComplete="off"
                 />
               </div>
@@ -990,6 +1033,7 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
                 <span className="src-soon">more sources in early access</span>
               </span>
             </div>
+            {startError && <p className="ob-err" role="alert">{startError}</p>}
             <p className="ob-note">read-only · nothing publishes without you</p>
             {progress >= 0 && (
               <div className="progress">
@@ -1329,10 +1373,6 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
               {pendingDrafts.length > 0 && <span className="draftbadge">{pendingDrafts.length}</span>}
             </div>
             <div className="col-body">
-              {/* The agents publish through these accounts, so this is where linking them
-                  belongs — not on a settings page you have to know exists. */}
-              <AccountConnections />
-
               {pendingDrafts.length > 0 && (
                 <div className="pubqueue">
                   <div className="pq-head">
@@ -1342,7 +1382,7 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
                   {pendingDrafts.slice(0, 6).map((dr) => (
                     <div className="pq-item" key={dr.id}>
                       <div className="pq-main">
-                        <span className="pq-ch">{(CHANNEL_LABELS as Record<string, string>)[dr.channel] || dr.channel}</span>
+                        <span className="pq-ch">{(CHANNEL_LABELS as Record<string, string>)[dr.channel] || (dr.channel === "ugc" ? "Video" : dr.channel)}</span>
                         <span className="pq-title">{dr.title}</span>
                       </div>
                       <span className="pq-acts">
@@ -1381,11 +1421,21 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
                           </button>
                         </div>
                       ))}
+                      {a.id === "ugc" && SHOW_CONTENT_ENGINE && (
+                        <div className="aitem-more">
+                          <a href="/studio/ugc">UGC studio</a>
+                          <a href="/studio/creators">Find creators</a>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
                 );
               })}
+              {/* The agents publish through these accounts, so this is where linking them
+                  belongs — not on a settings page you have to know exists. After the work, not
+                  before it: what to make comes first, where it goes comes second. */}
+              <AccountConnections />
             </div>
           </div>
 
@@ -1533,6 +1583,16 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
             <h2>Sign in to continue</h2>
             <p>Create a free account to save your analysis and keep using Populr. Your work carries over.</p>
             <button className="acct-btn pri" style={{ marginTop: 18 }} onClick={() => setAuthOpen(true)}>Sign in / Create account</button>
+          </div>
+        </div>
+      )}
+      {switchTo && (
+        <div className="authwrap" role="dialog" aria-modal="true" aria-labelledby="switch-h">
+          <div className="authcard">
+            <h3 id="switch-h">You already have a workspace here</h3>
+            <div className="authsub">It&apos;s for <strong>{profile?.name || hostOf(url)}</strong>. Starting with <strong>{hostOf(switchTo)}</strong> clears its chat, drafts and documents.</div>
+            <button className="submit" autoFocus onClick={() => setSwitchTo(null)}>Keep {profile?.name || hostOf(url)}</button>
+            <div className="toggle"><button onClick={() => { const next = switchTo; setSwitchTo(null); clearWorkspace(); setInputUrl(next); void analyze(next); }}>Start over with {hostOf(switchTo)}</button></div>
           </div>
         </div>
       )}

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { isSafePublicUrl, rateLimit, requestKey } from "@/lib/throttle";
+import { aiLimit, isSafePublicUrl } from "@/lib/throttle";
 import { generateText } from "@/lib/services/llm";
 import { aiGate } from "@/lib/billing/meter";
 
@@ -12,15 +12,15 @@ export const runtime = "nodejs";
 // service, which server code can also call directly without a round-trip.
 export async function POST(req: NextRequest) {
   const session = await getSession();
-  const limit = rateLimit(requestKey(req.headers, session?.userId), session ? 20 : 8, 60_000);
+  const limit = aiLimit(req.headers, session?.userId);
   if (!limit.allowed) {
     return NextResponse.json(
-      { error: "rate_limited", hint: "slow down and try again" },
+      { error: "rate_limited", hint: "Populr is busy right now. Try again in a minute." },
       { status: 429, headers: { "Retry-After": String(limit.retryAfter) } }
     );
   }
 
-  let payload: { prompt?: string; url?: string };
+  let payload: { prompt?: string; url?: string; needPage?: boolean };
   try {
     payload = await req.json();
   } catch {
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
   const denied = await aiGate(req, { siteUrl: payload.url });
   if (denied) return denied;
 
-  const result = await generateText({ prompt: rawPrompt, url: payload.url || null });
+  const result = await generateText({ prompt: rawPrompt, url: payload.url || null, needPage: payload.needPage === true });
   if (result.ok) {
     return NextResponse.json({
       text: result.text,
@@ -52,6 +52,7 @@ export async function POST(req: NextRequest) {
     {
       error: result.error,
       ...(result.message ? { message: result.message } : {}),
+      ...(result.error === "page_unreadable" ? { hint: "We couldn't open that page. Check the address, or tell us in a line what you do and we'll start from that." } : {}),
       ...(result.error === "no_api_key" ? { hint: "set GROQ_API_KEY, GEMINI_API_KEY, or OPENAI_API_KEY in .env.local" } : {}),
     },
     { status: result.status }
