@@ -16,6 +16,7 @@ import { EMITTED_REFUSAL_REASONS } from "@/lib/refusals/types";
 import { SHOW_CONTENT_ENGINE } from "@/lib/flags";
 import { EXTENSION } from "@/lib/mcp/install";
 import { FREE_AI_ACTIONS, PRICE, PLAN_VIDEOS, TRIAL_DAYS, UGC_PLAN, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
+import { yearlyOffered } from "@/lib/billing/polar";
 import { ugcPlanOffered } from "@/lib/billing/ugc";
 import { seedanceConfigured } from "@/lib/creative/providers/seedance";
 import { STUDY_PATH, studyStats } from "@/lib/research/ai-crawlers-india";
@@ -50,7 +51,7 @@ const FAQ_LD = {
 
 export default function Landing() {
   // Whether it can be bought today. Until then the price is shown, marked as opening soon.
-  const ugcPlan = ugcPlanOffered();
+  const ugcPlan = ugcPlanOffered(), yearly = yearlyOffered();
   return (
     <Site>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(FAQ_LD).replace(/</g, "\\u003c") }} />
@@ -195,7 +196,7 @@ export default function Landing() {
             <div className="hm-price" data-silk="hero">
               <h3>Populr</h3>
               <p className="hm-amt">${PRICE.monthly}<small> a month</small></p>
-              <p>or ${PRICE.yearly} a year, which is {YEARLY_MONTHS_FREE} months free</p>
+              <p>{yearly ? `or $${PRICE.yearly} a year, which is ${YEARLY_MONTHS_FREE} months free` : `Everything Populr does, after ${TRIAL_DAYS} free days`}</p>
               <ul>{["Publishing to your accounts", "Automatic SEO fixes", seedanceConfigured() ? `Images, and ${PLAN_VIDEOS} AI videos a month` : "Images and video scripts", "Cancel anytime"].map((t) => <li key={t}><Icon name="check" size={14} />{t}</li>)}</ul>
               <a href="/app" className="hm-btn">Try free for {TRIAL_DAYS} days</a>
             </div>

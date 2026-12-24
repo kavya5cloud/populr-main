@@ -60,3 +60,14 @@ describe("when Polar won't open", () => {
     expect(read("app/account/page.tsx")).toMatch(/<div className="acct-label">Plan<\/div>\s*<Billing \/>/);
   });
 });
+
+describe("a price nobody can pay", () => {
+  it("isn't advertised: yearly shows only once there is a yearly product", async () => {
+    const { yearlyOffered } = await import("@/lib/billing/polar");
+    expect(yearlyOffered()).toBe(true);
+    vi.stubEnv("POLAR_PRODUCT_ID_YEARLY", ""); expect(yearlyOffered()).toBe(false);
+    expect(read("app/page.tsx")).toMatch(/\{yearly \? `or \$\$\{PRICE\.yearly\} a year/);
+    expect(read("app/components/JsonLd.tsx")).toMatch(/yearlyOffered\(\) \? \[\{\s*"@type": "Offer",\s*name: "Yearly"/);
+    expect(read("app/terms/page.tsx")).toContain('{yearlyOffered() ? " or $150/year" : ""}');
+  });
+});

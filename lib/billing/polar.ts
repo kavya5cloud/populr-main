@@ -42,3 +42,9 @@ export function billingConfig(): BillingConfig {
 
   return { token, productId, yearlyProductId, ugcProductId, webhookSecret, server, configured: Boolean(token && productId) };
 }
+
+/** Whether a year can be bought. The site shows the yearly price only when it can. */
+export function yearlyOffered(): boolean {
+  const c = billingConfig();
+  return c.configured && Boolean(c.yearlyProductId);
+}

@@ -1,5 +1,6 @@
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, url } from "@/lib/seo";
 import { FREE_AI_ACTIONS, PRICE, TRIAL_DAYS, UGC_PLAN } from "@/lib/billing/plans";
+import { yearlyOffered } from "@/lib/billing/polar";
 import { ugcPlanOffered } from "@/lib/billing/ugc";
 
 // Structured data for the public site.
@@ -65,7 +66,7 @@ const software = {
       availability: "https://schema.org/InStock",
       description: `${TRIAL_DAYS} days free, then $${PRICE.monthly}/month. Cancel anytime.`,
     },
-    {
+    ...(yearlyOffered() ? [{
       "@type": "Offer",
       name: "Yearly",
       price: String(PRICE.yearly),
@@ -73,7 +74,7 @@ const software = {
       url: url("/"),
       availability: "https://schema.org/InStock",
       description: `${TRIAL_DAYS} days free, then $${PRICE.yearly}/year. Cancel anytime.`,
-    },
+    }] : []),
     // Only while the pricing section shows it.
     ...(ugcPlanOffered() ? [{
       "@type": "Offer",
