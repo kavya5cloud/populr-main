@@ -1,7 +1,7 @@
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, url } from "@/lib/seo";
-import { FREE_AI_ACTIONS, PRICE, PRO_PLAN, TRIAL_DAYS, UGC_PLAN } from "@/lib/billing/plans";
+import { FREE_AI_ACTIONS, PRICE, PRO_PLAN, TRIAL_DAYS, UGC_PLAN, VIDEO_PACK } from "@/lib/billing/plans";
 import { yearlyOffered } from "@/lib/billing/polar";
-import { proPlanOffered, ugcPlanOffered } from "@/lib/billing/ugc";
+import { packOffered, proPlanOffered, ugcPlanOffered } from "@/lib/billing/ugc";
 
 // Structured data for the public site.
 //
@@ -85,6 +85,15 @@ const software = {
       description: `${TRIAL_DAYS} days free, then $${PRICE.yearly}/year. Cancel anytime.`,
     }] : []),
     // Only while the pricing section shows it.
+    ...(packOffered() ? [{
+      "@type": "Offer",
+      name: "Video pack",
+      price: String(VIDEO_PACK.price),
+      priceCurrency: VIDEO_PACK.currency,
+      url: url("/"),
+      availability: "https://schema.org/InStock",
+      description: `${VIDEO_PACK.videos} AI UGC videos to use in ${VIDEO_PACK.days} days. Paid once, and it doesn't renew.`,
+    }] : []),
     ...(ugcPlanOffered() ? [{
       "@type": "Offer",
       name: "UGC only",

@@ -116,6 +116,13 @@ export const HANDLED_EVENTS = [
   "subscription.revoked",
 ] as const;
 
+/**
+ * One-time purchases, which is only the video pack. Tick these two in Polar's dashboard as well:
+ * without order.paid somebody pays for a pack and never gets it. Subscriptions send orders too,
+ * for every renewal, so the route looks at the product before doing anything.
+ */
+export const ORDER_EVENTS = ["order.paid", "order.refunded"] as const;
+
 export function isHandled(eventType: string): boolean {
   return (HANDLED_EVENTS as readonly string[]).includes(eventType);
 }

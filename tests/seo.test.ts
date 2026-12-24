@@ -78,7 +78,7 @@ describe("per-page metadata", () => {
   // state this site was actually in — every page inherited the root title — so it is worth
   // asserting rather than eyeballing.
   async function collect() {
-    const [root, ea, creators, privacy, terms, dev, devDocs, check, tools, crawlers, llms, schema, serp, research, linkPreview, robotsGen, okara] = await Promise.all([
+    const [root, ea, creators, privacy, terms, dev, devDocs, check, tools, crawlers, llms, schema, serp, research, linkPreview, robotsGen, compare] = await Promise.all([
       import("@/app/layout"),
       import("@/app/early-access/layout"),
       import("@/app/creators/page"),
@@ -95,7 +95,7 @@ describe("per-page metadata", () => {
       import("@/app/research/ai-crawlers-india/page"),
       import("@/app/tools/link-preview-checker/page"),
       import("@/app/tools/robots-txt-generator/page"),
-      import("@/app/compare/okara/page"),
+      import("@/app/compare/page"),
     ]);
     const title = (m: { title?: unknown }) =>
       typeof m.title === "string" ? m.title : String((m.title as { default?: string })?.default ?? "");
@@ -104,7 +104,7 @@ describe("per-page metadata", () => {
       { path: "/early-access", title: title(ea.metadata), meta: ea.metadata },
       { path: "/creators", title: title(creators.metadata), meta: creators.metadata },
       { path: "/privacy", title: title(privacy.metadata), meta: privacy.metadata },
-      { path: "/compare/okara", title: title(okara.metadata), meta: okara.metadata },
+      { path: "/compare", title: title(compare.metadata), meta: compare.metadata },
       { path: "/terms", title: title(terms.metadata), meta: terms.metadata },
       { path: "/developers", title: title(dev.metadata), meta: dev.metadata },
       { path: "/developers/docs", title: title(devDocs.metadata), meta: devDocs.metadata },

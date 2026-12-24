@@ -15,10 +15,10 @@ import { LANGUAGE_CODES } from "@/lib/i18n/languages";
 import { EMITTED_REFUSAL_REASONS } from "@/lib/refusals/types";
 import { SHOW_CONTENT_ENGINE } from "@/lib/flags";
 import { EXTENSION } from "@/lib/mcp/install";
-import { AI_ACTIONS, FREE_AI_ACTIONS, PRICE, PRO_PLAN, TRIAL_DAYS, UGC_PLAN, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
+import { AI_ACTIONS, FREE_AI_ACTIONS, PRICE, PRO_PLAN, TRIAL_DAYS, UGC_PLAN, VIDEO_PACK, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
 import { yearlyOffered } from "@/lib/billing/polar";
-import { proPlanOffered, ugcPlanOffered } from "@/lib/billing/ugc";
-import { OKARA, OKARA_PATH } from "@/lib/compare";
+import { packOffered, proPlanOffered, ugcPlanOffered } from "@/lib/billing/ugc";
+import { COMPARE_PATH, OTHER } from "@/lib/compare";
 import { isLive } from "@/lib/social/app-credentials";
 import { STUDY_PATH, studyStats } from "@/lib/research/ai-crawlers-india";
 
@@ -69,7 +69,7 @@ function Price({ name, tag, price, per = "a month", note, has, href, go, silk, q
 
 export default function Landing() {
   // Whether it can be bought today. Until then the price is shown, marked as opening soon.
-  const ugcPlan = ugcPlanOffered(), yearly = yearlyOffered(), pro = proPlanOffered();
+  const ugcPlan = ugcPlanOffered(), yearly = yearlyOffered(), pro = proPlanOffered(), pack = packOffered();
   return (
     <Site>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(FAQ_LD).replace(/</g, "\\u003c") }} />
@@ -231,8 +231,16 @@ export default function Landing() {
               has={["One site", `${FREE_AI_ACTIONS} AI actions a month`, "Site checks and free tools"]}
               href="/tools" go="See the free tools" quiet />
           </div>
+          {SHOW_CONTENT_ENGINE && (
+            <div className="hm-pack">
+              <h3>Video pack{!pack && <em>Opening soon</em>}</h3>
+              <p>{VIDEO_PACK.videos} AI UGC videos and {AI_ACTIONS.pack} AI actions, to use in two weeks. Pay once. It doesn&apos;t renew.</p>
+              <p className="hm-amt">${VIDEO_PACK.price}<small> once</small></p>
+              {pack && <a href="/api/billing/checkout?plan=pack" className="hm-btn hm-btn-quiet">Get the pack</a>}
+            </div>
+          )}
           <p className="hm-small hm-actions-are">An AI action is one thing you ask for: a post, an article, an answer, or a day&apos;s ideas.</p>
-          <p className="hm-small">Okara&apos;s plans start at ${OKARA.lite} a month. <a href={OKARA_PATH}>See how the two compare</a></p>
+          <p className="hm-small">Others can start at ${OTHER.lite} a month. <a href={COMPARE_PATH}>See how we compare</a></p>
         </section>
 
         <section className="hm-sec hm-narrow">

@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { aiGate } from "@/lib/billing/meter";
-import { UGC_PLAN } from "@/lib/billing/plans";
-import { ugcPlanFor } from "@/lib/billing/ugc";
+import { UGC_PLAN, VIDEO_PACK } from "@/lib/billing/plans";
+import { packFor, ugcPlanFor } from "@/lib/billing/ugc";
 import { overLimit, videoAllowance } from "@/lib/creative/allowance";
 import { idempotencyKeyFor } from "@/lib/creative/jobs";
 import { submit } from "@/lib/creative/lifecycle";
@@ -33,15 +33,17 @@ export async function GET(req: NextRequest) {
 
   if (!switchedOn()) return NextResponse.json({ ok: true, on: false });
   if (!session) return NextResponse.json({ ok: true, on: true, signedIn: false });
-  const [a, plan] = await Promise.all([
+  const [a, plan, pack] = await Promise.all([
     videoAllowance(creativeJobs(), `user:${session.userId}`, session.userId).catch(() => null),
     ugcPlanFor(session.userId).catch(() => null),
+    packFor(session.userId).catch(() => null),
   ]);
   return NextResponse.json({
-    ok: true, on: true, signedIn: true, subscribed: Boolean(plan?.videos),
+    ok: true, on: true, signedIn: true, subscribed: Boolean(plan?.videos || pack?.active),
     left: a?.left ?? 0, limit: a?.limit ?? 0,
     refusal: a ? a.refusal : "We couldn't check how many videos you have left. Try again in a moment.",
     offer: a?.offerPlan ? { price: UGC_PLAN.monthly, videos: UGC_PLAN.videos } : null,
+    pack: a?.offerPack ? { price: VIDEO_PACK.price, videos: VIDEO_PACK.videos } : null,
   });
 }
 

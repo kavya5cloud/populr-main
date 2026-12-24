@@ -29,7 +29,7 @@ function sampleFor(type: BusinessEventType, seed: string): Record<string, unknow
     case "FollowerGrowthUpdated": return { followers: n(seed, "f", 500, 50000), growth: n(seed, "g", 0, 500), engagement: n(seed, "e", 10, 2000), platform: "social" };
     case "ConversionRecorded": return { conversions: n(seed, "co", 1, 120), value: n(seed, "v", 20, 4000), campaign: "launch" };
     case "AdPerformanceUpdated": return { impressions: n(seed, "ai", 2000, 120000), clicks: n(seed, "ac", 40, 4000), spend: n(seed, "as", 100, 3000), conversions: n(seed, "acv", 1, 150), platform: "paid" };
-    case "CompetitorDetected": return { position: n(seed, "cp", 1, 20), competitor: "okara" };
+    case "CompetitorDetected": return { position: n(seed, "cp", 1, 20), competitor: "another tool" };
     case "DocumentUpdated": return { count: n(seed, "d", 1, 10), title: "brief" };
     case "AssetUploaded": return { count: n(seed, "au", 1, 8), title: "asset" };
     case "MissionCompleted": return { value: n(seed, "mv", 1, 100), count: 1 };

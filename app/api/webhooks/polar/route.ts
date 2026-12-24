@@ -2,8 +2,8 @@ import { Webhooks } from "@polar-sh/nextjs";
 import { normalizeStatus } from "@/lib/billing/access";
 import { billingConfig, tierOf } from "@/lib/billing/polar";
 import { subscriptionRepo } from "@/lib/billing/store";
-import { isUgcPlanKey, ugcPlanKey } from "@/lib/billing/ugc";
-import { isHandled } from "@/lib/billing/webhook";
+import { isUgcPlanKey, recordPack, ugcPlanKey } from "@/lib/billing/ugc";
+import { isHandled, ORDER_EVENTS } from "@/lib/billing/webhook";
 
 export const runtime = "nodejs";
 
@@ -125,6 +125,31 @@ async function record(type: string, data: SubscriptionLike): Promise<void> {
   console.info(JSON.stringify({ event: "polar_webhook", type, userId, plan: isUgcPlanKey(key) ? "ugc" : tierOf({ productId: data.productId ?? null, externalId }), status }));
 }
 
+type OrderLike = {
+  id?: string;
+  status?: string;
+  createdAt?: Date | string | null;
+  productId?: string | null;
+  metadata?: Record<string, unknown>;
+  customer?: { externalId?: string | null } | null;
+};
+
+/** A video pack was paid for, or its money given back. Every other order is a subscription's. */
+async function recordOrder(type: string, order: OrderLike): Promise<void> {
+  const pack = billingConfig().packProductId;
+  if (!order.id || !pack || order.productId !== pack) return;
+  // Part of the money back is a kindness, not the end of the pack.
+  const refunded = type === "order.refunded";
+  if (refunded && order.status !== "refunded") return;
+  const userId = userIdOf(order);
+  if (!userId) {
+    console.error(JSON.stringify({ event: "polar_order_no_user", type, externalId: order.id, hint: "checkout must set customerExternalId" }));
+    return;
+  }
+  const saved = await recordPack({ id: order.id, userId, productId: pack, paidAt: periodEnd(order.createdAt) ?? Date.now(), refunded });
+  console.info(JSON.stringify({ event: "polar_order", type, userId, plan: "pack", saved }));
+}
+
 export const POST = Webhooks({
   // Empty in the adapter means every event is rejected, which is the correct posture for an
   // endpoint that grants paid access when it is not yet configured.
@@ -149,6 +174,7 @@ export const POST = Webhooks({
   // HANDLED_EVENTS becomes what its name claims: the one place that says which events
   // matter. Adding a type there now actually handles it.
   onPayload: async (payload) => {
+    if ((ORDER_EVENTS as readonly string[]).includes(payload.type)) return recordOrder(payload.type, (payload as { data: unknown }).data as OrderLike);
     if (!isHandled(payload.type)) return;
     await record(payload.type, (payload as { data: unknown }).data as SubscriptionLike);
   },

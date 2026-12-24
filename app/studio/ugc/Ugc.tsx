@@ -137,7 +137,7 @@ export default function UgcStudio() {
       const d = await loadVideo();
       if (!d?.subscribed && ++tries < 10) return;
       clearInterval(t); setPaying(false);
-      setNote(d?.subscribed ? `You're on the UGC plan. ${d.left} videos to make.` : "Your payment is still being confirmed. Your videos appear here as soon as it is.");
+      setNote(d?.subscribed ? `Thank you. You have ${d.left} videos to make.` : "Your payment is still being confirmed. Your videos appear here as soon as it is.");
     }, 2000);
     return () => clearInterval(t);
   }, [loadVideo]);

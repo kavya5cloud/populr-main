@@ -54,6 +54,7 @@ const nextConfig: NextConfig = {
       // here needs to know.
       // People type it. Prices are on the home page, so this isn't permanent: it may be a page one day.
       { source: "/pricing", destination: "/#pricing", permanent: false },
+      { source: "/compare/okara", destination: "/compare", permanent: true },
       { source: "/privacy-policy", destination: "/privacy", permanent: true },
       { source: "/terms-of-service", destination: "/terms", permanent: true },
       { source: "/terms-and-conditions", destination: "/terms", permanent: true },

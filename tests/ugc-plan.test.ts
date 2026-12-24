@@ -28,11 +28,14 @@ vi.mock("@polar-sh/nextjs", () => ({
 const { GET: checkout } = await import("@/app/api/billing/checkout/route");
 await import("@/app/api/webhooks/polar/route");
 const { checkAccount } = await import("@/lib/billing/meter");
-const { ugcPlanFor, ugcPlanOffered } = await import("@/lib/billing/ugc");
+const { packFor, ugcPlanFor, ugcPlanOffered } = await import("@/lib/billing/ugc");
 
 const subs = () => st.subs as InMemorySubscriptionRepo;
 const month = new Date(Date.now() + 20 * 86_400_000).toISOString();
 const paid = (over: Record<string, unknown> = {}) => st.hook!({ type: "subscription.updated", data: { id: "sub_1", status: "active", currentPeriodEnd: month, productId: "ugc-id", customer: { externalId: "u1" }, metadata: {}, ...over } });
+
+const order = (type: string, over: Record<string, unknown> = {}) => st.hook!({ type, data: { id: "ord_1", status: "paid", createdAt: new Date().toISOString(), productId: "pack-id", customer: { externalId: "u1" }, metadata: {}, ...over } });
+const DAY = 86_400_000;
 
 beforeEach(() => {
   st.session = { userId: "u1", email: "a@b.c" };
@@ -117,5 +120,46 @@ describe("what a payment gives", () => {
     await paid({ metadata: { plan: "ugc" } });
     expect(await subs().get("u1")).toBeNull();
     expect((await ugcPlanFor("u1")).allowed).toBe(true);
+  });
+});
+
+describe("the video pack", () => {
+  const go = (q = "?plan=pack") => checkout(new NextRequest(`https://x.test/api/billing/checkout${q}`)).then((r) => r.headers.get("location") ?? "");
+  beforeEach(() => vi.stubEnv("POLAR_PRODUCT_ID_PACK", "pack-id"));
+
+  it("is sold once each, when it's on sale, and not to someone whose plan has more", async () => {
+    st.session = { userId: "p1", email: "a@b.c" };   // checkout allows ten tries a minute each, and u1 has had theirs
+    vi.stubEnv("POLAR_PRODUCT_ID_PACK", "");
+    expect(await go()).toContain("billing=pack_unavailable");
+    vi.stubEnv("POLAR_PRODUCT_ID_PACK", "pack-id");
+    await go();
+    expect(st.checkouts).toMatchObject([{ products: "pack-id", success: expect.stringMatching(/\/studio\/ugc\?subscribed=1$/) }]);
+    await order("order.paid", { customer: { externalId: "p1" } });
+    expect(await go()).toContain("billing=pack_used");
+    st.session = { userId: "u2", email: "b@b.c" };
+    await paid({ customer: { externalId: "u2" } });
+    expect(await go()).toContain("billing=pack_not_needed");
+    expect(st.checkouts).toHaveLength(1);
+  });
+  it("lasts two weeks from when they paid, however often we're told", async () => {
+    const at = Date.now() - 3 * DAY, createdAt = new Date(at).toISOString();
+    await order("order.paid", { createdAt }); await order("order.paid", { createdAt });
+    expect(await packFor("u1")).toMatchObject({ active: true, since: at, until: at + 14 * DAY });
+    expect((await packFor("u1", at + 14 * DAY + 1))!.active).toBe(false);
+  });
+  it("ends when the money goes back, and an old message can't bring it to life", async () => {
+    await order("order.paid");
+    await order("order.refunded", { status: "partially_refunded" });
+    expect((await packFor("u1"))!.active).toBe(true);
+    await order("order.refunded", { status: "refunded" });
+    await order("order.paid");
+    expect((await packFor("u1"))!.active).toBe(false);
+  });
+  it("a subscription's monthly order is not a pack, and a pack is not a subscription", async () => {
+    await order("order.paid", { productId: "main-id" });
+    expect(await packFor("u1")).toBeNull();
+    await order("order.paid");
+    expect(await subs().get("u1")).toBeNull();
+    expect(await subs().get("ugc:u1")).toBeNull();
   });
 });

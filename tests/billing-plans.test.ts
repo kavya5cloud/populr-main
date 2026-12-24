@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   access: { allowed: false, reason: "trial_ended", until: null } as { allowed: boolean; reason: string; until: number | null },
   usage: new Map<string, number>(),
   site: null as string | null,
+  pack: null as { active: boolean; since: number; until: number; orderId: string } | null,
   session: null as { userId: string; email: string } | null,
   cookies: new Map<string, string>(),
   checkouts: [] as string[],
@@ -34,6 +35,7 @@ vi.mock("@/lib/db", async (load) => ({
   ...(await load<typeof import("@/lib/db")>()),
   db: () => (async () => (state.site ? [{ host: state.site }] : [])) as never,
 }));
+vi.mock("@/lib/billing/ugc", async (load) => ({ ...(await load<typeof import("@/lib/billing/ugc")>()), packFor: async () => state.pack }));
 vi.mock("@/lib/auth", () => ({ getSession: async () => state.session }));
 vi.mock("@polar-sh/nextjs", () => ({
   Checkout: () => async (req: Request) => {
@@ -60,7 +62,7 @@ beforeEach(() => {
   state.access = { ...lapsed };
   state.usage.clear();
   state.cookies.clear();
-  state.site = null;
+  state.site = null; state.pack = null;
   state.session = null;
   vi.stubEnv("BILLING_ENFORCE", "on");
 });
@@ -129,6 +131,31 @@ describe("an account with full access", () => {
     expect(state.usage.get(key)).toBe(4);
     await giveBack(req); await giveBack(req);
     expect(state.usage.get(key)).toBe(0);
+  });
+});
+
+describe("a video pack", () => {
+  const pack = { active: true, since: NOW, until: NOW + 14 * 86_400_000, orderId: "ord_1" };
+  it("pays for anything for a while, then they're on the free plan again", async () => {
+    state.pack = pack;
+    state.usage.set(`pack:${USER}|ord_1`, AI_ACTIONS.pack - 1);
+    expect(await planFor(USER, state.access as never, NOW)).toMatchObject({ tier: "paid", plan: "pack", aiLimit: AI_ACTIONS.pack });
+    expect(await checkAccount(USER, { paidOnly: true }, NOW)).toBeNull();
+    expect(await checkAccount(USER, { paidOnly: true }, NOW)).toMatchObject({ error: "plan_required" });
+    expect(await checkAccount(USER, {}, NOW)).toBeNull();
+    expect(state.usage.get(usedKey)).toBe(1);
+    expect(await planFor(USER, state.access as never, NOW)).toMatchObject({ tier: "free", plan: "free" });
+  });
+  it("carries on where a plan's own actions stop", async () => {
+    state.access = { allowed: true, reason: "subscription", until: null };
+    state.usage.set(usedKey, AI_ACTIONS.populr);
+    expect(await checkAccount(USER, {}, NOW)).toMatchObject({ error: "plan_limit" });
+    state.pack = pack;
+    expect(await checkAccount(USER, {}, NOW)).toBeNull();
+  });
+  it("is over when its two weeks are", async () => {
+    state.pack = { ...pack, active: false };
+    expect(await checkAccount(USER, { paidOnly: true }, NOW)).toMatchObject({ error: "plan_required" });
   });
 });
 

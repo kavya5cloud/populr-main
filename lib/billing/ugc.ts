@@ -1,5 +1,6 @@
 import { seedanceConfigured } from "@/lib/creative/providers/seedance";
 import { accessFor, type Subscription } from "./access";
+import { VIDEO_PACK } from "./plans";
 import { billingConfig } from "./polar";
 import { subscriptionRepo } from "./store";
 
@@ -60,4 +61,46 @@ export function ugcPlanOffered(): boolean {
 export function proPlanOffered(): boolean {
   const c = billingConfig();
   return c.configured && Boolean(c.proProductId) && seedanceConfigured();
+}
+
+// The video pack: five videos to try, paid once. It is kept in the same table as a subscription
+// that has been cancelled and is paid up to a date, because that is exactly what it is to the
+// rules in access.ts: good until then, and never renewing.
+
+export const packKey = (userId: string) => `pack:${userId}`;
+
+export type Pack = { active: boolean; since: number; until: number; orderId: string };
+
+/** Someone's pack, or null when they have never had one. */
+export async function packFor(userId: string, now: number = Date.now()): Promise<Pack | null> {
+  const row = await subscriptionRepo().get(packKey(userId));
+  if (!row) return null;
+  const until = row.currentPeriodEnd ?? 0;
+  return { active: accessFor({ trialEndsAt: null, subscription: row }, now).allowed, since: until - PACK_MS, until, orderId: row.externalId };
+}
+
+const PACK_MS = VIDEO_PACK.days * 86_400_000;
+
+export type PackOrder = { id: string; userId: string; productId: string | null; paidAt: number; refunded: boolean };
+
+/** Writes down a paid or refunded pack. Safe to be told the same thing twice. */
+export async function recordPack(o: PackOrder): Promise<boolean> {
+  const repo = subscriptionRepo(), key = packKey(o.userId);
+  const known = await repo.get(key);
+  if (o.refunded) {
+    if (known?.externalId !== o.id) return false;
+  } else {
+    // Late or repeated news must not bring back a refunded pack, or cut a newer one short.
+    if (known?.externalId === o.id && known.status === "revoked") return false;
+    if (known?.currentPeriodEnd && known.externalId !== o.id && known.currentPeriodEnd > o.paidAt + PACK_MS) return false;
+  }
+  // From when they paid, not from when we heard, so hearing twice doesn't stretch it.
+  await repo.upsert({ userId: key, externalId: o.id, status: o.refunded ? "revoked" : "canceled", currentPeriodEnd: o.refunded ? known!.currentPeriodEnd : o.paidAt + PACK_MS, productId: o.productId, updatedAt: Date.now() });
+  return true;
+}
+
+/** Whether it can be bought, on the same terms as the plans with videos in them. */
+export function packOffered(): boolean {
+  const c = billingConfig();
+  return c.configured && Boolean(c.packProductId) && seedanceConfigured();
 }

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Icon from "./Icon";
-import { AI_ACTIONS, PRICE, PRO_PLAN, UGC_PLAN, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
+import { AI_ACTIONS, PRICE, PRO_PLAN, UGC_PLAN, VIDEO_PACK, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
 import { SHOW_CONTENT_ENGINE } from "@/lib/flags";
 
 // Subscribing, and managing it afterwards.
@@ -37,6 +37,7 @@ type Status = {
   status: string | null;
   daysLeft: number | null;
   ugc?: { offered: boolean; active: boolean; status: string | null; until: number | null; manageable: boolean };
+  pack?: { offered: boolean; active: boolean; until: number | null };
   plan?: { tier: string; plan: string; aiUsed: number; aiLimit: number; resetsAt: number; canSubscribeYearly: boolean; canGetPro: boolean };
 };
 
@@ -52,6 +53,9 @@ const BILLING_ERROR: Record<string, string> = {
   not_configured: "Subscriptions aren't switched on yet. Nothing was charged.",
   yearly_unavailable: "Yearly billing isn't open yet. Nothing was charged.",
   pro_unavailable: "The Pro plan isn't open yet. Nothing was charged.",
+  pack_unavailable: "The video pack isn't open yet. Nothing was charged.",
+  pack_used: "The video pack is a first look, one per account, and you've had yours. The UGC plan has more videos, for less each. Nothing was charged.",
+  pack_not_needed: "Your plan already has more videos than the pack. Nothing was charged.",
   ugc_unavailable: "The UGC plan isn't open yet. Nothing was charged.",
   rate_limited: "Too many attempts in a row. Wait a minute and try again.",
   checkout_failed: "We couldn't open checkout. Nothing was charged — try again shortly.",
@@ -117,7 +121,7 @@ export default function Billing() {
   // Both are plain navigations into server routes that redirect on to Polar. No fetch, no
   // URL handed to the browser to act on — the identity of the customer is decided on the
   // server and never travels through the client.
-  const go = useCallback((action: "checkout" | "portal", plan?: "yearly" | "ugc" | "pro") => {
+  const go = useCallback((action: "checkout" | "portal", plan?: "yearly" | "ugc" | "pro" | "pack") => {
     setBusy(action); setErr(null);
     window.location.href = `/api/billing/${action}${plan ? `?plan=${plan}` : ""}`;
   }, []);
@@ -177,7 +181,7 @@ export default function Billing() {
 
       {s.plan && (
         <p className="bill-until">
-          <span className="bill-until-k">AI actions {s.plan.tier === "trial" ? "in your trial" : "this month"}</span>
+          <span className="bill-until-k">AI actions {s.plan.tier === "trial" ? "in your trial" : s.plan.plan === "pack" ? "in your video pack" : "this month"}</span>
           <span className="bill-until-v">{s.plan.aiUsed.toLocaleString("en-US")} of {s.plan.aiLimit.toLocaleString("en-US")} used</span>
         </p>
       )}
@@ -251,6 +255,20 @@ export default function Billing() {
           <button className="bill-btn" onClick={() => (s.manageable ? go("portal") : go("checkout", "pro"))} disabled={busy !== null}>
             {s.manageable ? "Change to Pro" : `Get Pro for $${PRO_PLAN.monthly}/month`}
           </button>
+        </div>
+      )}
+
+      {(s.pack?.active || s.pack?.offered) && (
+        <div className="bill-ugc">
+          <div>
+            <b>Video pack</b>
+            <span>
+              {VIDEO_PACK.videos} AI UGC videos and {AI_ACTIONS.pack} AI actions{s.pack.active && s.pack.until
+                ? `, to use by ${new Date(s.pack.until).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}.`
+                : ` to use in two weeks. You pay once and it doesn't renew.`}
+            </span>
+          </div>
+          {!s.pack.active && <button className="bill-btn" onClick={() => go("checkout", "pack")} disabled={busy !== null}>Get it for ${VIDEO_PACK.price}</button>}
         </div>
       )}
 

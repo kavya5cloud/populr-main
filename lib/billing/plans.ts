@@ -16,6 +16,12 @@ export const PRO_PLAN = { monthly: 49, videos: 20, currency: "USD" } as const;
 export const UGC_PLAN = { monthly: 20, videos: 18, currency: "USD" } as const;
 
 /**
+ * A first look at the videos: paid once, over in two weeks, never renews. One per account, and
+ * each video costs more than on the UGC plan, so that stays the better deal for anyone who stays.
+ */
+export const VIDEO_PACK = { price: 8, videos: 5, days: 14, currency: "USD" } as const;
+
+/**
  * AI actions a month. One is one request to the AI: a post, an article, an answer, a day's ideas.
  *
  * Every plan has a number, the paid ones included. Without one, a single account left running
@@ -30,6 +36,8 @@ export const AI_ACTIONS = {
   /** Writing scripts on the UGC plan. */
   ugc: 300,
   pro: 2_000,
+  /** The whole two weeks of a video pack, on anything. */
+  pack: 150,
 } as const;
 export const FREE_AI_ACTIONS = AI_ACTIONS.free;
 

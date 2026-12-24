@@ -17,6 +17,8 @@ export type BillingConfig = {
   proProductId: string;
   /** The UGC plan, also its own product. Empty means it isn't offered. */
   ugcProductId: string;
+  /** The video pack: a one-time product, not a subscription. Empty means it isn't offered. */
+  packProductId: string;
   webhookSecret: string;
   /** Polar keeps sandbox and production entirely separate, down to the tokens. */
   server: "sandbox" | "production";
@@ -42,8 +44,9 @@ export function billingConfig(): BillingConfig {
   const yearlyProductId = process.env.POLAR_PRODUCT_ID_YEARLY || "";
   const proProductId = process.env.POLAR_PRODUCT_ID_PRO || "";
   const ugcProductId = process.env.POLAR_PRODUCT_ID_UGC || "";
+  const packProductId = process.env.POLAR_PRODUCT_ID_PACK || "";
 
-  return { token, productId, yearlyProductId, proProductId, ugcProductId, webhookSecret, server, configured: Boolean(token && productId) };
+  return { token, productId, yearlyProductId, proProductId, ugcProductId, packProductId, webhookSecret, server, configured: Boolean(token && productId) };
 }
 
 /** Whether a year can be bought. The site shows the yearly price only when it can. */

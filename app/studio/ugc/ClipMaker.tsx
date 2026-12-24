@@ -18,6 +18,8 @@ export type VideoState = {
   limit?: number;
   refusal?: string | null;
   offer?: { price: number; videos: number } | null;
+  /** The one-time pack, for someone who has never had videos. */
+  pack?: { price: number; videos: number } | null;
 };
 
 const STATUS: Record<string, string> = {
@@ -120,6 +122,7 @@ export default function ClipMaker({ pkgId, version, video, onPackage, onMade, on
               </div>
             )}
             {video.refusal && <p className="lw-hyp">{video.refusal}</p>}
+            {video.pack && <a className="lwa-btn" href="/api/billing/checkout?plan=pack">Try {video.pack.videos} videos for ${video.pack.price}, once</a>}
             {video.offer && (video.refusal || (video.left ?? 0) <= 1) && (
               <a className="lwa-btn" href="/api/billing/checkout?plan=ugc">Get {video.offer.videos} videos a month for ${video.offer.price}</a>
             )}

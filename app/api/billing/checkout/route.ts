@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { Checkout } from "@polar-sh/nextjs";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
-import { billingConfig } from "@/lib/billing/polar";
+import { billingConfig, tierOf } from "@/lib/billing/polar";
 import { isOver } from "@/lib/billing/access";
 import { subscriptionRepo } from "@/lib/billing/store";
-import { proPlanOffered, ugcPlanKey, ugcPlanOffered } from "@/lib/billing/ugc";
+import { packFor, packOffered, proPlanOffered, ugcPlanFor, ugcPlanKey, ugcPlanOffered } from "@/lib/billing/ugc";
 import { SITE_URL } from "@/lib/seo";
 
 export const runtime = "nodejs";
@@ -45,15 +45,15 @@ function back(reason: string) {
 }
 
 export async function GET(req: NextRequest) {
-  // The one thing the caller may choose, and only between these four.
+  // The one thing the caller may choose, and only between these five.
   const plan = req.nextUrl.searchParams.get("plan");
-  const yearly = plan === "yearly", ugc = plan === "ugc", pro = plan === "pro";
+  const yearly = plan === "yearly", ugc = plan === "ugc", pro = plan === "pro", pack = plan === "pack";
 
   const session = await getSession();
   if (!session) {
     // Logging in carries on to Polar with the plan they picked. They already clicked Subscribe
     // once and shouldn't have to find the button again.
-    const next = `/api/billing/checkout${ugc || yearly || pro ? `?plan=${plan}` : ""}`;
+    const next = `/api/billing/checkout${ugc || yearly || pro || pack ? `?plan=${plan}` : ""}`;
     return NextResponse.redirect(new URL(`/app?signin=1&next=${encodeURIComponent(next)}`, SITE_URL));
   }
 
@@ -66,11 +66,19 @@ export async function GET(req: NextRequest) {
   if (yearly && !cfg.yearlyProductId) return back("yearly_unavailable");
   if (ugc && !ugcPlanOffered()) return back("ugc_unavailable");
   if (pro && !proPlanOffered()) return back("pro_unavailable");
-  const productId = ugc ? cfg.ugcProductId : pro ? cfg.proProductId : yearly ? cfg.yearlyProductId : cfg.productId;
+  if (pack && !packOffered()) return back("pack_unavailable");
+  const productId = pack ? cfg.packProductId : ugc ? cfg.ugcProductId : pro ? cfg.proProductId : yearly ? cfg.yearlyProductId : cfg.productId;
+
+  if (pack) {
+    // A first look, so one each, and not for someone whose plan already has more videos in it.
+    const [had, plan, main] = await Promise.all([packFor(session.userId), ugcPlanFor(session.userId), subscriptionRepo().get(session.userId)]).catch(() => [null, null, null]);
+    if (had) return back("pack_used");
+    if (plan?.videos || (main && !isOver(main) && tierOf(main) === "pro")) return back("pack_not_needed");
+  }
 
   // Already paying for this, or for the plan it would replace: a second checkout would charge
   // them twice a month. Polar's own page is where a plan is changed and a failed card fixed.
-  const has = await subscriptionRepo().get(ugc ? ugcPlanKey(session.userId) : session.userId).catch(() => null);
+  const has = pack ? null : await subscriptionRepo().get(ugc ? ugcPlanKey(session.userId) : session.userId).catch(() => null);
   if (has && !isOver(has) && !has.externalId.startsWith("comp_")) return NextResponse.redirect(new URL("/api/billing/portal", SITE_URL));
 
   // Rebuilt from scratch. Whatever else arrived in the query string is dropped.
@@ -82,7 +90,7 @@ export async function GET(req: NextRequest) {
   // makes the billing portal resolvable later without storing a second id.
   url.searchParams.set("customerExternalId", session.userId);
   if (session.email) url.searchParams.set("customerEmail", session.email);
-  url.searchParams.set("metadata", JSON.stringify({ user_id: session.userId, ...(ugc || pro ? { plan } : {}) }));
+  url.searchParams.set("metadata", JSON.stringify({ user_id: session.userId, ...(ugc || pro || pack ? { plan } : {}) }));
 
   const handler = Checkout({
     accessToken: cfg.token,
@@ -90,7 +98,7 @@ export async function GET(req: NextRequest) {
     theme: "dark",
     // Access is not live the moment they land — the webhook arrives on its own schedule —
     // so the panel polls rather than assuming. See app/components/Billing.tsx.
-    successUrl: `${SITE_URL}${ugc ? "/studio/ugc" : "/app"}?subscribed=1`,
+    successUrl: `${SITE_URL}${ugc || pack ? "/studio/ugc" : "/app"}?subscribed=1`,
   });
 
   try {

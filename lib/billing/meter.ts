@@ -9,7 +9,7 @@ import { accessForUser } from "./gate";
 import { billingConfig, tierOf, yearlyOffered } from "./polar";
 import { AI_ACTIONS, ANON_AI_ACTIONS, ANON_IP_PER_DAY, FREE_AI_ACTIONS, PRICE, PRO_PLAN } from "./plans";
 import { subscriptionRepo } from "./store";
-import { proPlanOffered, ugcPlanFor } from "./ugc";
+import { packFor, proPlanOffered, ugcPlanFor } from "./ugc";
 import { usageRepo } from "./usage-store";
 
 // What each kind of person may spend on AI, asked by every route that spends it.
@@ -105,29 +105,38 @@ async function siteOf(userId: string): Promise<string | null> {
   return rows[0]?.host ? rows[0].host.replace(/^www\./, "").toLowerCase() : null;
 }
 
-/** Counts it, and says no when that was one too many. */
-async function spend(userId: string, tier: Tier | "ugc", opts: GateOpts, now: number): Promise<Refusal | null> {
-  const subject = tier === "ugc" ? `ugc:${userId}` : `user:${userId}`;
-  const period = tier === "ugc" ? monthOf(now) : periodOf(tier, now), n = opts.cost ?? 1;
+/** Counts it. False when that was one too many. */
+async function counts(subject: string, period: string, limit: number, opts: GateOpts): Promise<boolean> {
+  const n = opts.cost ?? 1;
   const used = await usageRepo().add(subject, period, n).catch(() => null);
-  if (used === null) return null;   // our database being down is not their problem
+  if (used === null) return true;   // our database being down is not their problem
   opts.counted?.push({ subject, period, n });
-  if (used <= AI_ACTIONS[tier] || (tier !== "ugc" && !holds(tier))) return null;
+  return used <= limit;
+}
+
+/** Counts it against a plan, and says no when that was one too many. */
+async function spend(userId: string, tier: Tier | "ugc", opts: GateOpts, now: number): Promise<Refusal | null> {
+  const ok = await counts(tier === "ugc" ? `ugc:${userId}` : `user:${userId}`, tier === "ugc" ? monthOf(now) : periodOf(tier, now), AI_ACTIONS[tier], opts);
+  if (ok || (tier !== "ugc" && !holds(tier))) return null;
   return tier === "free" ? REFUSE.limit() : tier === "trial" ? REFUSE.trial() : REFUSE.plan(tier, now);
 }
 
 /** An account's answer. Counted even where the limit doesn't hold yet, so the numbers are real on the day it does. */
 export async function checkAccount(userId: string, opts: GateOpts = {}, now: number = Date.now()): Promise<Refusal | null> {
   const tier = await tierFor(userId, await accessForUser(userId, now));
-  const ugc = () => ugcPlanFor(userId, now).then((p) => p.allowed, () => true);
 
-  if (tier !== "free") {
-    const refused = await spend(userId, tier, opts, now);
-    // They may hold both plans, and have scripts left on the other one.
-    return refused && opts.ugc && await ugc() ? spend(userId, "ugc", opts, now) : refused;
+  let refused = tier === "free" ? null : await spend(userId, tier, opts, now);
+  if (tier !== "free" && !refused) return null;
+
+  // They may hold something besides, with actions left on it.
+  if (opts.ugc && await ugcPlanFor(userId, now).then((p) => p.allowed, () => true)) {
+    refused = await spend(userId, "ugc", opts, now);
+    if (!refused) return null;
   }
+  const pack = await packFor(userId, now).catch(() => null);
+  if (pack?.active && await counts(`pack:${userId}`, pack.orderId, AI_ACTIONS.pack, opts)) return null;
+  if (refused) return refused;
 
-  if (opts.ugc && await ugc()) return spend(userId, "ugc", opts, now);
   const on = enforcing();
 
   if (opts.paidOnly) return on ? REFUSE.paid() : null;
@@ -227,7 +236,7 @@ export async function backgroundAllowed(workspace: string): Promise<boolean> {
 export type PlanSnapshot = {
   /** How it's paid for. `plan` says which one. */
   tier: "paid" | "trial" | "free";
-  plan: Tier;
+  plan: Tier | "pack";
   aiUsed: number;
   aiLimit: number;
   /** True only when refusals are real, so the screen never says no while the gate says yes. */
@@ -243,6 +252,15 @@ export type PlanSnapshot = {
 /** Where an account stands, for the screens that show it. They render this and decide nothing. */
 export async function planFor(userId: string, access: Access, now: number = Date.now()): Promise<PlanSnapshot> {
   const plan = await tierFor(userId, access);
+  const offers = { canSubscribe: billingConfig().configured, canSubscribeYearly: yearlyOffered(), canGetPro: plan !== "pro" && proPlanOffered() };
+
+  // A pack stands in for the free plan until its actions run out, as it does in checkAccount.
+  const pack = plan === "free" ? await packFor(userId, now).catch(() => null) : null;
+  if (pack?.active) {
+    const spent = await usageRepo().get(`pack:${userId}`, pack.orderId).catch(() => 0);
+    if (spent < AI_ACTIONS.pack) return { tier: "paid", plan: "pack", aiUsed: spent, aiLimit: AI_ACTIONS.pack, exhausted: false, resetsAt: pack.until, ...offers };
+  }
+
   const limit = AI_ACTIONS[plan];
   const used = await usageRepo().get(`user:${userId}`, periodOf(plan, now)).catch(() => 0);
   return {
@@ -252,8 +270,6 @@ export async function planFor(userId: string, access: Access, now: number = Date
     aiLimit: limit,
     exhausted: holds(plan) && used >= limit,
     resetsAt: plan === "trial" && access.until ? access.until : nextReset(now),
-    canSubscribe: billingConfig().configured,
-    canSubscribeYearly: yearlyOffered(),
-    canGetPro: plan !== "pro" && proPlanOffered(),
+    ...offers,
   };
 }

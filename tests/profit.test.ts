@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { AI_ACTIONS, COSTS, leftOver, PLAN_VIDEOS, PRICE, PRO_PLAN, TRIAL_VIDEOS, UGC_PLAN } from "@/lib/billing/plans";
+import { AI_ACTIONS, COSTS, leftOver, PLAN_VIDEOS, PRICE, PRO_PLAN, TRIAL_VIDEOS, UGC_PLAN, VIDEO_PACK } from "@/lib/billing/plans";
 import { CLIP_SECONDS } from "@/lib/ugc/video";
-import { OKARA } from "@/lib/compare";
+import { OTHER } from "@/lib/compare";
 
 // Every plan has to leave money over even when somebody uses all of it. If one of these fails,
 // a price, a limit or a cost changed and we would be paying people to use Populr.
@@ -12,6 +12,7 @@ const plans = {
   yearly: { ...populr, monthly: PRICE.yearly / 12 },
   pro: { ...PRO_PLAN, actions: AI_ACTIONS.pro },
   ugc: { ...UGC_PLAN, actions: AI_ACTIONS.ugc },
+  pack: { monthly: VIDEO_PACK.price, videos: VIDEO_PACK.videos, actions: AI_ACTIONS.pack },
 };
 
 describe("a plan used to its last action and video", () => {
@@ -25,6 +26,10 @@ describe("a plan used to its last action and video", () => {
   });
 });
 
+it("a video costs less on the plan than in the pack, so staying is the better deal", () => {
+  expect(UGC_PLAN.monthly / UGC_PLAN.videos).toBeLessThan(VIDEO_PACK.price / VIDEO_PACK.videos);
+});
+
 describe("what people get without paying", () => {
   it("has no AI videos in it, because each one costs us money", () => {
     expect([TRIAL_VIDEOS, PLAN_VIDEOS]).toEqual([0, 0]);
@@ -34,8 +39,8 @@ describe("what people get without paying", () => {
   });
 });
 
-describe("against Okara", () => {
+describe("against the others", () => {
   it("every plan of ours is under their cheapest", () => {
-    for (const p of [PRICE.monthly, PRO_PLAN.monthly, UGC_PLAN.monthly]) expect(p).toBeLessThan(OKARA.lite / 2);
+    for (const p of [PRICE.monthly, PRO_PLAN.monthly, UGC_PLAN.monthly]) expect(p).toBeLessThan(OTHER.lite / 2);
   });
 });

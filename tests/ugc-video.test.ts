@@ -8,7 +8,7 @@ import { AI_LABEL, cleanClip, planClip, withAiLabel } from "@/lib/ugc/video";
 import { CREATOR_STYLES, UGC_FORMATS, type UgcBrief } from "@/lib/ugc/types";
 import { InMemoryCreativeJobRepo } from "@/lib/creative/jobs";
 import { InMemorySubscriptionRepo } from "@/lib/billing/store";
-import { PRO_PLAN, UGC_PLAN } from "@/lib/billing/plans";
+import { PRO_PLAN, UGC_PLAN, VIDEO_PACK } from "@/lib/billing/plans";
 
 // UGC scripts, the AI clips made from them, and how many of those anyone may make.
 
@@ -26,7 +26,7 @@ vi.mock("@/lib/creative/shared", () => ({ creativeJobs: () => st.jobs, creativeC
 vi.mock("@/lib/creative/lifecycle", () => ({ submit: async (_: unknown, job: { id: string }) => { st.submitted.push(job.id); return { ...job, status: "submitted" }; } }));
 
 const { overLimit, videoAllowance, videosPerDay } = await import("@/lib/creative/allowance");
-const { monthBefore, ugcPlanFor, ugcPlanKey } = await import("@/lib/billing/ugc");
+const { monthBefore, recordPack, ugcPlanFor, ugcPlanKey } = await import("@/lib/billing/ugc");
 const { GET, POST } = await import("@/app/api/ugc/video/route");
 const ugcRoute = await import("@/app/api/ugc/route");
 
@@ -136,6 +136,18 @@ describe("how many videos", () => {
     expect((await left()).limit).toBe(PRO_PLAN.videos);
     await onUgcPlan();
     expect((await left()).limit).toBe(PRO_PLAN.videos + UGC_PLAN.videos);
+  });
+  it("the pack's five, then what to do next, and it adds to a plan bought later", async () => {
+    st.access = { allowed: false, reason: "trial_ended", until: null };
+    vi.stubEnv("POLAR_PRODUCT_ID_PACK", "pack-id");
+    expect(await left()).toMatchObject({ limit: 0, offerPack: true });
+    await recordPack({ id: "ord_1", userId: "u1", productId: "pack-id", paidAt: Date.now() - 1000, refunded: false });
+    expect(await left()).toMatchObject({ limit: VIDEO_PACK.videos, left: VIDEO_PACK.videos, refusal: null, offerPack: false });
+    await make("user:u1", VIDEO_PACK.videos);
+    expect((await left()).refusal).toBe("You've made the 5 videos in your pack. The UGC plan has 18 a month.");
+    expect((await left(Date.now() + 15 * 86_400_000)).limit).toBe(0);
+    await onUgcPlan({ end: Date.now() + 29 * 86_400_000 });
+    expect((await left()).left).toBe(UGC_PLAN.videos);
   });
   it("not in the days after Pro's payment failed", async () => {
     vi.stubEnv("POLAR_PRODUCT_ID_PRO", "pro-id");

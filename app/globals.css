@@ -2518,7 +2518,7 @@ html{scroll-padding-top:var(--eab-h,0px)}
    The Studio layout supplies a nav rail for every /studio route. Putting a second
    rail inside one of those pages gave Settings two vertical navigations side by
    side — the app's, then its own — which is why it read as wrong before anything
-   about the styling was. Okara's settings has one rail for the same reason, and a
+   about the styling was. Good settings pages have one rail for the same reason, and a
    back chevron precisely because the app nav is gone while you are in there.
    
    :has() rather than a body class from an effect: the nav must be absent in the

@@ -22,7 +22,7 @@ const pct = (n: number) => `${Math.round(n * 100)}%`;
 export default function MarketDashboard() {
   const [tab, setTab] = useState<Tab>("Opportunities");
   const [terms, setTerms] = useState("ai cmo, marketing automation");
-  const [competitors, setCompetitors] = useState("Okara, Jasper");
+  const [competitors, setCompetitors] = useState("");
   const [brief, setBrief] = useState<Brief | null>(null);
   const [graph, setGraph] = useState<{ entities: GraphEntity[]; edges: unknown[]; version: string } | null>(null);
   const [busy, setBusy] = useState(false);
