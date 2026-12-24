@@ -1,5 +1,6 @@
 import { readHtml } from "@/lib/check/checks";
 import { safeFetchText } from "@/lib/net/safe-fetch";
+import { buildLlmsTxt, cleanTitle, SEPARATORS, type PageInfo } from "@/lib/seo/llms-format";
 
 // The free llms.txt generator: a site's own map of itself, for AI assistants.
 //
@@ -9,7 +10,7 @@ import { safeFetchText } from "@/lib/net/safe-fetch";
 // assistants something the site never said. The result follows llmstxt.org — an H1 with
 // the site's name, a one-line summary as a blockquote, then H2 sections of links.
 
-export type PageInfo = { url: string; title: string | null; description: string | null };
+export { buildLlmsTxt, cleanTitle, type PageInfo };
 
 const UA = { "User-Agent": "PopulrTools/1.0 (+https://www.trypopulr.in/tools/llms-txt-generator)" };
 
@@ -49,7 +50,6 @@ export function pickPages(origin: string, urls: string[], max = 20): string[] {
   return picked.sort((a, b) => a.depth - b.depth || a.i - b.i).slice(0, max).map((p) => p.url);
 }
 
-const SEPARATORS = /\s+[|–—·•:-]\s+/;
 const GENERIC = /^(home|homepage|home page|welcome|official site|official website)$/i;
 
 /** The site's name: what it calls itself in og:site_name, or the brand part of its home title. */
@@ -62,47 +62,6 @@ export function siteNameFrom(html: string, origin: string): string {
   const parts = (readHtml(html).title ?? "").split(SEPARATORS).map((p) => p.trim()).filter((p) => p && !GENERIC.test(p));
   if (parts.length) return parts.reduce((a, b) => (b.length < a.length ? b : a));
   return new URL(origin).hostname.replace(/^www\./, "");
-}
-
-/** A page's title without the " | Brand" every page repeats. */
-export function cleanTitle(title: string | null, brand: string): string | null {
-  if (!title) return null;
-  const parts = title.split(SEPARATORS).map((p) => p.trim()).filter(Boolean);
-  const kept = parts.filter((p) => p.toLowerCase() !== brand.toLowerCase());
-  return (kept.length ? kept.join(" — ") : title).trim() || null;
-}
-
-const sectionName = (segment: string) => {
-  const words = decodeURIComponent(segment).replace(/[-_]+/g, " ").trim();
-  return words ? words[0].toUpperCase() + words.slice(1) : "Pages";
-};
-
-export function buildLlmsTxt(site: { name: string; summary: string | null }, pages: PageInfo[]): string {
-  const lines = [`# ${site.name}`, ""];
-  if (site.summary) lines.push(`> ${site.summary}`, "");
-
-  // A section per top-level folder with more than one page (Blog, Products…); the rest
-  // are the site's main pages.
-  const bySegment = new Map<string, PageInfo[]>();
-  for (const p of pages) {
-    const seg = new URL(p.url).pathname.split("/").filter(Boolean);
-    const key = seg.length > 1 ? seg[0] : "";
-    bySegment.set(key, [...(bySegment.get(key) ?? []), p]);
-  }
-  const main = [...(bySegment.get("") ?? [])];
-  const sections: [string, PageInfo[]][] = [];
-  for (const [seg, list] of bySegment) {
-    if (!seg) continue;
-    if (list.length > 1) sections.push([sectionName(seg), list]);
-    else main.push(...list);
-  }
-  const entry = (p: PageInfo) => {
-    const label = cleanTitle(p.title, site.name) ?? (decodeURIComponent(new URL(p.url).pathname.split("/").filter(Boolean).pop() ?? "").replace(/[-_]+/g, " ") || p.url);
-    return `- [${label.replace(/[[\]]/g, "")}](${p.url})${p.description ? `: ${p.description}` : ""}`;
-  };
-  if (main.length) lines.push("## Pages", "", ...main.map(entry), "");
-  for (const [name, list] of sections.sort((a, b) => b[1].length - a[1].length)) lines.push(`## ${name}`, "", ...list.map(entry), "");
-  return lines.join("\n").trimEnd() + "\n";
 }
 
 type Fetch = typeof safeFetchText;

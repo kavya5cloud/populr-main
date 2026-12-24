@@ -3,6 +3,7 @@ import { generateText } from "@/lib/services/llm";
 import { HONESTY_RULES } from "@/lib/cmo/quality-rules";
 import { unsupportedFigures } from "@/lib/whatsapp/business/agent";
 import type { PageFix } from "./autopilot";
+import { attrsOf, decodeEntities } from "./site-check";
 
 // Drafting a better title and description for one page of the customer's site.
 //
@@ -13,19 +14,22 @@ import type { PageFix } from "./autopilot";
 
 export type PageRead = { title: string | null; description: string | null; h1: string | null; text: string };
 
-const decode = (s: string) => s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, " ");
-const strip = (s: string) => decode(s.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+// React writes an apostrophe as &#x27;, so every kind of entity has to be read, not only the
+// common names: a title that comes back half-decoded never matches the one that was approved.
+const strip = (s: string) => decodeEntities(s.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
 
 export function readPage(html: string): PageRead {
   const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
-  const desc = [...html.matchAll(/<meta\b[^>]*>/gi)].map((m) => m[0]).find((t) => /name=["']description["']/i.test(t))?.match(/content=["']([^"']*)["']/i)?.[1];
+  // Attributes are read with the quote they were opened with. Stopping at any quote read
+  // "We're a bakery in Pune…" as "We", called it too short, and replaced it.
+  const desc = [...html.matchAll(/<meta\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi)].map((m) => attrsOf(m[0])).find((a) => a.name?.toLowerCase() === "description")?.content;
   const h1 = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
   const body = html
     .replace(/<(script|style|noscript|svg|template|iframe)[^>]*>[\s\S]*?<\/\1>/gi, " ")
     .replace(/<(nav|header|footer|aside)[^>]*>[\s\S]*?<\/\1>/gi, " ");
   return {
     title: title ? strip(title) || null : null,
-    description: desc ? strip(desc) || null : null,
+    description: desc?.replace(/\s+/g, " ").trim() || null,
     h1: h1 ? strip(h1) || null : null,
     text: strip(body).slice(0, 2500),
   };

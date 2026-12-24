@@ -42,7 +42,7 @@ describe("the protocol", () => {
     const { autopilot } = await setup();
     const r = await handle({ jsonrpc: "2.0", id: 1, method: "tools/list" }, "ws-a", { autopilot }) as { result: { tools: { name: string; inputSchema: object; annotations: { readOnlyHint: boolean } }[] } };
     const names = r.result.tools.map((t) => t.name);
-    expect(names).toEqual(["seo_status", "turn_on", "setup_site", "set_business_details", "get_seo_fixes", "get_structured_data", "audit_page", "draft_page_fix", "approve_page_fix", "generate_llms_txt", "verify_page"]);
+    expect(names).toEqual(["seo_status", "turn_on", "setup_site", "set_business_details", "get_seo_fixes", "get_structured_data", "audit_page", "audit_site", "draft_page_fix", "approve_page_fix", "generate_llms_txt", "verify_page"]);
     expect(r.result.tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name)).toEqual(["turn_on", "setup_site", "set_business_details", "draft_page_fix", "approve_page_fix"]);
   });
 
@@ -289,14 +289,16 @@ describe("structured output", () => {
     // Error paths: text only.
     expect(await check("verify_page", { url: "https://elsewhere.example/" }, "ws-a", deps)).toBeNull();
     expect(await check("audit_page", { url: "not a url" }, "ws-a", deps)).toBeNull();
+    expect(await check("audit_site", { url: "not a url" }, "ws-a", deps)).toBeNull();
+    expect((await check("audit_site", { url: "https://a.example/" }, "ws-a", deps))?.status).toBe("ok");
   });
 
   it("matches the schema when nothing is set up, or the business details are missing", async () => {
     const autopilot = new InMemoryAutopilotStore();
     await autopilot.save({ workspace: "ws-c", site: "https://c.example", enabled: false, business: null, faq: [], pages: {} });
-    // audit_page needs no setup; setup_site is what does the setting up.
+    // The audits need no setup; setup_site is what does the setting up.
     const args: Record<string, Record<string, unknown>> = { verify_page: { url: "https://x.example/" }, draft_page_fix: { path: "/" }, approve_page_fix: { path: "/" }, set_business_details: { name: "X" } };
-    for (const t of TOOLS.filter((t) => t.name !== "audit_page" && t.name !== "setup_site")) {
+    for (const t of TOOLS.filter((t) => !t.name.startsWith("audit_") && t.name !== "setup_site")) {
       expect((await check(t.name, args[t.name] ?? {}, "ws-none", { autopilot }))?.status, t.name).toBe("not_set_up");
     }
     expect((await check("get_structured_data", {}, "ws-c", { autopilot }))?.status).toBe("needs_business_details");

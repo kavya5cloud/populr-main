@@ -149,7 +149,7 @@ export default function Landing() {
           <div className="hm-ext">
             <div>
               <h2>Fix your SEO inside your code editor</h2>
-              <p>Ask your editor&apos;s agent to set up Populr SEO. It writes the titles, descriptions and structured data you approved into your code.</p>
+              <p>Populr SEO reads your whole site the way Google and AI assistants do, shows the file behind each problem, and has your editor&apos;s own AI fix it. Free, no account.</p>
               <p className="hm-count"><b>{EXTENSION.downloads.toLocaleString("en-US")}+</b> downloads</p>
               <div className="hm-gets">
                 <a href={EXTENSION.vscode} target="_blank" rel="noopener" className="hm-btn">Download for VS Code</a>

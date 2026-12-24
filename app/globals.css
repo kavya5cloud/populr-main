@@ -4016,6 +4016,7 @@ html{scroll-padding-top:var(--eab-h,0px)}
 
 .dv-split{display:grid;grid-template-columns:1fr;gap:clamp(30px,5vw,70px)}
 @media(min-width:900px){.dv-split{grid-template-columns:1fr 1fr}}
+.dv-shot{margin:28px 0 0}.dv-shot img{display:block;width:100%;height:auto;border:1px solid rgba(20,25,22,.12);border-radius:14px}.dv-shot figcaption{margin-top:10px;font-size:14px;opacity:.7}
 .dv-split h2{text-align:left!important}.dv-split .dv-lead{margin-inline:0;text-align:left}
 .dv-list{margin:18px 0 0;padding-left:18px;color:var(--dim);display:flex;flex-direction:column;gap:8px}
 

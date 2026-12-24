@@ -1,5 +1,7 @@
 import * as vscode from "vscode";
 import { createHash, randomBytes } from "node:crypto";
+import { countOf } from "../../../lib/seo/site-check";
+import { registerSite } from "./site";
 import {
   callTool, checkServerUrl, DEFAULT_SERVER_URL, describeError, isKeyShaped, jsonLdFrom, KEYS_URL,
   listTools, llmsTxtFrom, PopulrError, structuredDataSnippet,
@@ -7,8 +9,10 @@ import {
 
 // Populr SEO for VS Code (and Cursor).
 //
-// Registers Populr's MCP server with the editor, so its tools show up in the agent with no
-// mcp.json to write, and adds a few commands that use the same tools directly.
+// Two halves. The first needs no account: it checks the open project's site and has the
+// editor's own AI fix what it finds (site.ts). The second is this file: it registers Populr's
+// MCP server with the editor, so its tools show up in the agent with no mcp.json to write,
+// and adds a few commands that use the same tools directly.
 //
 // No key is needed: without one, Populr is registered by its address and the editor signs in
 // itself ("Sign in with Populr" — OAuth), the first time it's used. A key, if the developer
@@ -40,23 +44,21 @@ export function activate(context: vscode.ExtensionContext) {
     return checkServerUrl(raw)?.toString() ?? null;
   };
 
-  const refreshStatus = async () => {
-    const hasKey = !!(await getKey());
-    const signIn = !hasKey && (mode === "provider" || mode === "cursor");
-    status.text = hasKey ? "$(check) Populr" : signIn ? "$(globe) Populr" : "$(plug) Populr";
-    status.tooltip = hasKey ? "Populr SEO is connected with a key. Click for your SEO status."
-      : mode === "provider" ? "Populr SEO signs in through VS Code the first time it's used. Click for your SEO status."
-      : mode === "cursor" ? "Populr SEO is in Cursor's MCP servers — sign in there. Click to connect."
-      : "Connect Populr SEO";
-    status.command = hasKey || mode === "provider" ? "populr.status" : "populr.connect";
+  // The status bar is about the site: how many things there are to fix.
+  const refreshStatus = () => {
+    const r = site?.report();
+    const n = r ? countOf(r, "error") + countOf(r, "warning") : 0;
+    status.text = !r ? "$(search) Populr" : n ? `$(warning) Populr ${n}` : "$(pass) Populr";
+    status.tooltip = !r ? "Check this site's SEO" : n ? `${n} thing${n === 1 ? "" : "s"} to fix on this site` : "Nothing that needs fixing on this site";
+    status.command = r ? "populr.site.focus" : "populr.checkSite";
     status.show();
   };
+  let site: ReturnType<typeof registerSite> | undefined;
 
   context.subscriptions.push(
     context.secrets.onDidChange((e) => {
       if (e.key !== SECRET) return;
       changed.fire();
-      void refreshStatus();
     }),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration("populr.serverUrl")) changed.fire();
@@ -105,7 +107,7 @@ export function activate(context: vscode.ExtensionContext) {
     provideMcpServerDefinitions: async () => {
       const [url, key] = [serverUrl(), await getKey()];
       if (!url || !HttpDefinition) return [];
-      return [new HttpDefinition(LABEL, vscode.Uri.parse(url), key ? { Authorization: `Bearer ${key}` } : {}, key ? "1.1.0-key" : "1.1.0-signin")];
+      return [new HttpDefinition(LABEL, vscode.Uri.parse(url), key ? { Authorization: `Bearer ${key}` } : {}, key ? "1.2.0-key" : "1.2.0-signin")];
     },
     // Read the key again when VS Code starts the server, so a replaced (or removed) key counts.
     resolveMcpServerDefinition: async (server) => {
@@ -373,19 +375,6 @@ export function activate(context: vscode.ExtensionContext) {
     if (r) show("SEO status", r.text);
   });
 
-  command("populr.auditPage", async () => {
-    const url = await vscode.window.showInputBox({
-      title: "Audit a page",
-      prompt: "The page's full public URL",
-      placeHolder: "https://example.com/about",
-      ignoreFocusOut: true,
-      validateInput: (v) => (/^https?:\/\/\S+\.\S+/i.test(v.trim()) ? null : "Enter a full URL starting with https://"),
-    });
-    if (!url) return;
-    const r = await run(`Auditing ${url.trim()}…`, "audit_page", { url: url.trim() });
-    if (r) show("Audit", r.text);
-  });
-
   command("populr.insertStructuredData", async () => {
     const editor = vscode.window.activeTextEditor;
     if (!editor) {
@@ -422,27 +411,60 @@ export function activate(context: vscode.ExtensionContext) {
     }
     const folder = folders.length === 1 ? folders[0] : await vscode.window.showWorkspaceFolderPick({ placeHolder: "Which folder is your site?" });
     if (!folder) return;
-    const r = await run("Building llms.txt…", "generate_llms_txt");
-    if (!r) return;
-    const body = llmsTxtFrom(r.text);
+    // From the site's own pages, which needs no account. With a key, Populr's version is used
+    // if there is one: it also has the business details the owner entered.
+    const mine = (await getKey()) ? await run("Building llms.txt…", "generate_llms_txt") : null;
+    let body = mine && llmsTxtFrom(mine.text);
+    let missing = 0;
     if (!body) {
-      void vscode.window.showInformationMessage(r.text);
-      return;
+      const made = await site?.llmsTxt();
+      if (!made) return;
+      body = made.text;
+      missing = made.missing;
     }
     // The folder a framework serves at the site root: public/ (Next, Vite, Astro, Nuxt) or
     // static/ (SvelteKit, Hugo). A new public/ if there's neither.
     const isDir = (u: vscode.Uri) => vscode.workspace.fs.stat(u).then((s) => (s.type & vscode.FileType.Directory) !== 0, () => false);
-    const dir = (await isDir(vscode.Uri.joinPath(folder.uri, "public"))) || !(await isDir(vscode.Uri.joinPath(folder.uri, "static"))) ? "public" : "static";
+    const plain = site?.servedFrom() ?? null;
+    const dir = plain ?? ((await isDir(vscode.Uri.joinPath(folder.uri, "public"))) || !(await isDir(vscode.Uri.joinPath(folder.uri, "static"))) ? "public" : "static");
+    const name = dir ? `${dir}/llms.txt` : "llms.txt";
     const target = vscode.Uri.joinPath(folder.uri, dir, "llms.txt");
     const exists = await vscode.workspace.fs.stat(target).then(() => true, () => false);
     if (exists) {
-      const ok = await vscode.window.showWarningMessage(`${dir}/llms.txt already exists. Replace it?`, { modal: true }, "Replace");
+      const ok = await vscode.window.showWarningMessage(`${name} already exists. Replace it?`, { modal: true }, "Replace");
       if (ok !== "Replace") return;
     }
-    await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(folder.uri, dir));
+    if (dir) await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(folder.uri, dir));
     await vscode.workspace.fs.writeFile(target, new TextEncoder().encode(body));
     await vscode.window.showTextDocument(target);
-    void vscode.window.showInformationMessage(`Wrote ${dir}/llms.txt. Deploy, and it's served at /llms.txt.`);
+    void vscode.window.showInformationMessage(`Wrote ${name}. Deploy, and it's served at /llms.txt.${missing ? ` ${missing} page${missing === 1 ? " has" : "s have"} no description yet, so ${missing === 1 ? "it's" : "they're"} listed by title only.` : ""}`);
+  });
+
+  // ── Asking the editor's agent ────────────────────────────────────────────────────────
+  //
+  // VS Code's agent chat takes a prompt and starts. Cursor's documented prompt link opens a
+  // chat with the prompt filled in, for the developer to send; it has a length limit. Any
+  // other editor, or a prompt that's too long, gets it on the clipboard.
+  const askAgent = async (prompt: string): Promise<"started" | "filled in" | "copied"> => {
+    if (cursorMcp) {
+      const text = encodeURIComponent(prompt);
+      if (text.length < 7500 && await Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(`cursor://anysphere.cursor-deeplink/prompt?text=${text}`))).catch(() => false)) return "filled in";
+    } else if (await Promise.resolve(vscode.commands.executeCommand("workbench.action.chat.open", { query: prompt, mode: "agent" })).then(() => true, () => false)) return "started";
+    await vscode.env.clipboard.writeText(prompt);
+    return "copied";
+  };
+
+  site = registerSite(context, {
+    onReport: refreshStatus,
+    askAgent: async (prompt, started) => {
+      const how = await askAgent(prompt);
+      const a = await vscode.window.showInformationMessage(
+        how === "started" ? started
+          : how === "filled in" ? "The fixes are in Cursor's chat. Press Enter to start. Problems clear here as the files are saved."
+          : `Copied the fixes. Paste them into ${vscode.env.appName}'s agent chat, or any other agent. Problems clear here as the files are saved.`,
+        ...(how === "copied" ? [] : ["Copy instead"]));
+      if (a) await vscode.env.clipboard.writeText(prompt);
+    },
   });
 
   // ── Turn on: the one click ──────────────────────────────────────────────────────────
@@ -485,27 +507,17 @@ export function activate(context: vscode.ExtensionContext) {
     }
     await context.workspaceState.update(TURNED_ON, true);
 
-    if (mode === "cursor") {
-      // Cursor's documented prompt deeplink: a new agent chat with the prompt filled in. Cursor
-      // never runs a deeplinked prompt by itself — the developer presses Enter.
-      const link = vscode.Uri.parse(`cursor://anysphere.cursor-deeplink/prompt?text=${encodeURIComponent(TURN_ON_PROMPT)}`);
-      if (await Promise.resolve(vscode.env.openExternal(link)).catch(() => false)) {
-        void vscode.window.showInformationMessage("Populr's instructions are in Cursor's chat — press Enter to turn it on. Populr keeps the site fixed after that.");
-        return;
-      }
-    } else {
-      const opened = await Promise.resolve(vscode.commands.executeCommand("workbench.action.chat.open", { query: TURN_ON_PROMPT, mode: "agent" })).then(() => true, () => false);
-      if (opened) {
-        void vscode.window.showInformationMessage("Populr is setting up your site in chat. Allow Populr's turn_on tool when VS Code asks — after that, Populr keeps the site fixed.");
-        return;
-      }
-    }
-    await vscode.env.clipboard.writeText(TURN_ON_PROMPT);
-    void vscode.window.showInformationMessage(`Copied Populr's instructions. Paste them into ${vscode.env.appName}'s agent chat to turn Populr on.`);
+    // Cursor never runs a deeplinked prompt by itself — the developer presses Enter.
+    const how = await askAgent(TURN_ON_PROMPT);
+    void vscode.window.showInformationMessage(
+      how === "started" ? "Populr is setting up your site in chat. Allow Populr's turn_on tool when VS Code asks — after that, Populr keeps the site fixed."
+        : how === "filled in" ? "Populr's instructions are in Cursor's chat — press Enter to turn it on. Populr keeps the site fixed after that."
+        : `Copied Populr's instructions. Paste them into ${vscode.env.appName}'s agent chat to turn Populr on.`);
   });
 
   // Offered once per project, when the project looks like a website: the moment someone
-  // would want it. "Not now" is remembered for the project.
+  // would want it. "Not now" is remembered for the project. The check comes first: it needs no
+  // account, and it shows what turning Populr on would be for.
   const looksLikeWebsite = async (): Promise<boolean> => {
     const root = vscode.workspace.workspaceFolders?.[0]?.uri;
     if (!root) return false;
@@ -521,18 +533,18 @@ export function activate(context: vscode.ExtensionContext) {
     for (const f of ["index.html", "hugo.toml", "hugo.yaml", "_config.yml"]) if ((await read(f)) !== null) return true;
     return false;
   };
-  const offerTurnOn = async () => {
-    if (mode === "none" || context.workspaceState.get(OFFERED) || context.workspaceState.get(TURNED_ON) || !(await looksLikeWebsite())) return;
+  const offerCheck = async () => {
+    if (site?.report() || context.workspaceState.get(OFFERED) || context.workspaceState.get(TURNED_ON) || !(await looksLikeWebsite())) return;
     await context.workspaceState.update(OFFERED, true);
     const a = await vscode.window.showInformationMessage(
-      "Turn on Populr for this site? It fixes the site's SEO in your code — titles, structured data, llms.txt — and keeps it fixed as the site grows.",
-      "Turn on", "Not now");
-    if (a === "Turn on") await vscode.commands.executeCommand("populr.turnOn");
+      "Check this site's SEO? Populr reads its pages the way Google and AI assistants do, and shows what to fix. No account needed.",
+      "Check it", "Not now");
+    if (a === "Check it") await vscode.commands.executeCommand("populr.checkSite");
   };
-  const offerTimer = setTimeout(() => void offerTurnOn(), 4000);
+  const offerTimer = setTimeout(() => void offerCheck(), 4000);
   context.subscriptions.push({ dispose: () => clearTimeout(offerTimer) });
 
-  void refreshStatus();
+  refreshStatus();
 }
 
 export function deactivate() {}

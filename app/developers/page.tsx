@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { TOOLS } from "@/lib/mcp/tools";
 import { EXTENSION, cursorInstallUrl, installTabs, MCP_URL, VSCODE_INSTALL_URL } from "@/lib/mcp/install";
 import { CopyBlock, InstallTabs, SessionDemo } from "./DevClient";
@@ -41,10 +42,10 @@ const STEPS = [
 
 const FAQ = [
   { q: "Do I need the Populr script on my site as well?", a: "No. The script applies approved fixes in the browser, which Google reads. Applying them in code puts them in the HTML itself, which every crawler and link preview reads. Many teams start with the script and move fixes into code as they ship." },
-  { q: "Can the assistant change anything in Populr?", a: "One tool writes: draft_page_fix saves a draft for the owner to approve. Nothing an assistant does through Populr publishes, approves or changes a live site — your own deploy does that." },
+  { q: "Can the assistant change anything in Populr?", a: `${TOOLS.filter((t) => !t.annotations.readOnlyHint).length} of the ${TOOLS.length} tools change your Populr settings, and your editor asks you before it runs one. None edits code or deploys. Two can reach a live site, and only if Populr's script is installed on it: approving a fix, and turning on automatic mode.` },
   { q: "Which editors work?", a: "Any client that speaks MCP over HTTP: Claude Code, Cursor and VS Code (with or without the Populr extension), Windsurf, and others. The server is stateless and needs only an Authorization header." },
   { q: "What does a key give access to?", a: "Exactly one workspace's SEO settings. Keys are created and revoked in Populr, shown once, stored only as a fingerprint, and rate limited." },
-  { q: "Does it cost extra?", a: `No. It's part of Populr, and the first ${TRIAL_DAYS} days are free.` },
+  { q: "Does it cost extra?", a: `Checking your site in the extension is free and needs no account. The connected tools are part of Populr, and the first ${TRIAL_DAYS} days are free.` },
 ];
 
 export default function Developers() {
@@ -120,13 +121,17 @@ export default function Developers() {
 
         <section className="hm-part hm-wide dv-split">
           <div>
-            <h2>Or skip the config</h2>
-            <p className="dv-lead">The Populr extension connects your editor&apos;s agent to Populr, keeps your key in the editor&apos;s secret storage, and adds commands to audit a page, insert structured data and create llms.txt.</p>
+            <h2>Check your site for free</h2>
+            <p className="dv-lead">The Populr extension reads your site as Google and AI assistants do, shows the file behind each problem, and has your editor&apos;s own AI fix it. No account needed. Connect Populr later if you want new pages kept fixed too.</p>
             <div className="dv-ext-cta">
               <a href={EXTENSION.cursor} target="_blank" rel="noopener" className="hm-btn">Get it for Cursor</a>
               <a href={EXTENSION.vscode} target="_blank" rel="noopener" className="hm-btn hm-btn-quiet">Get it for VS Code</a>
               <a href="/developers/docs#vscode" className="hm-btn hm-btn-quiet">Extension guide</a>
             </div>
+            <figure className="dv-shot">
+              <Image src="/extension/report.png" width={2000} height={1753} sizes="(min-width:900px) 560px, 100vw" alt="The extension's report on a sample bakery website: the home page's title is cut off on Google, and each problem has a Fix with AI button and the file and line it's in." />
+              <figcaption>The report on a sample bakery&apos;s website.</figcaption>
+            </figure>
           </div>
           <div>
             <h2>Scoped, revocable, read-mostly</h2>

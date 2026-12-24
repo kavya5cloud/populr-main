@@ -29,7 +29,7 @@ If `seo_status` says no site is set up, you can do it all here — ask the user 
 
 - **Structured data only:** `get_structured_data` returns the JSON-LD for a page, built from the business details the owner entered.
 - **llms.txt:** `generate_llms_txt`, then save the file at the site root — `public/llms.txt` in Next.js, Vite, Astro and Nuxt; `static/llms.txt` in SvelteKit and Hugo.
-- **Audit:** `audit_page` checks any public URL. If the page is on the managed site and its title or description is weak, `draft_page_fix` saves a better draft in Populr for the owner to approve. It never overwrites an approved fix.
+- **Audit:** `audit_site` reads a whole live website (up to 15 pages) and returns what's wrong across it; `audit_page` checks one public URL. If the page is on the managed site and its title or description is weak, `draft_page_fix` saves a better draft in Populr for the owner to approve. It never overwrites an approved fix.
 
 ## Don't
 

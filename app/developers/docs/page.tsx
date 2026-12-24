@@ -67,7 +67,15 @@ export default function Docs() {
 
           <section id="vscode">
             <h2>VS Code &amp; Cursor extension</h2>
-            <p>The Populr extension registers Populr with your editor&apos;s agent, so there&apos;s no <code>mcp.json</code> to write. It installs as <code>populr.populr-seo</code>.</p>
+            <p>The Populr extension checks the site you&apos;re working on, shows the file behind each problem, and has your editor&apos;s own AI fix it. That part is free and needs no account. It also registers Populr with your editor&apos;s agent, so there&apos;s no <code>mcp.json</code> to write. It installs as <code>populr.populr-seo</code>.</p>
+            <h3>Check your site, no account needed</h3>
+            <ol>
+              <li>Install it (below), open your website&apos;s project and start it as usual.</li>
+              <li>Open <b>Populr SEO</b> in the side bar and choose <b>Check this site</b>. It reads the pages your own server sends, the way Google and AI assistants do, so titles built by a layout or a template are read as they end up. Plain HTML sites don&apos;t need a server.</li>
+              <li>Choose <b>Fix with AI</b> on one problem or all of them. Your editor&apos;s agent gets the exact pages, files and rules. In other agents, like Claude Code, use <b>Copy fix instructions</b>. Problems clear by themselves as the files are saved.</li>
+            </ol>
+            <p>The check runs on your computer and only ever contacts the site being checked. Nothing is sent to Populr.</p>
+            <h3>Install and connect</h3>
             <ol>
               <li>Install it:
                 <ul>
@@ -76,17 +84,22 @@ export default function Docs() {
                 </ul>
               </li>
               <li>Sign in. There&apos;s no key to copy: the first time the agent uses Populr, <b>VS Code</b> asks you to sign in to Populr in your browser; in <b>Cursor</b>, click <b>Login</b> next to Populr under <b>Cursor Settings → MCP</b>. <b>Populr: Connect</b> takes you there too.</li>
-              <li>Run <b>Populr: Turn on</b> — or click <b>Turn on</b> when the extension offers it in a website project. It hands the job to your editor&apos;s agent with Populr&apos;s instructions: in VS Code, agent chat starts by itself (allow the <code>turn_on</code> tool when asked); in Cursor, the prompt opens in chat and you press Enter. The agent writes the fixes, structured data, llms.txt and the snippet into your code. Deploy, and Populr keeps the site fixed from there.</li>
+              <li>Run <b>Populr: Turn on</b>, or choose <b>Keep it fixed after you deploy</b> under a finished check. It hands the job to your editor&apos;s agent with Populr&apos;s instructions: in VS Code, agent chat starts by itself (allow the <code>turn_on</code> tool when asked); in Cursor, the prompt opens in chat and you press Enter. The agent writes the fixes, structured data, llms.txt and the snippet into your code. Deploy, and Populr keeps the site fixed from there.</li>
             </ol>
             <p>Rather drive it yourself? Ask the agent anything — in VS Code, open chat in <b>Agent</b> mode, where Populr&apos;s tools are in the tools picker; in Cursor, Populr is listed under MCP servers.</p>
             <p><b>Prefer an access key?</b> Run <b>Populr: Connect</b>, choose <b>Use an access key</b> and paste it; it&apos;s kept in the editor&apos;s secret storage. Keys are also what VS Code 1.100 uses, and what the commands below use in Cursor (Cursor&apos;s sign-in belongs to its agent). In Cursor, a key goes through a small local relay that adds it to each request — Cursor&apos;s extension API can&apos;t send it to a remote server directly. The relay gets the key through its environment, never its command line, and stops when you disconnect.</p>
             <p>Commands it adds:</p>
             <ul>
-              <li><b>Populr: Turn on</b> — the one step: your agent sets the site up in code, and Populr keeps it fixed.</li>
+              <li><b>Populr: Check this site</b> — reads the open project&apos;s site and lists what to fix. No account.</li>
+              <li><b>Populr: Check a live website</b> — the same for any public address.</li>
+              <li><b>Populr: Check one page</b> — a single page, with how it looks on Google and when it&apos;s shared.</li>
+              <li><b>Populr: Open the report</b> and <b>Populr: Check again</b> — the last check, page by page, and a fresh one.</li>
+              <li><b>Populr: Fix with AI</b> — hands the problems to your editor&apos;s agent. <b>Populr: Copy fix instructions</b> does the same for any other agent.</li>
+              <li><b>Populr: Stop checking this</b> — on a problem you don&apos;t mind. It&apos;s kept in the project&apos;s <code>populr.ignore</code> setting.</li>
+              <li><b>Populr: Turn on</b> — your agent sets the site up in code, and Populr keeps it fixed after you deploy. Needs an account.</li>
               <li><b>Populr: Show SEO status</b> — what&apos;s approved and waiting.</li>
-              <li><b>Populr: Audit a page</b> — on-page problems of any public URL, in the Populr output panel.</li>
               <li><b>Populr: Insert structured data</b> — the approved JSON-LD for a page, at the cursor. In <code>.tsx</code>/<code>.jsx</code> files it&apos;s written the way React needs it.</li>
-              <li><b>Populr: Create llms.txt</b> — writes it to your site&apos;s <code>public/</code> folder (or <code>static/</code>, for SvelteKit and Hugo).</li>
+              <li><b>Populr: Create llms.txt</b> — writes it from your pages&apos; own titles and descriptions to your site&apos;s <code>public/</code> folder (or <code>static/</code>, for SvelteKit and Hugo). No account.</li>
               <li><b>Populr: Disconnect</b> — forgets the key. A sign-in belongs to the editor: end it by disconnecting the app on <a href="/app/keys">the keys page</a>.</li>
             </ul>
           </section>

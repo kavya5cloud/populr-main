@@ -13,6 +13,7 @@ import { MCP_URL } from "@/lib/mcp/install";
 const root = path.resolve(__dirname, "..");
 const manifest = JSON.parse(readFileSync(path.join(root, "extensions/vscode/package.json"), "utf8"));
 const extensionSrc = readFileSync(path.join(root, "extensions/vscode/src/extension.ts"), "utf8");
+const siteSrc = readFileSync(path.join(root, "extensions/vscode/src/site.ts"), "utf8");
 const docs = readFileSync(path.join(root, "app/developers/docs/page.tsx"), "utf8");
 
 function fakeFetch(status: number, body: unknown, contentType = "application/json") {
@@ -178,7 +179,7 @@ describe("extension manifest", () => {
 
   it("registers every command it contributes, and the docs list each one", () => {
     for (const c of manifest.contributes.commands as { command: string; title: string; category: string }[]) {
-      expect(extensionSrc).toContain(`command("${c.command}"`);
+      expect(extensionSrc + siteSrc).toContain(`command("${c.command}"`);
       expect(docs).toContain(`${c.category}: ${c.title}`);
     }
   });

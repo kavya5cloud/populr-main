@@ -1,4 +1,5 @@
 import { safeFetchText } from "@/lib/net/safe-fetch";
+import { attrsOf, decodeEntities } from "./site-check";
 // A real site audit.
 //
 // Every number here is measured by Google and reported verbatim. That is the entire design
@@ -173,7 +174,7 @@ export function readSignals(html: string): { signals: SeoSignal[]; issues: SeoIs
   const signals: SeoSignal[] = [];
   const issues: SeoIssue[] = [];
 
-  const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() ?? "";
+  const title = decodeEntities(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").replace(/\s+/g, " ").trim();
   const titleLen = title.length;
   signals.push({
     label: "Title tag",
@@ -186,7 +187,9 @@ export function readSignals(html: string): { signals: SeoSignal[]; issues: SeoIs
   else if (titleLen < 30) issues.push({ title: "Title tag too short", severity: "warning", detail: `${titleLen} characters. There is room to say what the page is for.` });
   else if (titleLen > 60) issues.push({ title: "Title tag will be truncated", severity: "warning", detail: `${titleLen} characters — Google will cut it around 60.` });
 
-  const desc = html.match(/<meta[^>]+name=["']description["'][^>]*content=["']([^"']*)["']/i)?.[1]?.trim() ?? "";
+  // Read as attributes, in any order and with either quote: a pattern that stops at the first
+  // quote of any kind reads "We're open late" as "We".
+  const desc = [...html.matchAll(/<meta\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi)].map((m) => attrsOf(m[0])).find((a) => a.name?.toLowerCase() === "description")?.content?.replace(/\s+/g, " ").trim() ?? "";
   signals.push({
     label: "Meta description",
     value: desc ? `${desc.length} chars` : "missing",

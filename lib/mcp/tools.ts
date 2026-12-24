@@ -1,5 +1,6 @@
 import { safeFetchText } from "@/lib/net/safe-fetch";
 import { readSignals } from "@/lib/seo/audit";
+import { judge, readSite, reportText, SiteCheckError, type Getter } from "@/lib/seo/site-check";
 import { url as siteUrl } from "@/lib/seo";
 import { approvedFixes, buildJsonLd, pagePath, snippetTag, type AutopilotConfig } from "@/lib/seo/autopilot";
 import { turnOn, type AutoDeps } from "@/lib/seo/autopilot-auto";
@@ -63,6 +64,17 @@ const pageSchema = { type: "object", properties: { path: str_, title: str_, desc
 
 const fetchHtml = async (url: string, deps: ToolDeps) =>
   deps.fetchPage ? deps.fetchPage(url) : (await safeFetchText(url, { timeoutMs: 15_000, maxBytes: 3_000_000 })).text;
+
+// A crawl started by an assistant is kept small: enough to see a site's patterns, inside one
+// request, and light on whoever's site it is.
+const SITE_PAGES = 15;
+const siteGetter = (deps: ToolDeps): Getter => async (url) => {
+  try {
+    if (deps.fetchPage) return { url, status: 200, text: await deps.fetchPage(url) };
+    const r = await safeFetchText(url, { timeoutMs: 8_000, maxBytes: 2_000_000 });
+    return { url: r.url, status: r.status, text: r.text };
+  } catch { return null; }
+};
 
 const ldTag = (j: unknown) => `<script type="application/ld+json">\n${JSON.stringify(j, null, 2).replace(/</g, "\\u003c")}\n</script>`;
 
@@ -358,6 +370,37 @@ export const TOOLS: Tool[] = [
           issues: issues.map(({ severity, title, detail }) => ({ severity, title, detail })),
         },
       };
+    },
+  },
+  {
+    name: "audit_site",
+    title: "Audit a whole website's SEO",
+    description: `Reads up to ${SITE_PAGES} pages of a live website as served, plus its robots.txt, sitemap and llms.txt, and returns what's wrong across them: broken pages, missing, cut-off and duplicate titles and descriptions, pages that are empty without JavaScript, share pictures, structured data, images without alt text, and blocked AI crawlers. Each problem says why it matters and how to fix it. Use audit_page for one page.`,
+    inputSchema: { type: "object", properties: { url: { type: "string", description: "The website's address, e.g. https://example.com" } }, required: ["url"], additionalProperties: false },
+    outputSchema: out(["ok"], {
+      site: str_,
+      pagesRead: { type: "integer" },
+      pagesNotRead: { type: "integer", description: "Pages found but not read, because of the limit." },
+      checksPassed: { type: "integer" },
+      checksRun: { type: "integer" },
+      problems: { type: "array", items: { type: "object", properties: { rule: str_, severity: { type: "string", enum: ["error", "warning", "tip"] }, label: str_, path: { type: "string", description: "Missing for a problem with the whole site." }, found: str_, why: str_, fix: str_ }, required: ["rule", "severity", "label", "found", "why", "fix"] } },
+    }),
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    async run(_ws, a, deps) {
+      const url = str(a.url, 2000);
+      if (!/^https?:\/\//i.test(url)) return { text: "Give a full URL starting with https://", isError: true };
+      try {
+        const r = judge(await readSite(url, siteGetter(deps), { maxPages: SITE_PAGES, concurrency: 5, budgetMs: 25_000, local: false }));
+        return {
+          text: reportText(r),
+          data: {
+            status: "ok", site: r.origin, pagesRead: r.pages.length, pagesNotRead: r.unread, checksPassed: r.checks.passed, checksRun: r.checks.run,
+            problems: r.problems.slice(0, 100).map(({ rule, severity, label, path, found, why, fix }) => ({ rule, severity, label, ...(path ? { path } : {}), found, why, fix })),
+          },
+        };
+      } catch (e) {
+        return { text: e instanceof SiteCheckError ? `Couldn't read ${url}. It has to be a public website that's up.` : "Couldn't check that site. Try again in a moment.", isError: true };
+      }
     },
   },
   {

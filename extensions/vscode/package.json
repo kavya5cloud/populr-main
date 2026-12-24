@@ -1,8 +1,8 @@
 {
   "name": "populr-seo",
   "displayName": "Populr SEO",
-  "description": "Apply the SEO fixes you approve in Populr from your editor's AI agent — titles, descriptions, structured data and llms.txt, in your site's code. Sign in with Populr, no key to copy. Works in VS Code and Cursor.",
-  "version": "1.1.0",
+  "description": "Find and fix your site's SEO in the editor. Reads your pages the way Google and AI assistants do, shows the file behind each problem, and has your editor's AI fix it. Free, no account.",
+  "version": "1.2.0",
   "license": "MIT",
   "publisher": "populr",
   "pricing": "Free",
@@ -20,18 +20,26 @@
     "vscode": "^1.82.0"
   },
   "categories": [
+    "Linters",
     "AI",
-    "Chat",
     "Other"
   ],
   "keywords": [
     "seo",
-    "mcp",
-    "structured data",
+    "seo checker",
+    "meta tags",
+    "open graph",
     "json-ld",
+    "structured data",
     "llms.txt",
+    "sitemap",
+    "nextjs",
+    "astro",
+    "mcp",
     "agent",
-    "cursor"
+    "cursor",
+    "ai search",
+    "geo"
   ],
   "galleryBanner": {
     "color": "#0b0b0b",
@@ -56,6 +64,56 @@
     ],
     "commands": [
       {
+        "command": "populr.checkSite",
+        "title": "Check this site",
+        "category": "Populr",
+        "icon": "$(search)"
+      },
+      {
+        "command": "populr.checkLive",
+        "title": "Check a live website",
+        "category": "Populr"
+      },
+      {
+        "command": "populr.auditPage",
+        "title": "Check one page",
+        "category": "Populr"
+      },
+      {
+        "command": "populr.recheck",
+        "title": "Check again",
+        "category": "Populr",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "populr.openReport",
+        "title": "Open the report",
+        "category": "Populr",
+        "icon": "$(preview)"
+      },
+      {
+        "command": "populr.fix",
+        "title": "Fix with AI",
+        "category": "Populr",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "populr.copyFix",
+        "title": "Copy fix instructions",
+        "category": "Populr",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "populr.ignoreRule",
+        "title": "Stop checking this",
+        "category": "Populr"
+      },
+      {
+        "command": "populr.createLlmsTxt",
+        "title": "Create llms.txt",
+        "category": "Populr"
+      },
+      {
         "command": "populr.turnOn",
         "title": "Turn on",
         "category": "Populr"
@@ -71,18 +129,8 @@
         "category": "Populr"
       },
       {
-        "command": "populr.auditPage",
-        "title": "Audit a page",
-        "category": "Populr"
-      },
-      {
         "command": "populr.insertStructuredData",
         "title": "Insert structured data",
-        "category": "Populr"
-      },
-      {
-        "command": "populr.createLlmsTxt",
-        "title": "Create llms.txt",
         "category": "Populr"
       },
       {
@@ -104,12 +152,101 @@
         {
           "command": "populr.createLlmsTxt",
           "when": "workspaceFolderCount > 0"
+        },
+        {
+          "command": "populr.recheck",
+          "when": "populr.checked"
+        },
+        {
+          "command": "populr.openReport",
+          "when": "populr.checked"
+        },
+        {
+          "command": "populr.fix",
+          "when": "populr.checked && workspaceFolderCount > 0"
+        },
+        {
+          "command": "populr.copyFix",
+          "when": "populr.checked && workspaceFolderCount > 0"
+        },
+        {
+          "command": "populr.ignoreRule",
+          "when": "false"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "populr.fix",
+          "when": "view == populr.site && populr.checked",
+          "group": "navigation@1"
+        },
+        {
+          "command": "populr.openReport",
+          "when": "view == populr.site && populr.checked",
+          "group": "navigation@2"
+        },
+        {
+          "command": "populr.recheck",
+          "when": "view == populr.site && populr.checked",
+          "group": "navigation@3"
+        },
+        {
+          "command": "populr.checkLive",
+          "when": "view == populr.site",
+          "group": "2_more@1"
+        },
+        {
+          "command": "populr.createLlmsTxt",
+          "when": "view == populr.site && workspaceFolderCount > 0",
+          "group": "2_more@2"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "populr.fix",
+          "when": "view == populr.site && viewItem =~ /fixable/",
+          "group": "inline@1"
+        },
+        {
+          "command": "populr.fix",
+          "when": "view == populr.site && viewItem =~ /fixable/",
+          "group": "1_fix@1"
+        },
+        {
+          "command": "populr.copyFix",
+          "when": "view == populr.site && viewItem =~ /fixable/",
+          "group": "1_fix@2"
+        },
+        {
+          "command": "populr.ignoreRule",
+          "when": "view == populr.site && viewItem =~ /rule/",
+          "group": "2_hide@1"
         }
       ]
     },
     "configuration": {
       "title": "Populr",
       "properties": {
+        "populr.maxPages": {
+          "type": "number",
+          "default": 40,
+          "minimum": 1,
+          "maximum": 300,
+          "markdownDescription": "The most pages to read in one check."
+        },
+        "populr.recheckOnSave": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Read a page again when its file is saved, so fixed problems clear by themselves. Only for a site running on this computer."
+        },
+        "populr.ignore": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "Checks to leave out, like `llms-missing` or `h1-many`. “Stop checking this” on a problem adds it here."
+        },
         "populr.serverUrl": {
           "type": "string",
           "default": "https://www.trypopulr.in/api/mcp",
@@ -117,11 +254,41 @@
           "markdownDescription": "Populr's MCP server. Change this only if Populr asks you to. It can be set in user settings only — a workspace can't redirect your key."
         }
       }
-    }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "populr",
+          "title": "Populr SEO",
+          "icon": "media/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "populr": [
+        {
+          "id": "populr.site",
+          "name": "This site",
+          "icon": "media/activity.svg",
+          "contextualTitle": "Populr SEO"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "populr.site",
+        "when": "!populr.checked && workspaceFolderCount > 0",
+        "contents": "See what Google and AI assistants see when they read your site, and what's worth fixing.\n[Check this site](command:populr.checkSite)\nIt reads your running site, or its HTML files. No account needed, and nothing is sent to Populr.\n[Check a live website](command:populr.checkLive)"
+      },
+      {
+        "view": "populr.site",
+        "when": "!populr.checked && workspaceFolderCount == 0",
+        "contents": "See what Google and AI assistants see when they read a website, and what's worth fixing. No account needed.\n[Check a live website](command:populr.checkLive)\nOpen a website's project folder to fix problems in its code."
+      }
+    ]
   },
   "scripts": {
-    "compile": "tsc -p .",
-    "watch": "tsc -w -p .",
+    "compile": "tsc -p . && node build.mjs",
     "package": "npm run compile && npx @vscode/vsce package --out populr-seo.vsix",
     "publish:marketplace": "npx @vscode/vsce publish --packagePath populr-seo.vsix",
     "publish:openvsx": "npx ovsx publish populr-seo.vsix",

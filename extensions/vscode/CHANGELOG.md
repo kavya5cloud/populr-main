@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0
+
+- **Check your whole site from the side bar, with no account.** Populr reads the pages your own server sends, the way Google and AI assistants do, and shows what to fix, most serious first. It checks any live website too, and plain HTML sites without a server.
+- **Fix with AI** hands the problems to your editor's own agent, with the exact pages, files and lines. **Copy fix instructions** does the same for Claude Code, Codex and others.
+- A report for each page: how it looks on Google, how it looks when it's shared, and what an AI assistant reads.
+- Problems are marked on their line, and clear by themselves when the file is saved, whoever saved it.
+- **Create llms.txt** and **Check one page** (was “Audit a page”) no longer need an account.
+- “Stop checking this” for anything you don't mind, kept in the project's settings.
+
 ## 1.1.0
 
 - **Populr: Turn on** — one step to fix a site's SEO and keep it fixed. Your editor's agent writes today's fixes into the code once and adds Populr's snippet; Populr then fixes broken titles and descriptions itself, new pages too. Offered once when you open a website project. In VS Code agent chat starts by itself; in Cursor the prompt opens in chat (Cursor's documented prompt link) for you to send.

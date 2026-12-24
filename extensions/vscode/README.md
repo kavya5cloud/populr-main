@@ -1,47 +1,75 @@
-# Populr SEO for VS Code and Cursor
+# Populr SEO: find and fix your site's SEO in the editor
 
-Apply the SEO fixes you approve in [Populr](https://www.trypopulr.in) from your editor's AI agent — in your site's code, where every search engine, AI crawler and link preview reads them.
+See your site the way Google and AI assistants see it, and fix what's wrong without leaving your code.
 
-## Get started
+![The report on a sample bakery's site: how its home page looks on Google, and what to fix, each with the file and line](https://www.trypopulr.in/extension/report.png)
 
-**Run Populr: Turn on** — or click **Turn on** when the extension offers it in a website project. That's the whole setup: your editor's agent writes today's SEO fixes into your code once — titles, descriptions, structured data, llms.txt — and adds Populr's one-line snippet. Deploy, and from then on Populr fixes broken titles and descriptions itself, new pages too, with no more code changes. Turning it on is the approval; every automatic fix is listed in Populr with an undo.
+**Free, with no account.** The check runs on your computer and only contacts the site you're checking. None of it is sent to Populr.
 
-There's no key to copy, and no `mcp.json` to write:
+## How it works
 
-- **VS Code** — open chat in **Agent** mode and ask *"Set up Populr SEO for this project."* The first time the agent uses Populr, VS Code asks you to sign in to Populr in your browser. That's it.
-- **Cursor** — Populr appears under **Cursor Settings → MCP**. Click **Login** next to it, sign in, and ask the agent.
-- **Windsurf and others** — the commands below work; for the agent, add Populr to your MCP config as shown in the [setup guide](https://www.trypopulr.in/developers/docs#connect).
+1. Open your website's project and start it as you usually do.
+2. Click the Populr icon in the side bar, then **Check this site**.
+3. Click **Fix with AI**. Your editor's own agent gets the exact pages, files and lines to change.
 
-**Populr: Connect** takes you to the sign-in, or lets you paste an access key instead (from [trypopulr.in/app/keys](https://www.trypopulr.in/app/keys)). A key is what VS Code 1.100 uses, and what the commands use in Cursor — Cursor's sign-in belongs to its agent. In Cursor, a key goes through a small local relay that adds it to each request, because Cursor's extension API can't send it to a remote server directly.
+Problems clear by themselves as the files are saved.
+
+## Why it's different
+
+Most SEO linters read one source file and guess. A title built from a layout, a template or a CMS isn't in the source, so they miss real problems and flag pages that are fine.
+
+Populr reads the pages your own server sends, across the whole site, and then works out which file each problem comes from. That's how it can find two pages with the same title, a broken link in your header, or a page that's blank until its JavaScript runs.
+
+![A problem marked on its line, with the list of what to fix beside it](https://www.trypopulr.in/extension/problems.png)
+
+## What it checks
+
+- **On Google:** missing, cut-off and repeated titles and descriptions, main headings, canonical addresses, pages hidden by mistake
+- **For AI assistants:** pages that are empty without JavaScript, structured data that's missing or broken, AI search crawlers blocked in robots.txt, llms.txt
+- **When it's shared:** the picture, title and text WhatsApp, LinkedIn and X show
+- **Across the site:** broken links and pages, the sitemap, robots.txt
+- **For people:** images with no description, language, phone layout
+
+Every result is something read off your pages, with what was found, why it matters and what to do. The number at the top is a count of checks that pass, not a made-up score.
+
+## Works with
+
+Next.js, Astro, Nuxt, SvelteKit, Remix, React Router, Gatsby, Vite, and plain HTML, which doesn't even need a server. It can check any live website too, in any framework.
+
+It runs in VS Code, Cursor and other editors based on VS Code. **Fix with AI** uses the agent you already have. For Claude Code, Codex and others, use **Copy fix instructions**.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| **Populr: Turn on** | Hands the setup to your editor's agent with Populr's instructions. In VS Code, agent chat starts by itself; in Cursor, the prompt opens in chat and you press Enter. |
-| **Populr: Connect** | Sign in with Populr, or paste an access key — it's checked with Populr and kept in the editor's secret storage. |
-| **Populr: Show SEO status** | What's approved and ready to apply, and what's waiting for approval. |
-| **Populr: Audit a page** | On-page SEO problems of any public URL, in the Populr output panel. |
-| **Populr: Insert structured data** | The JSON-LD for a page, at the cursor. In `.tsx`/`.jsx` files it's written as a React-safe `<script dangerouslySetInnerHTML>`. |
-| **Populr: Create llms.txt** | Writes `llms.txt` to your site's `public/` folder (or `static/`, for SvelteKit and Hugo). |
-| **Populr: Disconnect** | Forgets the key. A sign-in belongs to the editor: end it on [the keys page](https://www.trypopulr.in/app/keys). |
+| **Populr: Check this site** | Reads the open project's site and lists what to fix |
+| **Populr: Check a live website** | The same for any public address |
+| **Populr: Check one page** | One page, with how it looks on Google and when it's shared |
+| **Populr: Open the report** | The last check, page by page |
+| **Populr: Fix with AI** | Hands the problems to your editor's agent |
+| **Populr: Copy fix instructions** | The same instructions, for any other agent |
+| **Populr: Create llms.txt** | A map of your site for AI assistants, in your pages' own words |
 
-## Tools for the agent
+Settings: `populr.maxPages` (40), `populr.recheckOnSave` (on), and `populr.ignore` for checks you don't want.
 
-`seo_status`, `setup_site`, `set_business_details`, `get_seo_fixes`, `get_structured_data`, `audit_page`, `draft_page_fix`, `approve_page_fix`, `generate_llms_txt`, `verify_page`. Ask the agent *"Set up Populr SEO for this project"* and it does the lot — site, business details, drafted and approved fixes — asking you before anything is saved. Four tools change your Populr settings; none edits your code or deploys. An approved fix goes live through Populr's snippet only if you've installed it.
+## Keep it fixed after you deploy (optional)
 
-Full reference: [trypopulr.in/developers/docs](https://www.trypopulr.in/developers/docs).
+New pages bring new problems. With a [Populr](https://www.trypopulr.in) account, **Populr: Turn on** sets your site up so Populr fixes weak titles and descriptions on the live site too, new pages included. Every automatic fix is listed with an undo. The first 14 days are free.
 
-## Security
+It also connects Populr's tools to your agent. There's no key to copy and no `mcp.json` to write:
 
-- Signing in is standard MCP authorization (OAuth 2.1 with PKCE). The editor holds the sign-in, it renews itself, and you can end it any time on [the keys page](https://www.trypopulr.in/app/keys).
-- A key is kept in the editor's secret storage, never in settings or files.
-- It's sent only to the Populr server URL, over HTTPS. `populr.serverUrl` can be set in user settings only, so a workspace's `.vscode/settings.json` can't redirect your key.
-- In Cursor, the relay gets the key through its environment, not its command line, and stops as soon as you disconnect.
-- A key works only for the workspace that created it. Revoke it any time at [trypopulr.in/app/keys](https://www.trypopulr.in/app/keys).
+- **VS Code** asks you to sign in the first time the agent uses Populr. It needs version 1.101 or later. On 1.100, connect with a key.
+- **Cursor** lists Populr under **Cursor Settings → MCP**. Click **Login** next to it.
 
-Works in VS Code 1.82 or later and Cursor. Using Populr from the agent needs VS Code 1.100 or later; signing in without a key needs 1.101 or later (on 1.100, connect with a key — VS Code asks for it once more the first time the agent uses Populr).
+**Populr: Connect** takes you to the sign-in, or lets you paste an [access key](https://www.trypopulr.in/app/keys). **Populr: Show SEO status** shows what's approved, **Populr: Insert structured data** adds your business details at the cursor, and **Populr: Disconnect** forgets the key.
 
-## License
+## Privacy and security
 
-MIT — this covers the extension only. Populr itself is a hosted service with its own terms.
+- The check makes no requests to Populr and sends no usage data.
+- A terminal command runs only if you choose **Start it**, and never in a folder you haven't trusted.
+- A key is kept in the editor's secret storage and sent only to Populr, over HTTPS. A project's settings can't change where it goes.
+- Signing in uses standard MCP authorization (OAuth 2.1 with PKCE). End it any time on [the keys page](https://www.trypopulr.in/app/keys).
+
+Needs VS Code 1.82 or later. [Full guide](https://www.trypopulr.in/developers/docs#vscode) · [Report a problem](mailto:team@trypopulr.in)
+
+MIT license. This covers the extension. Populr itself is a hosted service with its own terms.

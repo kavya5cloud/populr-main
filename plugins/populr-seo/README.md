@@ -10,7 +10,7 @@ Apply the SEO fixes you approve in [Populr](https://www.trypopulr.in) from Curso
 
 ## What's inside
 
-- **MCP server** `populr` — ten tools: `seo_status`, `setup_site`, `set_business_details`, `get_seo_fixes`, `get_structured_data`, `audit_page`, `draft_page_fix`, `approve_page_fix`, `generate_llms_txt`, `verify_page`. Four change your Populr settings (set up the site, save business details, draft and approve fixes), and Cursor asks you before running them. None edits your code or deploys; an approved fix goes live through Populr's snippet only if you've installed it.
+- **MCP server** `populr` — twelve tools: `seo_status`, `turn_on`, `setup_site`, `set_business_details`, `get_seo_fixes`, `get_structured_data`, `audit_page`, `audit_site`, `draft_page_fix`, `approve_page_fix`, `generate_llms_txt`, `verify_page`. Five change your Populr settings (turn on automatic fixes, set up the site, save business details, draft and approve fixes), and Cursor asks you before running them. None edits your code or deploys; an approved fix goes live through Populr's snippet only if you've installed it.
 - **Skill** `populr-seo` — the apply-and-verify workflow, framework by framework.
 - **Rule** `populr-seo-head-tags` — no duplicate tags, JSX-safe JSON-LD.
 - **Commands** `set-up-seo`, `apply-seo-fixes` and `seo-audit`.

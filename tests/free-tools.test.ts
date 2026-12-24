@@ -108,10 +108,13 @@ describe("the llms.txt generator", () => {
       { url: "https://a.in/blog/b", title: null, description: null },
       { url: "https://a.in/team/lead", title: "Our baker", description: null },
     ]);
+    // A page named only after the brand is listed by its address, except the home page, which is the brand.
+    const plain = buildLlmsTxt({ name: "Rao's Bakery", summary: null }, ["", "birthday-cakes", "100%25-rye", "50%-off"].map((p) => ({ url: `https://a.in/${p}`, title: "Rao's Bakery", description: null })));
+    expect(plain).toContain("- [Rao's Bakery](https://a.in/)\n- [Birthday cakes](https://a.in/birthday-cakes)\n- [100% rye](https://a.in/100%25-rye)\n- [50% off](https://a.in/50%-off)");
     expect(txt).toBe([
       "# Rao's Bakery", "", "> Fresh bread in Pune.", "",
       "## Pages", "", "- [Menu](https://a.in/menu): Breads and cakes", "- [Our baker](https://a.in/team/lead)", "",
-      "## Blog", "", "- [Sourdough](https://a.in/blog/a)", "- [b](https://a.in/blog/b)", "",
+      "## Blog", "", "- [Sourdough](https://a.in/blog/a)", "- [B](https://a.in/blog/b)", "",
     ].join("\n"));
   });
 
@@ -132,7 +135,7 @@ describe("the llms.txt generator", () => {
     expect(r.source).toBe("sitemap");
     expect(r.content).toContain("# Rao's Bakery\n\n> Fresh bread in Pune.");
     expect(r.content).toContain("- [Menu](https://a.in/menu): Breads, cakes and pastries.");
-    expect(r.content).toContain("- [visit](https://a.in/visit)");
+    expect(r.content).toContain("- [Visit](https://a.in/visit)");
     // A sitemap robots.txt names on another site is never fetched.
     expect(asked).not.toContain("https://evil.example/s.xml");
   });
