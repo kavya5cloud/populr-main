@@ -37,7 +37,9 @@ html:has(.hm){scroll-padding-top:calc(var(--eab-h,0px) + 80px)}
 .hm-logo{display:inline-flex;align-items:center;gap:8px;font-size:20px;font-weight:500;letter-spacing:-.03em;transition:opacity .3s}
 .hm-logo svg{width:20px;height:20px}
 .hm-nav nav{display:flex;gap:4px;margin-right:auto}
-.hm-nav nav a{padding:8px 14px;border-radius:8px;font-size:15px;opacity:.78;transition:opacity .2s}
+.hm-nav nav a{padding:8px 14px;border-radius:8px;font-size:15px;opacity:.78;transition:opacity .2s;white-space:nowrap}
+.hm-nav[data-full] nav a{padding-inline:11px}
+.hm-nav .hm-acct{margin-right:-10px}
 .hm-nav nav a:hover,.hm-nav[data-on="light"] nav a{opacity:1}
 .hm-nav[data-on="paper"]{background:rgba(251,251,248,.86);backdrop-filter:blur(14px)}
 .hm-nav[data-on="black"]{background:rgba(0,0,0,.82);backdrop-filter:blur(14px)}
@@ -54,6 +56,12 @@ html:has(.hm){scroll-padding-top:calc(var(--eab-h,0px) + 80px)}
 .hm-menu svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .hm-menu nav{position:absolute;top:50px;right:-8px;flex-direction:column;gap:0;width:220px;padding:8px;border-radius:14px;background:#fff;color:var(--ink);box-shadow:0 0 0 1px rgba(20,21,19,.06),0 30px 70px -30px rgba(20,21,19,.5)}
 .hm-menu nav a{padding:12px 14px!important;font-size:16px!important;opacity:1!important}
+.hm-menu hr{width:auto;margin:6px 14px;border:0;border-top:1px solid var(--rule)}
+@media(max-width:1120px){
+  .hm-nav[data-full] .hm-nav-in>nav{display:none}
+  .hm-nav[data-full] .hm-menu{display:block}
+  .hm-nav[data-full] .hm-nav-in>.hm-btn{margin-left:auto}
+}
 
 /* ── Hero ────────────────────────────────────────────────────────────────── */
 .hm-hero{--dim:64% 60%;position:relative;isolation:isolate;min-height:calc(100svh - var(--eab-h,0px));display:grid;place-items:center;padding:104px 20px 96px;color:#fff;text-align:center;overflow:hidden;background:#1d4a3a url(/home/hero.webp) center/cover}

@@ -187,7 +187,8 @@
 .hm-prices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px;max-width:920px;margin:48px auto 0}
 .hm-prices[data-three]{grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));max-width:1160px}
 .hm-price{position:relative;isolation:isolate;display:flex;flex-direction:column;padding:28px;border-radius:18px;background-color:#fff;box-shadow:0 0 0 1px var(--rule);overflow:hidden}
-.hm-price h3{font-size:18px}
+.hm-price h3{display:flex;align-items:center;gap:10px;font-size:18px}
+.hm-price h3 em{padding:3px 9px;border-radius:99px;background:var(--acc);color:#fff;font-size:12.5px;font-style:normal;font-weight:500;line-height:1.4}
 .hm-amt{margin-top:18px;font-size:52px;line-height:1.05;letter-spacing:-.035em}.hm-amt small{font-size:16px;letter-spacing:0}
 .hm-price>p:not(.hm-amt){margin-top:6px;color:var(--mute)}
 .hm-price ul{display:flex;flex-direction:column;gap:9px;margin:24px 0 32px}

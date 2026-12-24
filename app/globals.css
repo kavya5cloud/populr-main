@@ -90,16 +90,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
 .appui .bell.on{color:var(--acc-text);border-color:color-mix(in srgb,var(--acc) 28%,transparent);background:color-mix(in srgb,var(--acc) 10%,transparent)}
 .appui .bell:disabled{opacity:.5}
 
-.appui .termstrip{flex:0 0 auto;height:150px;background:#111613;border-bottom:1px solid var(--line);overflow:hidden;position:relative}
-.appui .tlog{position:absolute;inset:0;padding:10px 16px;font-family:'Geist Mono',monospace;font-size:12.5px;line-height:1.85;overflow-y:auto;color:var(--dim)}
-.appui .tlog .tl-p{color:var(--acc-text)}
-.appui .tlog .tl-ok{color:var(--green-ink)}
-.appui .term-toggle{position:absolute;top:6px;right:10px;z-index:2;background:transparent;border:0;color:var(--faint);font-family:'Geist Mono',monospace;font-size:11.5px}
-.appui .term-toggle:hover{color:var(--fg)}
-.appui .appshell.term-collapsed .termstrip{height:34px}
-.appui .appshell.term-collapsed .tlog{overflow:hidden}
 
-.appui .dash{flex:1;display:grid;grid-template-columns:250px minmax(340px,1fr) 300px 330px;min-height:0}
 .appui .col{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0}
 .appui .col:last-child{border-right:0}
 .appui .col-head{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px 12px;border-bottom:1px solid var(--line)}
@@ -112,7 +103,6 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
 .appui .col-head .ca button{background:none;border:0;color:var(--faint);font-size:12.5px}
 .appui .col-head .ca button:hover{color:var(--fg)}
 .appui .col-body{flex:1;overflow-y:auto;min-height:0;padding:14px}
-@media(max-width:1099px) and (min-width:721px){.appui .dash{grid-template-columns:1fr 1fr;grid-auto-rows:minmax(320px,48svh);overflow-y:auto}.appui .col{border-bottom:1px solid var(--line)}.appui .col:nth-child(2n){border-right:0}}
 
 /* mobile: single panel + bottom tab bar */
 .appui .mobilenav{display:none}
@@ -131,9 +121,6 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
   .appui .topbar{position:sticky;top:0;z-index:40}
   .appui .tb-l .sep,.appui .tb-l .mono{display:none}
   .appui .whoemail{display:none}
-  .appui .termstrip{height:84px}
-  .appui .appshell.term-collapsed .termstrip{height:30px}
-  .appui .term-toggle{background:rgba(0,0,0,.75);padding:2px 7px;border-radius:6px}
   /* Grow to fill a viewport the content does not reach, but never shrink below the
      content. Short dashboard: this takes the slack so the tab bar sits on the bottom edge
      instead of floating mid-screen. Tall dashboard: it grows past the fold and the page
@@ -141,7 +128,6 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
   /* A column fills the space the dash has, so anything pinned after the scrolling part —
      the chat composer — sits at the bottom of the screen rather than immediately under the
      last message with dead space beneath it. */
-  .appui .dash{display:flex;flex-direction:column;flex:1 0 auto;min-height:0;overflow:visible}
   .appui .col{display:none;border-right:0;height:auto}
   .appui .col.mactive{display:flex;flex:1 0 auto;min-height:0}
   /* Content flows into the page scroll instead of a nested scroller that has no height.
@@ -371,6 +357,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
 .appui .acct-btn:hover{border-color:var(--faint)}
 .appui .acct-btn.pri{background:var(--fg);color:#fff;border-color:var(--fg);font-weight:500}
 .appui .acct-btn.pri:disabled{opacity:.5;cursor:default}
+.appui .acct-in{display:flex;justify-content:center;gap:10px;margin-top:16px}
 
 /* trial chip + lock */
 .appui a.avatar{text-decoration:none}
@@ -402,9 +389,6 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
   .appui .tb-r{gap:7px}
   .appui .authbtn{padding:5px 9px}
   .appui .avatar{width:26px;height:26px}
-  .appui .termstrip{height:70px}
-  .appui .tlog{padding:7px 12px;font-size:11.5px;line-height:1.65}
-  .appui .term-toggle{top:4px;right:7px;font-size:10px}
   .appui .col-head{padding:10px 12px}
   .appui .col-body{padding:12px}
   .appui .tabs{padding:0 8px;gap:0;overflow-x:auto;scrollbar-width:none}
@@ -655,6 +639,8 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
 .appui .tb-burger{display:none;place-items:center;width:30px;height:30px;border-radius:6px;background:none;border:1px solid var(--line);color:var(--dim);padding:0}
 .appui .tb-burger svg{width:17px;height:17px;display:block}
 .appui .tb-burger:hover{color:var(--fg)}
+/* The links and the menu hold the same places, so the bar shows whichever one fits. */
+@media(max-width:1100px){.appui .tb-burger{display:grid}.appui .tb-r .credits{display:none}}
 .appui .tb-scrim{position:fixed;inset:0;z-index:30}
 .appui .tb-drop{position:absolute;top:calc(100% + 6px);right:10px;z-index:31;min-width:212px;display:flex;flex-direction:column;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 44px rgba(12,31,24,.3)}
 .appui .tb-drop a,.appui .tb-drop button{text-align:left;background:none;border:0;color:var(--fg);font-family:var(--font);font-size:12.5px;text-decoration:none;padding:10px 12px;border-radius:10px;cursor:pointer}
@@ -808,6 +794,12 @@ html{scroll-padding-top:var(--eab-h,0px)}
 .st-group{display:flex;flex-direction:column;gap:1px;padding-bottom:16px}
 .st-group>p{padding:0 10px 6px;font-size:12px;line-height:1.4;color:var(--faint)}
 .st-group:last-child{margin-top:auto;padding:12px 0 0;border-top:1px solid var(--line)}
+.st-in{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 0 2px}
+.st-in a{display:grid;place-items:center;min-height:38px;border:1px solid var(--edge-strong);border-radius:9px;color:var(--fg);font-size:13.5px;font-weight:500;text-decoration:none}
+.st-in a:hover{background:var(--panel2)}
+.st-in .st-in-go,.st-in .st-in-go:hover{background:var(--fg);border-color:var(--fg);color:var(--panel)}
+.st-you{display:block;padding:10px 10px 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;color:var(--faint);text-decoration:none}
+.st-you:hover{color:var(--fg)}
 .st-link{display:flex;align-items:center;gap:11px;min-height:36px;padding:0 10px;border-radius:9px;color:var(--dim);
   text-decoration:none;font-size:13.5px;font-weight:500;transition:background .12s,color .12s;position:relative}
 .st-link:hover{background:var(--panel2);color:var(--fg)}
@@ -1195,6 +1187,8 @@ html{scroll-padding-top:var(--eab-h,0px)}
 .cr-how{list-style:none;margin:20px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:24px}
 .cr-how li{display:flex;flex-direction:column;gap:6px;line-height:1.55}
 .cr-how b{font-weight:500}
+.cr-biz{margin-top:24px;text-align:center;color:var(--mute,var(--dim))}
+.cr-biz a{color:var(--ink,var(--fg));text-decoration:underline;text-underline-offset:3px}
 .cr-how span,.cr-know{color:var(--dim)}
 .cr-h2{margin-top:56px}
 .cr-know{margin:16px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:10px;line-height:1.55}
@@ -2159,6 +2153,7 @@ html{scroll-padding-top:var(--eab-h,0px)}
 .bill-ugc { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--line); }
 .bill-ugc > div { flex: 1 1 240px; display: flex; flex-direction: column; gap: 3px; }
 .bill-ugc b { font-size: 14px; font-weight: 500; color: var(--fg); }
+.bill-ugc .bill-soon { padding: 4px 10px; border-radius: 99px; background: var(--panel2); color: var(--fg); font-size: 12.5px; font-weight: 500; }
 .bill-ugc span { font-size: 13px; line-height: 1.5; color: var(--dim); }
 
 @media (max-width: 560px) {
@@ -2284,16 +2279,8 @@ html{scroll-padding-top:var(--eab-h,0px)}
    stays in the DOM and is hidden with visibility rather than display, so it can
    transition and so its links stay tabbable in the right order. */
 
-/* DASHBOARD: four columns, on the shared palette. */
+/* DASHBOARD: panels, on the shared palette. Its layout is app/app/dash.css. */
 
-/* The canvas the panels sit on, so their edges have something to sit against. */
-.appui .dash {
-  gap: 10px;
-  padding: 10px;
-  background:
-    radial-gradient(ellipse 70% 50% at 12% -10%, rgba(47,106,76,.05), transparent 60%),
-    var(--bg);
-}
 .appui .col {
   border-right: 0;                      /* the divider becomes the panel edge */
   border: 1px solid var(--edge);
@@ -2338,65 +2325,11 @@ html{scroll-padding-top:var(--eab-h,0px)}
 /* Quick actions read as buttons rather than as bordered text. */
 .appui .qa { border-color: var(--edge); border-radius: 11px; transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out); }
 .appui .qa:hover { background: rgba(47,106,76,.05); }
-.appui .termstrip {
-  background: #111613;
-  border-bottom: 1px solid var(--edge);
-}
 .appui .topbar { background: var(--panel); border-bottom: 1px solid var(--edge); }
 
 @media (max-width: 1100px) {
-  .appui .dash { gap: 0; padding: 0; background: var(--bg) }
   .appui .col { border-radius: 0; border-left: 0; border-right: 0; box-shadow: none }
 }
-
-/* ── Column grips ─────────────────────────────────────────────────────────
-   The draggable seam between dashboard columns.
-
-   The hit area is 11px wide and invisible; the line you see inside it is 2px.
-   A grip you can only grab when you land on the visible line is a grip people
-   miss and stop trying — the target has to be bigger than the mark.
-
-   Nothing appears until the pointer is near it. A permanent handle on every
-   seam is three pieces of furniture competing with the content for attention,
-   for an action most people take once and never again. */
-.appui .colgrip {
-  position: absolute; top: 10px; bottom: 10px;
-  width: 11px; margin-left: -5.5px;
-  z-index: 5; cursor: col-resize;
-  background: none; border: 0; padding: 0;
-  /* The row is a grid; the grips are placed by measured offset and must not
-     take part in the track layout. */
-  grid-area: 1 / 1;
-  touch-action: none;              /* or a touch-drag scrolls the page instead */
-}
-.appui .colgrip::before {
-  content: ""; position: absolute; inset: 0 auto; left: 50%;
-  width: 2px; margin-left: -1px; border-radius: 2px;
-  background: var(--acc);
-  opacity: 0; transform: scaleY(.7);
-  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
-}
-.appui .colgrip:hover::before,
-.appui .colgrip:focus-visible::before,
-.appui .colgrip:active::before { opacity: .75; transform: scaleY(1); }
-.appui .colgrip:active::before { opacity: 1; }
-/* The default focus ring is drawn on the element, which here is an invisible
-   11px strip — it would frame empty space. The bar itself is the focus mark. */
-.appui .colgrip:focus-visible { outline: none; }
-
-/* Dragging must not leave a column mid-scroll or select text inside one. */
-.appui .dash:has(.colgrip:active) .col-body { overflow: hidden; }
-
-/* Below the resize threshold there are no seams to drag. */
-@media (max-width: 1099px) {
-  .appui .colgrip { display: none; }
-}
-
-/* No `!important` here any more. The component used to write desktop track sizes inline at
-   every width, so the stylesheet had to shout to lay the columns out differently — and that
-   shout also flattened the two-column tablet grid, leaving 721-1100px with four full-width
-   columns and no tab bar to move between them. ResizableDash now renders no inline grid
-   below its own threshold, so these media queries simply apply. */
 
 /* ── Dismissing the status line ───────────────────────────────────────────
    "Your marketing is running · 14 posts this week · next post 2:30pm" is
@@ -2479,8 +2412,6 @@ html{scroll-padding-top:var(--eab-h,0px)}
 }
 
 /* The log is the only live thing here, so it does not get a placeholder. */
-.appui .skl-shell .tlog .pl { color: var(--faint); }
-.appui .skl-shell .tlog .pl.done { color:var(--acc-text); }
 
 /* ── SEO audit ────────────────────────────────────────────────────────────
    Measurements, presented as measurements.
@@ -3387,7 +3318,7 @@ html{scroll-padding-top:var(--eab-h,0px)}
     position:absolute;top:100%;right:10px;left:10px;z-index:40;
     padding:8px;background:var(--panel);border:1px solid var(--line);
     border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.28)}
-  .st-nav.open .st-link{min-height:44px}
+  .st-nav.open .st-link,.st-nav.open .st-in a{min-height:44px}
   .st-nav.open .st-links{max-height:calc(100dvh - 90px);overflow-y:auto}
   .st-nav.open .st-group{padding-bottom:10px}
 }
@@ -3598,10 +3529,6 @@ html{scroll-padding-top:var(--eab-h,0px)}
   font-family:var(--font);font-size:12.5px}
 .appui .asst-top a:hover{color:var(--fg)}
 
-/* The activity strip is the one place in the product that is literally a console, so it stays dark. */
-.appui .termstrip{background:#111613;border-color:#111613}
-.appui .termstrip *{color:#c9d1c8}
-.appui .termstrip :is(.tl-p,.tl-ok){color:#8fd0ab}
 
 .appui .mobilenav{background:var(--panel);border-top:1px solid var(--line)}
 
@@ -3624,10 +3551,6 @@ html{scroll-padding-top:var(--eab-h,0px)}
   .appui .docrow{min-height:44px}
   .appui .avatar,
   .appui .tb-burger{min-width:44px;min-height:44px}
-  /* The strip has a fixed height, so growing the button alone pushed it past the edge
-     and clipped the label. Grow the strip and let the button fill it. */
-  .appui .termstrip{min-height:44px;align-items:center}
-  .appui .term-toggle{align-self:stretch;display:inline-flex;align-items:center;padding-inline:4px}
   .appui .home-cta{min-height:46px}
   .appui .sec-collapse{min-width:44px;min-height:44px}
 }

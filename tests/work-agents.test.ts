@@ -1,0 +1,148 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { faultsIn, support, unfancy } from "@/lib/work/check";
+import { fixJobs } from "@/lib/work/find";
+import { fixJob } from "@/lib/work/fix";
+import { ideasPrompt, isSoftware, keepReal } from "@/lib/work/ideas";
+import { boardForChat, feedFromBoard, pickToday } from "@/lib/work/pick";
+import { allText, pageSaying, readSite, SiteUnreadable, visibleText, withoutSamples } from "@/lib/work/site";
+import type { Board, Job } from "@/lib/work/types";
+
+// The agents used to be asked for ideas without being shown the site, so they wrote ideas that
+// fit anyone, for places the business doesn't belong. These are the rules that stop that.
+
+const HOME = `<!doctype html><html><head><title>Asha's Bakery</title></head><body>
+<h1>Eggless cakes in Pune, baked the morning you collect them</h1>
+<p>A 500g chocolate cake is ₹650 and needs a day's notice.</p>
+<p>We don't deliver past Kothrud because the cream doesn't survive the traffic.</p>
+<p>Our ovens go on at 5am and the shop opens at 9am every day but Monday.</p>
+<div role="img" aria-label="sample"><p>Rahul ordered 40 boxes for his office party</p></div>
+<a href="/menu">Menu</a><a href="/about">About</a><a href="/login">Log in</a></body></html>`;
+const MENU = `<html><head><title>Menu</title></head><body><p>Sourdough loaves are ₹180 and sell out by noon on Saturdays.</p></body></html>`;
+
+const web = (pages: Record<string, string>) => vi.fn(async (u: string) => {
+  const path = new URL(u).pathname, html = pages[path];
+  return html ? { ok: true, status: 200, text: html, body: html, url: u, contentType: "text/html" } : { ok: false, status: 404, text: "", body: "", url: u, contentType: "text/html" };
+});
+const site = () => readSite("https://ashas.example/", { fetch: web({ "/": HOME, "/menu": MENU }) as never, now: Math.random() * 1e12 });
+const job = (o: Partial<Job>): Job => ({ id: "j", agent: "x", title: "t", why: "", ...o });
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("reading a site", () => {
+  it("reads the home page and the pages worth reading, and skips the login page", async () => {
+    const f = web({ "/": HOME, "/menu": MENU, "/login": "<p>Secret sign in page for the staff only</p>" });
+    const s = await readSite("https://login.example/", { fetch: f as never });
+    expect(s.pages.map((p) => new URL(p.url).pathname)).toEqual(["/", "/menu"]);
+    expect(allText(s)).toContain("₹180");
+    expect(allText(s)).not.toContain("Secret sign in");
+  });
+  it("says it couldn't, when the page doesn't open", async () => {
+    await expect(readSite("https://gone.example/", { fetch: web({}) as never })).rejects.toBeInstanceOf(SiteUnreadable);
+  });
+  it("leaves out sample screens, and keeps what surrounds them", async () => {
+    expect(allText(await site())).not.toContain("Rahul");
+    expect(allText(await site())).toContain("Kothrud");
+    expect(withoutSamples(`<div>a<div data-nosnippet=""><div>x</div><p>y</p></div>b</div>`).replace(/\s/g, "")).toBe("<div>ab</div>");
+  });
+  it("doesn't lose the page to an unclosed sample, an image, or a hidden FAQ answer", () => {
+    expect(withoutSamples(`<p>one</p><div role="img"><p>two</p>`)).toContain("two");
+    expect(withoutSamples(`<img role="img" alt=""><p>kept words here</p>`)).toContain("kept words");
+    expect(visibleText(`<div aria-hidden="true">We deliver on Sundays too</div>`)).toContain("Sundays");
+  });
+  it("finds a quote however the page spaces it, and not one it never said", async () => {
+    const s = await site();
+    expect(pageSaying(s, "A 500g  chocolate cake is ₹650")?.url).toBe("https://ashas.example/");
+    expect(pageSaying(s, "Voted the best bakery in Pune")).toBeNull();
+  });
+});
+
+describe("an idea has to come from the site", () => {
+  const good = { agent: "x", title: "Why our cream cakes stop at Kothrud", quote: "We don't deliver past Kothrud because the cream doesn't survive the traffic.", why: "People ask before they order." };
+  const kept = async (...ideas: object[]) => keepReal({ ideas } as never, await site(), ["x", "linkedin", "reddit", "articles", "ugc"]).jobs;
+
+  it("keeps one that quotes it, with the page it's on", async () => {
+    const [j] = await kept(good);
+    expect(j).toMatchObject({ agent: "x", title: good.title, quote: { url: "https://ashas.example/" } });
+  });
+  it.each([
+    ["a line that isn't there", { ...good, quote: "We deliver fresh cakes across the whole of India." }],
+    ["a number the site never gives", { ...good, title: "How our cakes won 300 orders past Kothrud" }],
+    ["a customer talking", { ...good, title: "Why I chose Kothrud for our cream cakes" }],
+    ["a result nobody measured", { ...good, title: "How our cream cakes improve Kothrud traffic" }],
+    ["something that needs customers", { ...good, title: "A cream cakes testimonial from Kothrud" }],
+    ["a line too short to mean anything", { ...good, quote: "past Kothrud" }],
+    ["an agent that wasn't asked", { ...good, agent: "hn" }],
+  ])("drops %s", async (_, idea) => { expect(await kept(idea)).toHaveLength(0); });
+  it("never uses the same line twice, or repeats what they've had", async () => {
+    expect(await kept(good, { ...good, title: "The road that ruins cream cakes past Kothrud" })).toHaveLength(1);
+    expect(keepReal({ ideas: [good] }, await site(), ["x"], [good.title]).jobs).toHaveLength(0);
+  });
+  it("only sends people who build software to Hacker News", () => {
+    expect(isSoftware("Eggless cakes in Pune. Order a day before. Our open kitchen.")).toBe(false);
+    expect(isSoftware("An open-source API with a Python SDK for developers")).toBe(true);
+  });
+  it("shows the model the site itself", async () => {
+    const p = ideasPrompt(await site(), ["x"], { avoid: ["Old idea"] });
+    expect(p).toContain("doesn't survive the traffic");
+    expect(p).toContain("Old idea");
+    expect(p).not.toContain("Rahul");
+  });
+});
+
+describe("a draft is read back against the site", () => {
+  const kinds = async (text: string, agent: "x" | "linkedin" | "reddit" = "linkedin") => faultsIn(text, agent, { site: allText(await site()), brand: "Asha's Bakery" }).map((f) => f.kind);
+  it("catches a number it made up", async () => { expect(await kinds("We bake 1,200 cakes a week in Pune.")).toContain("figure"); });
+  it("leaves the site's own numbers alone", async () => { expect(await kinds("A 500g chocolate cake is ₹650. Tell us a day before.")).not.toContain("figure"); });
+  it("catches a Reddit reply that hides who is writing", async () => {
+    expect(await kinds("Check out Asha's Bakery. Their eggless cakes are baked the same morning.", "reddit")).toContain("hidden");
+  });
+  it("swaps the look-alike hyphen a model types for a real one", () => { expect(unfancy("privacy\u2011friendly\u202fcakes")).toBe("privacy-friendly cakes"); });
+  it("measures how much of a line the site also says", async () => {
+    const told = allText(await site());
+    expect(support("Eggless chocolate cake in Pune", told)).toBeGreaterThan(0.9);
+    expect(support("Synergistic supply chain transformation", told)).toBe(0);
+  });
+});
+
+describe("every failed check has something to paste", () => {
+  it("one job for each, and none without a fix", async () => {
+    const s = await site(), jobs = fixJobs(s);
+    expect(jobs.length).toBeGreaterThan(3);
+    for (const j of jobs) {
+      if (["title", "description", "llms"].includes(j.check!)) continue; // these are written, not looked up
+      const w = await fixJob(s, j, { brand: "Asha's Bakery" });
+      expect(w?.text.length, j.check).toBeGreaterThan(20);
+      if (j.check !== "https") expect(w?.paste?.length, `${j.check} has nothing to paste`).toBeGreaterThan(5);
+      expect(w?.paste ?? "", j.check).not.toMatch(/Paste this|undefined|null/);
+    }
+  });
+  it("covers the checks this page happens to pass", async () => {
+    const s = await site();
+    for (const check of ["jsonld", "og", "canonical", "viewport", "lang", "h1", "sitemap", "crawlable", "ai-crawlers"]) {
+      expect((await fixJob(s, job({ agent: "seo", check }), { brand: `Asha's "Best" <Bakery>` }))?.paste, check).toBeTruthy();
+    }
+    expect((await fixJob(s, job({ agent: "seo", check: "og" }), { brand: "x" }))?.paste).toContain(`content="Asha's Bakery"`);
+  });
+});
+
+describe("the day's three", () => {
+  const jobs = [
+    job({ id: "llms", agent: "geo", check: "llms" }), job({ id: "desc", agent: "seo", check: "description", why: "Yours is 171 characters." }),
+    job({ id: "u", agent: "ugc" }), job({ id: "x1" }), job({ id: "x2" }), job({ id: "a", agent: "articles" }),
+  ];
+  it("doesn't open with a fix that hardly matters", () => { expect(pickToday(jobs).map((j) => j.id)).toEqual(["u", "a", "x1"]); });
+  it("opens with one that does", () => { expect(pickToday([...jobs, job({ id: "robots", agent: "seo", check: "crawlable" })])[0].id).toBe("robots"); });
+  it("moves on once something is written", () => { expect(pickToday(jobs, new Set(["u"])).map((j) => j.id)).toEqual(["a", "x1", "x2"]); });
+  it("still offers small fixes when that's all there is", () => { expect(pickToday(jobs.slice(0, 2))).toHaveLength(2); });
+
+  const board = (o: Partial<Board> = {}): Board => ({ url: "https://ashas.example/", domain: "ashas.example", at: 0, pages: [], score: 60, jobs, skipped: [], checks: [{ id: "llms", label: "llms.txt", passed: false, detail: "No /llms.txt" }], ...o });
+  it("tells the chat what was measured and what wasn't", () => {
+    const said = boardForChat(board());
+    expect(said).toContain("60 out of 100");
+    expect(said).toContain("Not measured: traffic");
+    expect(boardForChat(board({ score: null, checks: [] }))).not.toContain("out of 100");
+  });
+  it("keeps the older shape for what still reads it", () => {
+    expect(feedFromBoard(board()).x.items.map(([t]) => t)).toHaveLength(2);
+  });
+});

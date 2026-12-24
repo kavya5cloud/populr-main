@@ -16,11 +16,11 @@ export const AUTH_ERR: Record<string, string> = {
   rate_limited: "Too many attempts. Wait a moment and try again.",
 };
 
-export function AuthModal({ onClose, forced, next }: { onClose: () => void; forced?: boolean; next?: string }) {
+export function AuthModal({ onClose, forced, next, start = "login" }: { onClose: () => void; forced?: boolean; next?: string; start?: "login" | "signup" }) {
   // Social sign-in leaves the page; `next` brings it back here afterwards. Email sign-in
   // reloads in place, so it needs nothing.
   const ret = next ? `?next=${encodeURIComponent(next)}` : "";
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode, setMode] = useState<"login" | "signup">(start);
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [err, setErr] = useState("");
@@ -77,7 +77,7 @@ export function AuthModal({ onClose, forced, next }: { onClose: () => void; forc
       <div className="authcard">
         {!forced && <button className="xclose" aria-label="Close" onClick={onClose}><Icon name="close" size={15} /></button>}
         <h3>{mode === "signup" ? "Create your account" : "Welcome back"}</h3>
-        <div className="authsub">{mode === "signup" ? "Save your workspace across devices." : "Sign in to your Populr workspace."}</div>
+        <div className="authsub">{mode === "signup" ? "Save your workspace across devices." : "Log in to your Populr workspace."}</div>
         {anySocial && (
           <div className="social">
             {providers.google && (
@@ -106,11 +106,11 @@ export function AuthModal({ onClose, forced, next }: { onClose: () => void; forc
         <label>Password</label>
         <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} placeholder={mode === "signup" ? "at least 8 characters" : "••••••••"} autoComplete={mode === "signup" ? "new-password" : "current-password"} />
         {err && <div className="autherr">{err}</div>}
-        <button className="submit" onClick={submit} disabled={busy}>{busy ? "…" : mode === "signup" ? "Create account" : "Sign in"}</button>
+        <button className="submit" onClick={submit} disabled={busy}>{busy ? "…" : mode === "signup" ? "Create account" : "Log in"}</button>
         <div className="toggle">
           {mode === "signup" ? "Already have an account? " : "New here? "}
           <button onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setErr(""); }}>
-            {mode === "signup" ? "Sign in" : "Create one"}
+            {mode === "signup" ? "Log in" : "Sign up"}
           </button>
         </div>
       </div>

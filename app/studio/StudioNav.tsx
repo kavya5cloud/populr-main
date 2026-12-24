@@ -97,7 +97,11 @@ const SET_UP: Item[] = [
   {
     href: "/studio/integrations", label: "Settings",
     icon: svg(<><circle cx="12" cy="12" r="3.2" /><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.7 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1.03z" /></>),
-    match: (p) => p === "/studio/integrations" || p === "/studio/jobs" || p === "/account",
+    match: (p) => p === "/studio/integrations" || p === "/studio/jobs",
+  },
+  {
+    href: "/account", label: "Billing",
+    icon: svg(<><rect x="3" y="5.5" width="18" height="13" rx="2.5" /><path d="M3 10h18M7 15h3" /></>),
   },
 ];
 
@@ -118,6 +122,21 @@ function Workspace() {
       <span className="st-who-ic" aria-hidden="true">{who ? [...who.name][0]?.toUpperCase() : svg(<path d="M12 6v12M6 12h12" />)}</span>
       <span className="st-who-t"><b>{who?.name ?? "Add your website"}</b><small>{who?.site ?? "So it knows your business"}</small></span>
     </Link>
+  );
+}
+
+/** Who is signed in, or the way in. Empty until the server answers, so it never says the wrong one. */
+function You({ path }: { path: string }) {
+  const [me, setMe] = useState<{ user: { email: string } | null; accountsEnabled: boolean } | null>(null);
+  useEffect(() => { fetch("/api/auth/me", { cache: "no-store" }).then((r) => r.json()).then(setMe).catch(() => {}); }, []);
+  if (!me || (!me.user && !me.accountsEnabled)) return null;
+  if (me.user) return <Link href="/account" className="st-you" title={me.user.email}>{me.user.email}</Link>;
+  const back = `next=${encodeURIComponent(path)}`;
+  return (
+    <div className="st-in">
+      <a href={`/app?signin=1&${back}`}>Log in</a>
+      <a href={`/app?signup=1&${back}`} className="st-in-go">Sign up</a>
+    </div>
   );
 }
 
@@ -184,6 +203,7 @@ export default function StudioNav() {
           <div key={g.label ?? n} className="st-group" role="group" aria-label={g.label ?? undefined}>
             {g.label && <p aria-hidden="true">{g.label}</p>}
             {g.items.map((i) => <NavLink key={i.href} item={i} path={path} />)}
+            {g.items === SET_UP && <You path={path} />}
           </div>
         ))}
       </div>

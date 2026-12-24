@@ -36,10 +36,12 @@ export default function Stages({ stages, before, joins, after }: { stages: [Stag
         <div className="hm-scene">
           {stages.map((s, i) => (
             <div key={s.name} className="hm-stage" data-show={on === i || undefined} aria-hidden={on !== i} inert={on !== i}>
-              <div className="hm-around" aria-hidden="true">
+              <div className="hm-around" aria-hidden="true" data-nosnippet="">
                 {s.around.map((c, k) => <div key={c} className={`hm-float hm-float-${k + 1}`}>{CARDS[c]}</div>)}
               </div>
-              <div className="hm-win">
+              {/* An example, not our facts: Google leaves it out of snippets and our own agents
+                  leave it out of what they know about Populr. */}
+              <div className="hm-win" data-nosnippet="">
                 <div className="hm-win-bar"><i /><i /><i /><span>{s.name}</span></div>
                 <div className="hm-win-body">{s.window}</div>
               </div>

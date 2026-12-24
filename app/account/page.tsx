@@ -73,9 +73,12 @@ export default function Account() {
 
         {me && !me.user && (
           <div className="acct-card" style={{ textAlign: "center" }}>
-            <h2>You&apos;re not signed in</h2>
-            <p className="acct-dim">Sign in from the app to see your account.</p>
-            <a href="/app" className="acct-btn pri" style={{ marginTop: 16, display: "inline-block" }}>Go to app</a>
+            <h2>Log in to see your billing</h2>
+            <p className="acct-dim">Your plan, what it costs and when it renews.</p>
+            <div className="acct-in">
+              <a href="/app?signin=1&next=/account" className="acct-btn pri">Log in</a>
+              <a href="/app?signup=1&next=/account" className="acct-btn">Sign up</a>
+            </div>
           </div>
         )}
 

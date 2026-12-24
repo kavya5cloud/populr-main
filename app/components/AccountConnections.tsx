@@ -176,7 +176,9 @@ export default function AccountConnections({ variant = "compact" }: { variant?: 
       {err && <p className="conn-err" role="alert">{err}</p>}
 
       <div className="conn-list">
-        {rows.map((r) => {
+        {/* On the dashboard, only what can be connected. Four rows of "Soon" were the longest
+            thing on the page and nobody could press any of them. */}
+        {rows.filter((r) => full || stateOf(r, hasPlan) !== "soon").map((r) => {
           const state = stateOf(r, hasPlan);
           const copy = COPY[state];
           // Paused is still a live connection, so it keeps the handle and the ability to
@@ -235,8 +237,8 @@ export default function AccountConnections({ variant = "compact" }: { variant?: 
       )}
       {rows.some((r) => stateOf(r, hasPlan) === "soon") && (
         <p className="conn-note">
-          Populr already writes for these. Publishing to them is coming to Pro — it needs
-          approval from each platform first, and none of it is live yet.
+          {full ? "Populr already writes for these." : `Populr also writes for ${rows.filter((r) => stateOf(r, hasPlan) === "soon").map((r) => r.label).join(", ").replace(/, ([^,]*)$/, " and $1")}.`} Posting to them from here
+          isn&apos;t live yet. Each platform has to approve it first.
         </p>
       )}
     </div>

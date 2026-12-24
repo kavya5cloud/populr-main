@@ -49,7 +49,7 @@ const FAQ_LD = {
 };
 
 export default function Landing() {
-  // Shown once it can be bought, and once there is something to make the videos.
+  // Whether it can be bought today. Until then the price is shown, marked as opening soon.
   const ugcPlan = ugcPlanOffered();
   return (
     <Site>
@@ -164,7 +164,7 @@ export default function Landing() {
             <li data-silk="rose">
               <h3>It decides, and says no</h3>
               <p>It looks at everything it could do this week and turns most of it down, for one of {REASONS} reasons, always shown.</p>
-              <div className="hm-panel">
+              <div className="hm-panel" data-nosnippet="">
                 <p className="pn-big">34 <small>jobs considered</small><span className="wn-tag">Example</span></p>
                 {/* The shape of a week, counted in decisions rather than results: there is no
                     performance number here that would be true for someone who hasn't used it. */}
@@ -190,8 +190,8 @@ export default function Landing() {
         </section>
 
         <section id="pricing" className="hm-sec hm-pricing">
-          <h2>{ugcPlan ? "Simple prices." : "One price."} {TRIAL_DAYS} days free.</h2>
-          <div className="hm-prices" data-three={ugcPlan || undefined}>
+          <h2>{SHOW_CONTENT_ENGINE ? "Simple prices." : "One price."} {TRIAL_DAYS} days free.</h2>
+          <div className="hm-prices" data-three={SHOW_CONTENT_ENGINE || undefined}>
             <div className="hm-price" data-silk="hero">
               <h3>Populr</h3>
               <p className="hm-amt">${PRICE.monthly}<small> a month</small></p>
@@ -199,13 +199,15 @@ export default function Landing() {
               <ul>{["Publishing to your accounts", "Automatic SEO fixes", seedanceConfigured() ? `Images, and ${PLAN_VIDEOS} AI videos a month` : "Images and video scripts", "Cancel anytime"].map((t) => <li key={t}><Icon name="check" size={14} />{t}</li>)}</ul>
               <a href="/app" className="hm-btn">Try free for {TRIAL_DAYS} days</a>
             </div>
-            {ugcPlan && (
+            {SHOW_CONTENT_ENGINE && (
               <div className="hm-price">
-                <h3>UGC only</h3>
+                <h3>UGC only{!ugcPlan && <em>Opening soon</em>}</h3>
                 <p className="hm-amt">${UGC_PLAN.monthly}<small> a month</small></p>
-                <p>Just the videos, without the rest</p>
-                <ul>{[`${UGC_PLAN.videos} AI videos a month`, "Scripts for people to film", "Finding creators near you", "Cancel anytime"].map((t) => <li key={t}><Icon name="check" size={14} />{t}</li>)}</ul>
-                <a href="/studio/ugc" className="hm-btn hm-btn-quiet">Make a video</a>
+                <p>{ugcPlan ? "Just the videos, without the rest" : "The studio is free to try today"}</p>
+                <ul>{[`${UGC_PLAN.videos} AI UGC videos a month`, "Scripts for people to film", "Finding creators near you", "Cancel anytime"].map((t) => <li key={t}><Icon name="check" size={14} />{t}</li>)}</ul>
+                {ugcPlan
+                  ? <a href="/api/billing/checkout?plan=ugc" className="hm-btn hm-btn-quiet">Get the UGC plan</a>
+                  : <a href="/studio/ugc" className="hm-btn hm-btn-quiet">Try the UGC studio</a>}
               </div>
             )}
             <div className="hm-price">

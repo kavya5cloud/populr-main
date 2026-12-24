@@ -14,7 +14,7 @@ export function Card({ title, silk, children }: { title: string; silk: Silk; chi
   return (
     <div className="hm-card" data-silk={silk}>
       <span className="hm-card-t">{title}</span>
-      <div className="hm-card-b" aria-hidden="true">{children}</div>
+      <div className="hm-card-b" aria-hidden="true" data-nosnippet="">{children}</div>
     </div>
   );
 }

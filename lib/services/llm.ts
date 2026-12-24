@@ -409,7 +409,7 @@ function isUnsupportedModelAttempt(kind: string, body: string) {
 }
 
 async function callProvider(provider: ProviderConfig, model: string, key: string, prompt: string, requestId: string, retried = false, temperature: number = LLM_TEMPERATURE,
-  signal?: AbortSignal, maxTokens = MAX_OUTPUT_TOKENS,
+  signal?: AbortSignal, maxTokens = MAX_OUTPUT_TOKENS, brief = false, json = false,
 ): Promise<{ ok: true; text: string } | { ok: false; attempt: LLMAttempt }> {
   const started = Date.now();
   const promptChars = prompt.length;
@@ -446,7 +446,7 @@ async function callProvider(provider: ProviderConfig, model: string, key: string
         ? JSON.stringify({
             contents: [{ role: "user", parts: [{ text: prompt }] }],
             systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-            generationConfig: { temperature, maxOutputTokens: maxOutput },
+            generationConfig: { temperature, maxOutputTokens: maxOutput, ...(json ? { responseMimeType: "application/json" } : {}) },
           })
         : JSON.stringify({
             model,
@@ -456,6 +456,10 @@ async function callProvider(provider: ProviderConfig, model: string, key: string
             ],
             max_tokens: maxOutput,
             temperature,
+            // These models think in the same allowance they answer in. Left alone, one spent
+            // 2,598 of 2,600 tokens planning a list and returned nothing.
+            ...(brief && /gpt-oss/.test(model) ? { reasoning_effort: "low" } : {}),
+            ...(json && /gpt-oss/.test(model) ? { response_format: { type: "json_object" } } : {}),
           });
     // Gemini puts the model + method in the URL path; OpenAI-compatible providers put the
     // model in the body and hit a single fixed endpoint.
@@ -854,6 +858,10 @@ export async function generateText(opts: {
    * keeps it.
    */
   maxTokens?: number;
+  /** For work that follows a recipe: let a reasoning model get to the answer quickly. */
+  thinkBriefly?: boolean;
+  /** The answer has to be JSON. Asked for in words, a quotation mark in the wrong place loses all of it. */
+  json?: boolean;
   /**
    * Try this provider first. Everything else stays in the chain behind it.
    *
@@ -939,7 +947,7 @@ export async function generateText(opts: {
         if (deadModels.has(deadKey(provider.name, model))) continue model;
         if (opts.signal?.aborted) return { ok: false, lastAttempt, cancelled: true };
         const prompt = promptFor(provider.name);
-        let attempt = await callProvider(provider, model, key, prompt, requestId, false, temperature, opts.signal, opts.maxTokens);
+        let attempt = await callProvider(provider, model, key, prompt, requestId, false, temperature, opts.signal, opts.maxTokens, opts.thinkBriefly, opts.json);
         if (attempt.ok) {
           if (sql) await putCachedAnalysis(sql, cacheKey, opts.url || null, attempt.text, provider.name, model);
           return { ok: true, text: attempt.text, provider: provider.name, model, retried: false };
@@ -976,7 +984,7 @@ export async function generateText(opts: {
         for (const delayMs of [2000, 4000]) {
           if (opts.signal?.aborted) return { ok: false, lastAttempt, cancelled: true };
           await sleep(delayMs);
-          attempt = await callProvider(provider, model, key, prompt, requestId, true, temperature, opts.signal, opts.maxTokens);
+          attempt = await callProvider(provider, model, key, prompt, requestId, true, temperature, opts.signal, opts.maxTokens, opts.thinkBriefly, opts.json);
           if (attempt.ok) {
             if (sql) await putCachedAnalysis(sql, cacheKey, opts.url || null, attempt.text, provider.name, model);
             return { ok: true, text: attempt.text, provider: provider.name, model, retried: true };

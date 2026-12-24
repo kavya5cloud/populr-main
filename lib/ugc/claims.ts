@@ -41,17 +41,23 @@ function timesIn(text: string): { said: string; key: string }[] {
   });
 }
 
-/** Figures in this version that appear in none of the sources. */
-export function unsupportedFigures(version: Pick<UgcVersion, "hook" | "scenes" | "caption" | "cta">, brief: UgcBrief, siteText: string): string[] {
-  const told = [siteText, brief.product, brief.audience, brief.outcome, brief.objection ?? ""].join("\n");
+/** Figures and lengths of time in one text that another text never mentions. */
+export function figuresNotIn(said: string, told: string): string[] {
   const known = new Set(
     (latinDigits(told).match(/\d[\d,.]*/g) ?? []).map(digitsOf),
   );
-  const said = [version.hook.text, ...version.scenes.map((s) => s.line), version.caption, version.cta.text].join("\n");
   const knownTimes = new Set(timesIn(told).map((t) => t.key));
   const times = timesIn(said).filter((t) => !knownTimes.has(t.key)).map((t) => t.said);
   const figures = figuresIn(said).filter((f) => !known.has(digitsOf(f)) && !times.some((t) => t.startsWith(f)));
   return [...new Set([...figures, ...times])];
+}
+
+/** Figures in this version that appear in none of the sources. */
+export function unsupportedFigures(version: Pick<UgcVersion, "hook" | "scenes" | "caption" | "cta">, brief: UgcBrief, siteText: string): string[] {
+  return figuresNotIn(
+    [version.hook.text, ...version.scenes.map((s) => s.line), version.caption, version.cta.text].join("\n"),
+    [siteText, brief.product, brief.audience, brief.outcome, brief.objection ?? ""].join("\n"),
+  );
 }
 
 // Experiences a script gives to somebody we have never met.

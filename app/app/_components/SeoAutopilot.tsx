@@ -287,10 +287,9 @@ export default function SeoAutopilot({ url, prefill }: { url: string; prefill?: 
 
 /**
  * The pointer to "Fix my site": the autopilot sits in the SEO tab, where nobody found it.
- * Shows until the line is live on the site, then gets out of the way. On a phone the app
- * opens on the Company tab, so it's there too (phoneOnly).
+ * Shows until the line is live on the site, then gets out of the way.
  */
-export function AutopilotNudge({ url, onOpen, phoneOnly = false }: { url: string; onOpen: () => void; phoneOnly?: boolean }) {
+export function AutopilotNudge({ url, onOpen }: { url: string; onOpen: () => void }) {
   const [state, setState] = useState<"none" | "start" | "install">("none");
   useEffect(() => {
     fetch(`/api/seo/autopilot?wsid=${encodeURIComponent(workspaceId())}`, { cache: "no-store" })
@@ -304,7 +303,7 @@ export function AutopilotNudge({ url, onOpen, phoneOnly = false }: { url: string
     setTimeout(() => document.getElementById("fix-my-site")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   };
   return (
-    <div className={"ap-nudge" + (phoneOnly ? " phone-only" : "")}>
+    <div className="ap-nudge">
       <div>
         <b>{state === "start" ? `Populr can fix ${hostOf(url)} for you` : "One step left: add one line to your site"}</b>
         <span>{state === "start" ? "Broken page titles and descriptions, fixed from what each page says. One click, and you can undo any fix." : "Your fixes are ready. They go live as soon as the line is on your pages."}</span>

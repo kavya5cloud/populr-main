@@ -22,15 +22,16 @@ export function reportPlanRefusal(status: number, code: unknown) {
 /** What a refusal carries besides its sentence: why, and how many seconds to wait. */
 export type AiError = Error & { code?: string; retryAfter?: number };
 
-export async function ai(prompt: string, url?: string, opts: { /** Fail if the page can't be opened. */ needPage?: boolean } = {}): Promise<string> {
+/** One request to a server route that spends AI: bounded, and refused in words a person can act on. */
+export async function askServer<T extends Record<string, unknown>>(path: string, body: unknown): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
   let r: Response;
   try {
-    r = await fetch("/api/generate", {
+    r = await fetch(path, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt, url: url || null, ...opts }),
+      body: JSON.stringify(body),
       signal: controller.signal,
     });
   } catch (e) {
@@ -62,7 +63,11 @@ export async function ai(prompt: string, url?: string, opts: { /** Fail if the p
       .join(" · ");
     throw new Error(detail || "api " + r.status);
   }
-  return d.text as string;
+  return d as T;
+}
+
+export async function ai(prompt: string, url?: string, opts: { /** Fail if the page can't be opened. */ needPage?: boolean } = {}): Promise<string> {
+  return (await askServer<{ text: string }>("/api/generate", { prompt, url: url || null, ...opts })).text;
 }
 // JSON extraction lives in lib/llm-json.ts — it repairs truncated model output and gives
 // a readable error when the model replies without JSON.

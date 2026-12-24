@@ -125,6 +125,9 @@ export default function UgcStudio() {
   // wait for that rather than take the address bar's word for it.
   useEffect(() => {
     const u = new URL(window.location.href);
+    // Sent here by a suggestion on the dashboard, with what to film.
+    const asked = u.searchParams.get("idea")?.trim();
+    if (asked) { setIdea(asked.slice(0, 200)); u.searchParams.delete("idea"); window.history.replaceState({}, "", u.toString()); }
     if (!u.searchParams.has("subscribed")) { void loadVideo(); return; }
     u.searchParams.delete("subscribed");
     window.history.replaceState({}, "", u.toString());

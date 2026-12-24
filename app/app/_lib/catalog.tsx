@@ -1,10 +1,7 @@
 // The fixed cast: which agents exist, and which documents they can write.
 //
-// Data, not behaviour. Everything here is static — the per-slot suggestions that actually
-// rotate live in lib/agent-feed.ts.
-//
-// These are the last-resort fallback: they render when there is no generated feed AND no
-// profile-derived one, which is precisely the state a first-time visitor sees.
+// Data, not behaviour. What each agent suggests today comes from the business's own site, in
+// lib/work. The lines here only describe what an agent does.
 //
 // So every line here describes work the agent WILL do. None of them may report a finding.
 // Four used to: "12 pages missing meta descriptions", "Keyword gap: marketing copilot —
@@ -33,26 +30,13 @@ export const AGENTS: AgentDef[] = [
   { id: "infl", name: "Influencer Campaigns", color: "#1d7a58", sum: "Launch your first campaign", items: [["Build a scored creator shortlist for your niche", "Open list"]], icon: <path d="M20 4L7 8.5H4.5A2.5 2.5 0 0 0 2 11v2a2.5 2.5 0 0 0 2.5 2.5H6V19a1.5 1.5 0 0 0 1.5 1.5H9a1 1 0 0 0 1-1v-3.6l10 3.6V4z" /> },
 ];
 
-export const DOCS: { id: string; name: string; icon: IconName; tag?: string; count?: string }[] = [
-  { id: "product", name: "Product Information", icon: "doc" },
-  { id: "compet", name: "Competitor Analysis", icon: "search" },
-  { id: "voice", name: "Brand Voice", icon: "pen" },
-  { id: "strategy", name: "Marketing Strategy", icon: "target" },
-  { id: "llms", name: "llms.txt", icon: "queue", tag: "new" },
-  { id: "articles", name: "Articles", icon: "library", count: "(39)" },
+export const DOCS: { id: string; name: string; icon: IconName; what: string }[] = [
+  { id: "product", name: "Product facts", icon: "doc", what: "What you sell, how to buy it, and what your site leaves out" },
+  { id: "compet", name: "Against competitors", icon: "search", what: "What you can point to, and what to look up on their sites" },
+  { id: "voice", name: "How you sound", icon: "pen", what: "Your own lines, the words to keep and the ones to drop" },
+  { id: "strategy", name: "Next four weeks", icon: "target", what: "Two jobs a week, each from something on your site" },
+  { id: "llms", name: "Guide for AI assistants", icon: "queue", what: "The llms.txt file, ready to put on your site" },
 ];
-
-// The boot log is derived from the real workspace — brand, host, the channels that
-// actually have work, and the real agent count — not hardcoded numbers.
-export function buildTermLines(brand: string, host: string, channels: string[], agentCount: number): [string, string][] {
-  const lines: [string, string][] = [["tl-p", `$ populr run --daily ${host}`]];
-  const shown = channels.slice(0, 6);
-  for (const ch of shown) lines.push(["", `> [${ch}] scanning for ${brand} opportunities…`]);
-  lines.push(["", "> fetching analytics…"]);
-  lines.push(["", "> reviewing documents and preparing your CMO…"]);
-  lines.push(["tl-ok", `AI CMO ready — ${agentCount} agent${agentCount === 1 ? "" : "s"} on ${host}`]);
-  return lines;
-}
 
 /**
  * Make a parsed profile safe to render.
@@ -105,4 +89,10 @@ export function normalizeProfile<T extends Record<string, unknown>>(raw: T): T {
   }
 
   return out as T;
+}
+
+/** Names a model gave that could be real competitors: not the business itself, and not its notes to self. */
+export function realCompetitors(p: { name?: string; competitors?: string[] }): string[] {
+  const own = (p.name ?? "").toLowerCase().split(/\s+/)[0];
+  return [...new Set(p.competitors ?? [])].filter((c) => !/[?()]/.test(c) && !(own.length > 2 && c.toLowerCase().includes(own)));
 }

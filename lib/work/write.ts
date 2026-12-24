@@ -1,0 +1,94 @@
+import { generateText } from "@/lib/services/llm";
+import { plain } from "@/lib/ugc/slop";
+import { language, isEnglish, languageCode } from "@/lib/i18n/languages";
+import { faultsIn, toConfirm, type Fault, unfancy } from "./check";
+import { checkFacts } from "./facts";
+import { allText, forPrompt, type SiteRead } from "./site";
+import type { Job, Work, Writer } from "./types";
+
+// The finished piece: written from the pages that matter, read back against the site, sent
+// back once with its faults listed, and whatever is still unproven handed to the owner by name.
+
+const SHAPE: Record<Exclude<Writer, "ugc">, (brand: string) => string> = {
+  x: () => `One post for X, 120 to 260 characters, 2 to 4 short sentences. First the most surprising true detail, then the reason behind it or what it means for someone buying, using a second fact from the site. It should sound like a person at the counter with an opinion about their work, not a label on a packet. No hashtags, no emoji, no link. For a knife sharpener, a good one is: "We sharpen at 15 degrees. 20 lasts longer, but you feel 15 on a ripe tomato. Bring one knife and try both."`,
+  linkedin: (b) => `A LinkedIn post from ${b}, 90 to 150 words, as "we". The first line is one concrete fact or decision, not a question and not an announcement. Then how it works and why it's done that way, in short paragraphs. End on a plain sentence, with no call to action. Pick one subject and stay on it: this is not a tour of everything they sell. No hashtags, no emoji, no headings.`,
+  reddit: (b) => `A reply on Reddit to the question in the title, 80 to 150 words. The first sentence says who is writing: "I work at ${b}, so take this with that in mind." Then answer the question so it helps someone who never buys from ${b}: what to look for, what to ask, what to avoid. Mention ${b} at most once more, and only where it answers the question. Never write as a customer. No links, no headings, no "hope this helps".`,
+  articles: (b) => `A page for ${b}'s own site that answers what the title says, 450 to 650 words. Start with "# " and the title. The first paragraph answers the question outright in two sentences. Then 3 to 4 sections, each under "## " and a heading that is a question a buyer would ask, each answered with facts from the site: names, prices, steps, places. Where a buyer needs a fact the site doesn't give, write a gap in square brackets saying what to add, at most twice. End with the one next step. No introduction about the industry, no conclusion.`,
+  hn: (b) => `A Show HN post for ${b}. First line: "Show HN: " and what it is, under 80 characters. Then 100 to 180 words as "we": the problem, how it works, one technical decision and what it costs, and what it doesn't do yet if the site says so. Plain text. No marketing words, no emoji, no request for upvotes.`,
+};
+
+export function writePrompt(site: SiteRead, job: Job, agent: Exclude<Writer, "ugc">, brand: string, lang?: string): string {
+  const code = languageCode(lang);
+  return [
+    `You write for one business: ${brand}, which owns ${site.domain}. Everything you know about it is what its own site says below.`,
+    ``,
+    forPrompt(site, 5_200, job.quote?.url),
+    ``,
+    `WRITE THIS: ${job.title}`,
+    job.quote ? `It comes from this line on their site: "${job.quote.text}"` : ``,
+    `FORM: ${SHAPE[agent](brand)}`,
+    ``,
+    `RULES`,
+    `- Every fact, name, number, price and promise must be on the site above. If it isn't there, leave it out. Never invent a figure, a result, a customer, a quote or an award.`,
+    `- Never say what customers feel, love or say, and never tell a story about something that happened, unless the site tells it.`,
+    `- A fact about one product is true of that product only. Never move a shelf life, a price, a size or a rule from one thing to another.`,
+    `- Say exact things: a product by name, a price, a step, a place. If a sentence would still be true with a competitor's name in it, cut it.`,
+    `- Write the way a person who works there talks. Short sentences, plain words, contractions. No "ever wonder", "imagine", "game changer", "elevate", "in today's", "not just X but Y", "we've got you covered", "quality you can trust". No dashes between clauses.`,
+    `- Example businesses, sample screens and demo data on the site are illustrations, not customers.`,
+    isEnglish(code) ? `` : `- Write in ${language(code).native} (${language(code).name}), the way people there really talk.`,
+    ``,
+    `Give only the finished text. No preamble, no notes, no quotation marks around it.`,
+  ].filter(Boolean).join("\n");
+}
+
+const clean = (text: string, agent: Writer) => {
+  const t = text.trim().replace(/^```\w*\n?|\n?```$/g, "").replace(/^(?:here(?:'s| is)[^\n:]*:)\s*/i, "").trim();
+  const bare = /^["“][\s\S]*["”]$/.test(t) && !/["“”]/.test(t.slice(1, -1)) ? t.slice(1, -1) : t;
+  // Paragraphs survive; emoji and spaced dashes don't.
+  const said = bare.split("\n").map((l) => plain(l)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  const flat = said.replace(/\*\*([^*]+)\*\*/g, "$1");
+  return agent === "articles" ? flat : flat.replace(/^#{1,4}\s+/gm, "").replace(agent === "hn" ? /(?!)/g : /(?:^|\s)#[a-z]\w+/gi, "").trim();
+};
+
+/** Invented things weigh more than a stock phrase. */
+const weight = (f: Fault[]) => f.reduce((n, x) => n + (x.kind === "slop" ? 1 : x.kind === "form" || x.kind === "unproven" ? 2 : 4), 0);
+
+const BUDGET: Record<Exclude<Writer, "ugc">, number> = { x: 900, linkedin: 1_200, reddit: 1_200, hn: 1_200, articles: 2_400 };
+/** Someone is watching the button. Past this, the first draft with its doubts marked beats a wait. */
+const REDO_WITHIN_MS = 14_000;
+
+export async function writeJob(site: SiteRead, job: Job, opts: { brand: string; lang?: string; signal?: AbortSignal; salt?: string }): Promise<Work | null> {
+  const agent = job.agent as Exclude<Writer, "ugc">, started = Date.now();
+  const told = `${allText(site)}\n${opts.brand}`;
+  const prompt = writePrompt(site, job, agent, opts.brand, opts.lang);
+  const ask = async (p: string, salt: string) => {
+    const r = await generateText({ prompt: p, preferProvider: isEnglish(languageCode(opts.lang)) ? "groq" : undefined, thinkBriefly: true, maxTokens: BUDGET[agent], temperature: 0.6, cacheSalt: `work:${salt}:${opts.salt ?? ""}`, signal: opts.signal }).catch(() => null);
+    const text = r?.ok ? clean(unfancy(r.text), agent) : "";
+    return text ? { text, faults: faultsIn(text, agent, { site: told, brand: opts.brand }) } : null;
+  };
+
+  let best = await ask(prompt, "1");
+  if (!best) return null;
+  if (best.faults.length && Date.now() - started < REDO_WITHIN_MS) {
+    const list = best.faults.slice(0, 8).map((f) => `- "${f.said}": ${f.fix}`).join("\n");
+    const again = await ask(`${prompt}\n\nYour last draft was:\n${best.text}\n\nThese parts can't be published. Fix each one and keep the rest:\n${list}`, "2");
+    if (again && weight(again.faults) < weight(best.faults)) best = again;
+  }
+  // An advert that doesn't say it's one is never handed over, whoever is waiting.
+  const hidden = best.faults.some((f) => f.kind === "hidden");
+  const drafted = hidden ? `I work at ${opts.brand}, so take this with that in mind.\n\n${best.text}` : best.text;
+  const read = await checkFacts(site, drafted, { brand: opts.brand, signal: opts.signal, exempt: /^(?:I|we) (?:work|run|own)|^Show HN:/i });
+  // Taking out a line helps an article. Taking out half a post leaves nothing, so then it's
+  // handed over whole with the doubts listed.
+  const whole = read && read.cut.length > 0 && read.text.length < drafted.length * 0.6;
+  const text = read && !whole ? read.text : drafted;
+  const confirm = [...toConfirm(best.faults), ...(whole ? read.cut.map((c) => c.said) : [])].filter((c, i, all) => all.indexOf(c) === i && text.includes(c));
+  return {
+    text, confirm,
+    ...(read && !whole && read.cut.length ? { cut: read.cut } : {}),
+    ...(read ? {} : { unchecked: true }),
+    ...(agent === "reddit" ? { link: { href: `https://www.reddit.com/search/?q=${encodeURIComponent(job.search || job.title.replace(/[?]/g, ""))}&sort=new`, label: "Find people asking this" } } : {}),
+    ...(agent === "x" ? { link: { href: `https://x.com/intent/post?text=${encodeURIComponent(text)}`, label: "Open in X" } } : {}),
+    ...(agent === "hn" ? { link: { href: "https://news.ycombinator.com/submit", label: "Open Hacker News" } } : {}),
+  };
+}

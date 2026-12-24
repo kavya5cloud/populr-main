@@ -16,6 +16,13 @@ import {
 // else. The deterministic engine remains the floor: no key, a failing provider, or output
 // that doesn't parse still produces a usable package, marked as such.
 
+/**
+ * Which AI writes first. Someone is watching the button while this runs, and Groq answers in
+ * about two seconds where Gemini can hold the request for 45 before it gives up. Gemini still
+ * takes over when Groq is out of its allowance. Other languages keep the usual order.
+ */
+export const writesFirst = (lang: string | undefined) => (isEnglish(languageCode(lang)) ? ("groq" as const) : undefined);
+
 export type UgcResult = {
   package: UgcPackage;
   source: "llm" | "deterministic";
@@ -165,6 +172,7 @@ export async function generateUgcWithAi(
       cacheSalt: `ugc:${dayKey(Date.now())}:${languageCode(brief.language)}:${opts.attempt ?? 0}`,
       temperature: UGC_TEMPERATURE,
       maxTokens: 1200 + count * 800,
+      preferProvider: writesFirst(brief.language),
       signal: opts.signal,
     });
   const began = Date.now();

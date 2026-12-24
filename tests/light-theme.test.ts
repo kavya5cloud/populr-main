@@ -61,16 +61,6 @@ describe("one palette for the whole product", () => {
     for (const fill of ["--fg", "--acc"]) expect(ratio("#ffffff", token(fill)), fill).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("the console stays dark, and its own colours are readable on it", () => {
-    // It is the one place in the product that is literally a terminal.
-    const strip = /\.appui \.termstrip\{background:(#[0-9a-f]{6})/i.exec(css)?.[1] ?? "";
-    expect(strip).toBeTruthy();
-    for (const ink of ["#c9d1c8", "#8fd0ab"]) {
-      expect(css).toContain(ink);
-      expect(ratio(ink, strip), `${ink} on ${strip}`).toBeGreaterThanOrEqual(4.5);
-    }
-  });
-
   it("the old lime and lavender are gone from the page styles and the app", () => {
     // Lime on white measures about 1.14:1: not dim, gone.
     for (const file of ["../app/globals.css", "../app/app/page.tsx", "../app/app/_lib/catalog.tsx",

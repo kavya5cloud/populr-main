@@ -18,11 +18,11 @@ export default function AgentReels() {
   const [calm, setCalm] = useState(true);
   useEffect(() => setCalm(window.matchMedia("(prefers-reduced-motion: reduce)").matches), []);
   return (
-    <ul className="hm-reels">
+    <div data-nosnippet=""><ul className="hm-reels">
       {POSTS.map((p) => {
         const reel = reelFor({ hook: { id: "", text: p.hook, rationale: "", strength: 0 }, scenes: p.lines.map((line, index) => ({ index, at: 0, line, visual: "" })) }, p.format, "Inbox agent");
         return <li key={p.format}><ReelView reel={reel} back={stockSrc(p.back, true)} media={null} play={!calm} label={`Example post: ${p.lines.join(" ")}`} /></li>;
       })}
-    </ul>
+    </ul></div>
   );
 }

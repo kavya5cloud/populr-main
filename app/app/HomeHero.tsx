@@ -35,7 +35,9 @@ function greeting(now = new Date()): string {
 
 const DISMISS_KEY = "populr:hero:dismissed";
 
-export default function HomeHero({ company }: { company?: string }) {
+const COUNT = ["", "One thing", "Two things", "Three things"];
+
+export default function HomeHero({ company, left, reading }: { company?: string; /** How many of today's three are still to do. Null before the site has been read. */ left: number | null; reading: boolean }) {
   const [status, setStatus] = useState<AssistantStatus | null>(null);
   const [result, setResult] = useState<Result | null>(null);
 
@@ -71,13 +73,13 @@ export default function HomeHero({ company }: { company?: string }) {
         {greeting()}{company ? `, ${company}` : ""}.
       </p>
 
-      {/* One line that answers "do I need to worry". */}
+      {/* One line that answers "what should I do today". It used to announce that marketing was
+          running, which is the product talking about itself. */}
       <h1 className="home-line">
-        {!configured
-          ? "Let's get your marketing running."
-          : status!.paused
-            ? "Your marketing is paused."
-            : "Your marketing is running."}
+        {left === null
+          ? reading ? "Reading your site." : "Let's see what's worth doing."
+          : left === 0 ? "Nothing left to do today."
+          : `${COUNT[left]} worth doing today.`}
       </h1>
 
       {/* What moved, before what is queued.
@@ -97,7 +99,7 @@ export default function HomeHero({ company }: { company?: string }) {
         <ul className="home-facts">
           <li>
             <Icon name="check" size={13} />
-            {status!.plannedThisWeek} {status!.plannedThisWeek === 1 ? "post" : "posts"} this week
+            {status!.plannedThisWeek} {status!.plannedThisWeek === 1 ? "post" : "posts"} planned this week
           </li>
           {status!.nextPublishAt && (
             <li>
@@ -130,18 +132,14 @@ export default function HomeHero({ company }: { company?: string }) {
         </div>
       )}
 
-      {/* The way in to planning, always present.
-          Setting the plan up was reachable only from the empty state, so once marketing was
-          running there was no route back to change it — the founder had to know the URL. The
-          wording follows the state: there is a difference between starting a plan and
-          revisiting one, and one label for both makes the first read like a chore and the
-          second like a reset. */}
-      <div className="home-plan">
-        <a className={configured ? "home-plan-link" : "home-cta"} href="/app/assistant">
-          {configured ? "Change the plan" : "Plan my marketing"}
-        </a>
-        {configured && <a className="home-plan-link" href="/tomorrow">See tomorrow</a>}
-      </div>
+      {/* The way back to a plan that's running. Starting one is offered beside the accounts it
+          posts to, further down, so it isn't the second line on the page. */}
+      {configured && (
+        <div className="home-plan">
+          <a className="home-plan-link" href="/app/assistant">{status!.paused ? "Your posting plan is paused" : "Change the posting plan"}</a>
+          <a className="home-plan-link" href="/tomorrow">See tomorrow</a>
+        </div>
+      )}
 
     </section>
   );

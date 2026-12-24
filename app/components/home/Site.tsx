@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Icon from "@/app/components/Icon";
+import { SHOW_CONTENT_ENGINE } from "@/lib/flags";
 import type { Silk } from "./cards";
 import HomeNav, { type Tone } from "./HomeNav";
 import Mark from "./Mark";
@@ -8,7 +9,7 @@ import "./site.css";
 // The frame around every public page, so they are one site rather than several that share a name.
 
 const NAV = [
-  { href: "/#how", label: "How it works" },
+  ...(SHOW_CONTENT_ENGINE ? [{ href: "/studio/ugc", label: "UGC studio" }, { href: "/creators", label: "Creators" }] : []),
   { href: "/check", label: "Free check" },
   { href: "/tools", label: "Free tools" },
   { href: "/guides", label: "Guides" },
@@ -20,12 +21,13 @@ const NAV = [
 export default function Site({ children, first = "light" }: { children: ReactNode; first?: Tone }) {
   return (
     <div className="hm">
-      <HomeNav links={NAV} start="Start free" first={first} />
+      <HomeNav links={NAV} start="Sign up" first={first} account />
       {children}
       <Foot>
         {/* Every page here is linked from every page: Search Console reported the ones reachable
             only from the sitemap as crawled but not indexed, which is what an orphan earns. */}
         <nav aria-label="Footer">
+          <a href="/#how">How it works</a>
           <a href="/guides">Guides</a>
           <a href="/check">Free SEO check</a>
           <a href="/tools">Free tools</a>

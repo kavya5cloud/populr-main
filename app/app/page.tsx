@@ -3,7 +3,11 @@ import HomeHero from "./HomeHero";
 import Mark, { Logo } from "@/app/components/home/Mark";
 import LightField from "@/app/components/home/LightField";
 import "@/app/components/home/site.css";
-import { FEED_SLOT_MS, feedIsFresh } from "@/lib/agent-feed";
+import "./dash.css";
+import StudioNav from "@/app/studio/StudioNav";
+import { boardForChat, feedFromBoard, pickToday } from "@/lib/work/pick";
+import { DOC_KINDS } from "@/lib/work/docs-kinds";
+import type { Board, Job, Work } from "@/lib/work/types";
 import AccountConnections from "@/app/components/AccountConnections";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadLocal, loadState, saveState, workspaceId, type Saved, type Profile, type Draft, type ChatMsg, type ChatAction, type FeedEntry, type ChatAgentStep, type ChatSource } from "@/lib/store";
@@ -16,29 +20,26 @@ import { AIProcessing } from "@/app/components/ai-processing";
 import { extractJson, LlmJsonError } from "@/lib/llm-json";
 import { isContentEnginePath, SHOW_CONTENT_ENGINE } from "@/lib/flags";
 import Icon from "@/app/components/Icon";
-import ResizableDash from "./_components/ResizableDash";
+import Today, { SiteScore } from "./_components/Today";
+import Prose from "./_components/Prose";
+import ReadBack from "./_components/ReadBack";
 import DashboardSkeleton from "./_components/DashboardSkeleton";
 import SeoAudit from "./_components/SeoAudit";
 import SeoAutopilot, { AutopilotNudge } from "./_components/SeoAutopilot";
 import EditorAccess from "./_components/EditorAccess";
 import Section from "@/app/components/Section";
 import DocSkeleton from "@/app/components/DocSkeleton";
-import { DELIVERABLE_RULES } from "@/lib/cmo/quality-rules";
-import { ai, hostOf, PLAN_REFUSED, type AiError } from "./_lib/ai";
-import { streamAi } from "./_lib/stream";
+import { ai, askServer, hostOf, PLAN_REFUSED, type AiError } from "./_lib/ai";
 import { SOURCES, SOURCE_LABEL, canonicalSource, type SourceType } from "./_lib/sources";
 import { arrivalFor } from "./_lib/arrival";
 import { logRecBatch, logRecEvent } from "./_lib/telemetry";
 import { trialSnapshot } from "./_lib/trial";
 import { PRICE } from "@/lib/billing/plans";
 import type { PlanSnapshot } from "@/lib/billing/meter";
-import { buildFallbackFeed, normalizeFeed, withHonestSummaries } from "./_lib/feed";
-import { AGENTS, DOCS, buildTermLines, normalizeProfile } from "./_lib/catalog";
-import { CHART, buildEstData } from "./_lib/chart-data";
-import { DOC_DEMO } from "./_lib/demo-data";
+import { AGENTS, DOCS, normalizeProfile, realCompetitors } from "./_lib/catalog";
 import { Chart } from "./_components/Chart";
 import { AuthModal } from "./_components/AuthModal";
-import { esc } from "./_lib/html";
+import { DEFAULT_NEXT, safeNext } from "@/lib/auth-next";
 
 
 
@@ -81,26 +82,24 @@ export default function AppPage() {
   const [chat, setChat] = useState<ChatMsg[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [feed, setFeed] = useState<Record<string, FeedEntry>>({});
-  /** When `feed` was generated. Undefined means it predates the rotation, so it reads as
-   *  stale and the rotating board takes over — which is the correct result for the saved
-   *  feeds that were freezing the dashboard. */
   const [feedAt, setFeedAt] = useState<number | undefined>(undefined);
-  const [estTraffic, setEstTraffic] = useState<{ impressions: number; clicks: number; visits: number } | null>(null);
+  /** What the agents found on the site, and when. `feed` is the same thing in its older shape. */
+  const [board, setBoard] = useState<Board | null>(null);
+  const [reading, setReading] = useState(false);
+  const [boardError, setBoardError] = useState("");
   const [docCache, setDocCache] = useState<Record<string, string>>({});
-  const [open, setOpen] = useState<Record<string, boolean>>({});
   const [tab, setTab] = useState<"overview" | "seo">("overview");
   const [range, setRange] = useState<"7d" | "30d">("7d");
   const [gscSite, setGscSite] = useState<string>("");
   const [pushStatus, setPushStatus] = useState<PushStatus | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
-  const [doc, setDoc] = useState<{ title: string; body: string; loading?: boolean } | null>(null);
+  const [doc, setDoc] = useState<{ title: string; body: string; loading?: boolean; /** Set when it was read back against the site. */ checked?: Omit<Work, "text" | "paste">; paste?: string } | null>(null);
   // Real AI-search visibility. Null means "never checked" — which the panel says out loud,
   // because "not checked" and "checked, you were not named" are opposite facts and the old
   // hardcoded version could express neither.
   const [geo, setGeo] = useState<{ summary: string; items: [string, string][]; engine: string; checkedAt: number } | null>(null);
   const [geoBusy, setGeoBusy] = useState(false);
   const [toast, setToast] = useState("");
-  const [termCollapsed, setTermCollapsed] = useState(false);
   const [demo, setDemo] = useState(false);
   const [progress, setProgress] = useState<number>(-1);
   const [busyItem, setBusyItem] = useState<string>("");
@@ -114,13 +113,15 @@ export default function AppPage() {
   const [authUser, setAuthUser] = useState<string | null>(null);
   const [accountsEnabled, setAccountsEnabled] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
+  const [authStart, setAuthStart] = useState<{ mode: "login" | "signup"; next?: string }>({ mode: "login" });
+  const openAuth = (mode: "login" | "signup") => { setAuthStart({ mode }); setAuthOpen(true); };
   const [trial, setTrial] = useState<{ active: boolean; daysLeft: number; endsAt: string } | null>(null);
   const [plan, setPlan] = useState<PlanSnapshot | null>(null);
   const [payment, setPayment] = useState<"waiting" | "late" | "done" | null>(null);
   const [planStripHidden, setPlanStripHidden] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
-  const [mtab, setMtab] = useState<"company" | "analytics" | "agents" | "chat">("company");
+  const [mtab, setMtab] = useState<"company" | "analytics" | "agents" | "chat">("agents");
   const [gsc, setGsc] = useState<{ configured: boolean; connected: boolean; sites: string[] }>({ configured: false, connected: false, sites: [] });
   const [gscError, setGscError] = useState<string | null>(null);
   const [verifyPopup, setVerifyPopup] = useState(false);
@@ -146,7 +147,6 @@ export default function AppPage() {
     hourClicks: { hour: number; clicks: number }[];
   }>(null);
 
-  const tlogRef = useRef<HTMLDivElement>(null);
   const chatBodyRef = useRef<HTMLDivElement>(null);
   const hydrated = useRef(false);
 
@@ -196,7 +196,7 @@ export default function AppPage() {
       setCompetitors(saved.competitors || []); setChat(saved.chat || []);
       setDrafts(saved.drafts || []); setFeed(saved.feed || {}); setFeedAt(saved.feedAt);
       setDocCache(saved.docs || {});
-      setEstTraffic(saved.estTraffic || null);
+      setBoard(saved.board || null);
       setGscSite(saved.gscSite || "");
       setRecIds(saved.recIds || {});
       setEntered(true);
@@ -243,7 +243,7 @@ export default function AppPage() {
 
     const move = arrivalFor(incoming, entered ? url : null);
     // On a phone the dashboard is one column at a time, and this is the one they came for.
-    setMtab("agents"); setOpen((o) => ({ ...o, ugc: true }));
+    setMtab("agents");
     if (move.kind === "start") {
       setInputUrl(incoming);
       fetch("/api/growth/start", { method: "POST", keepalive: true }).catch(() => {});
@@ -261,6 +261,25 @@ export default function AppPage() {
   useEffect(() => {
     loadMe().catch(() => {}).finally(() => setAuthReady(true));
   }, [loadMe]);
+
+  // /app?signin=1 and /app?signup=1 are how every menu and the billing buttons ask for an
+  // account. `next` is where the person was going: signing in brings them back to this same
+  // address, now with an account, and this sends them on.
+  useEffect(() => {
+    if (!authReady) return;
+    const q = new URLSearchParams(window.location.search);
+    const mode = q.has("signup") ? "signup" : q.has("signin") ? "login" : null;
+    if (!mode) return;
+    const to = q.get("next") ? safeNext(q.get("next")) : DEFAULT_NEXT;
+    if (authUser) {
+      if (to !== DEFAULT_NEXT) { window.location.replace(to); return; }
+      for (const k of ["signin", "signup", "next"]) q.delete(k);
+      window.history.replaceState({}, "", `/app${q.size ? `?${q}` : ""}`);
+    } else if (accountsEnabled) {
+      setAuthStart({ mode, next: to === DEFAULT_NEXT ? undefined : to });
+      setAuthOpen(true);
+    }
+  }, [authReady, authUser, accountsEnabled]);
 
   // The server just refused an AI request, so what the screen says about the plan is out of
   // date. A visitor who has had their free look is asked to sign up, not shown an error.
@@ -329,11 +348,6 @@ export default function AppPage() {
     return () => clearTimeout(timer);
   }, [entered, profile, authUser, accountsEnabled]);
 
-  /* collapse the decorative terminal by default on small screens */
-  useEffect(() => {
-    if (entered && typeof window !== "undefined" && window.innerWidth <= 720) setTermCollapsed(true);
-  }, [entered]);
-
   /* ---- Google Search Console status (+ handle OAuth redirect) ---- */
   useEffect(() => {
     fetch("/api/google/status").then((r) => r.json()).then((g) => {
@@ -358,15 +372,13 @@ export default function AppPage() {
     }
     const qs = new URLSearchParams(window.location.search);
     const nxt = qs.get("next");
-    if (nxt && isSafeNext(nxt)) {
+    if (nxt && !qs.has("signin") && !qs.has("signup") && isSafeNext(nxt)) {
       // Keep the user's intent across sign-in and website analysis. Only internal
       // product paths are accepted — a `next` from a URL is untrusted input.
       try { sessionStorage.setItem(NEXT_KEY, nxt); } catch { /* private mode */ }
     }
     const t = qs.get("tab");
     if (t === "agents" || t === "analytics" || t === "company" || t === "chat") setMtab(t);
-    const ch = qs.get("channel");
-    if (ch) setOpen((o) => ({ ...o, [ch]: true }));
   }, [authUser, url]);
 
   /* ---- one-time "site not verified" popup when connected but no verified property ---- */
@@ -409,33 +421,9 @@ export default function AppPage() {
   /* ---- persist whenever meaningful state changes ---- */
   useEffect(() => {
     if (!hydrated.current || !entered || !profile || demo) return;
-    const s: Saved = { url, profile, competitors, chat, drafts, feed, feedAt, docs: docCache, estTraffic, gscSite, recIds };
+    const s: Saved = { url, profile, competitors, chat, drafts, feed, feedAt, docs: docCache, board, gscSite, recIds };
     saveState(s);
-  }, [url, profile, competitors, chat, drafts, feed, feedAt, docCache, estTraffic, entered, demo, gscSite, recIds]);
-
-  /* ---- terminal strip stream on enter ---- */
-  useEffect(() => {
-    if (!entered) return;
-    const el = tlogRef.current; if (!el) return;
-    const host = hostOf(url) || "your site";
-    const brand = profile?.name || host;
-    const channels = (Object.keys(feed).length ? Object.keys(feed) : visibleAgents.map((a) => a.id));
-    const lines = buildTermLines(brand, host, channels, visibleAgents.length);
-    el.innerHTML = "";
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) { el.innerHTML = lines.map(([c, t]) => `<div class="${c}">${esc(t)}</div>`).join(""); return; }
-    let i = 0; let timer: ReturnType<typeof setTimeout>;
-    const next = () => {
-      if (!tlogRef.current) return;
-      if (i >= lines.length) { el.insertAdjacentHTML("beforeend", '<div><span class="tl-p">populr@ai:~$</span> <span style="display:inline-block;width:7px;height:12px;background:var(--fg);vertical-align:-2px"></span></div>'); el.scrollTop = el.scrollHeight; return; }
-      const [c, t] = lines[i++];
-      el.insertAdjacentHTML("beforeend", `<div class="${c}">${esc(t)}</div>`); el.scrollTop = el.scrollHeight;
-      timer = setTimeout(next, 240 + Math.random() * 260);
-    };
-    timer = setTimeout(next, 300);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entered]);
+  }, [url, profile, competitors, chat, drafts, feed, feedAt, docCache, board, entered, demo, gscSite, recIds]);
 
   useEffect(() => { chatBodyRef.current?.scrollTo(0, chatBodyRef.current.scrollHeight); }, [chat, typing]);
 
@@ -450,7 +438,6 @@ export default function AppPage() {
     const { url: u, display } = canonicalSource(source, raw);
     setUrl(u); setProgress(0); setGscError(null); setGscSite(""); setRecIds({});
     setArriving(false); setStartError("");
-    const steps = 5;
     const bump = (n: number) => setProgress(n);
     let lastErr: unknown = null;
     try {
@@ -458,6 +445,21 @@ export default function AppPage() {
       // Retry once so a single flaky response / malformed JSON doesn't drop the whole
       // analysis into demo mode (and then get saved).
       let p: Profile | null = null;
+      // One request reads the site, runs the checks, describes the business and proposes the
+      // day's work. It used to be three, and the one that proposed the work never saw the site.
+      const site = source !== "gbp";
+      let made: { board: Board; profile?: Record<string, unknown> } | null = null;
+      if (site) {
+        try {
+          made = await askServer<{ board: Board; profile?: Record<string, unknown> }>("/api/agents/board", { url: u, profile: true, about: sourceDesc.trim() || undefined });
+          const said = made.profile ? normalizeProfile(made.profile) as unknown as Profile : null;
+          if (said?.name && said.oneLiner) p = { ...said, competitors: realCompetitors(said) };
+        } catch (e) {
+          lastErr = e;
+          if ((e as AiError)?.code === "page_unreadable") { setAskWhat(true); throw e; }
+          if (["sign_in_required", "plan_required", "free_limit", "free_one_site"].includes((e as AiError)?.code ?? "")) throw e;
+        }
+      }
       for (let attempt = 0; attempt < 2 && !p; attempt++) {
         try {
           const subject = source === "website" ? `the website ${u}` : `the ${SOURCE_LABEL[source]} ${display} (${u})`;
@@ -510,54 +512,19 @@ export default function AppPage() {
           })
           .catch(() => {});   // positioning already covers this slot
       }
-      // Phase 2: generate a company-specific agents feed, and (separately) an
-      // estimated-traffic figure. Kept as two calls so a failure in one can't break the other.
-      let genFeed: Record<string, FeedEntry> | null = null;
-      // This call used to also ask for "rankings" — {"pos":"#3","query":"…","trend":"↑2"} — and
-      // the Top queries panel rendered them with no caveat. A model was guessing Google
-      // positions and the dashboard presented them as measurements. Anyone reading "#3 ↑2"
-      // concluded they ranked third and had moved up two places.
-      //
-      // It cannot be fixed with a label. The panel's honest content is either Search Console
-      // data or an invitation to connect it, so the field is gone from the prompt and the
-      // parse rather than dimmed in the UI. Nothing generated is worth a number nobody
-      // measured — and we publish a guide about tools that do exactly this.
-      const insP = ai(
-        `You are Populr, an AI CMO for ${p.name} — ${p.oneLiner}. Audience: ${p.audience}. Competitors: ${(p.competitors || []).join(", ")}.
-Output ONLY compact valid JSON (no markdown, no prose). Each item's first string is a specific, descriptive opportunity in 6-12 words. Do not mention Populr unless the analyzed site is Populr. Never invent counts or statistics anywhere. Exactly this shape:
-{"feed":{"ugc":{"summary":"short channel note, no numbers","items":[["one thing to film on a phone","Write script"]]},"reddit":{"summary":"short channel note, no numbers","items":[["short thread angle","Draft reply"]]},"seo":{"summary":"short channel note, no numbers","items":[["short keyword or fix","Draft post"]]},"geo":{"summary":"short channel note, no numbers","items":[["short AI-search gap","Fix gap"]]},"x":{"summary":"short channel note, no numbers","items":[["short post idea","Draft"]]},"linkedin":{"summary":"short channel note, no numbers","items":[["short post idea","Review"]]},"articles":{"summary":"short channel note, no numbers","items":[["short article title","Open"]]}}}
-Give exactly 2 items per channel, all specific to ${p.name}. Keep it short so the JSON is complete.`
-      ).then((t) => {
-        try {
-          const ins = extractJson<{ feed?: Record<string, FeedEntry> }>(t);
-          if (ins.feed) genFeed = ins.feed;
-        } catch { /* the feed has its own deterministic fallback below */ }
-      }).catch(() => { /* same */ });
-
-      const trafP = ai(
-        `Estimate realistic MONTHLY Google Search numbers for the website ${u} (${p.name} — ${p.oneLiner}). Consider how well-known and large the site is.
-Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>,"visits":<integer>}`
-      ).then((t) => {
-        try { const tt = extractJson<{ impressions?: number; clicks?: number; visits?: number }>(t); if (typeof tt.impressions === "number" && tt.impressions > 0) setEstTraffic({ impressions: tt.impressions, clicks: tt.clicks || 0, visits: tt.visits || 0 }); else setEstTraffic(null); }
-        catch { setEstTraffic(null); }
-      }).catch(() => setEstTraffic(null));
-
-      await Promise.allSettled([insP, trafP]);
-      // Honest numbers only: the feed shown, the counts spoken, and the dataset logged
-      // all come from the same real items — no invented "36 opportunities" copy.
-      const finalFeed = withHonestSummaries(normalizeFeed(genFeed ?? undefined, p, u, Date.now()));
+      const found = made?.board ?? null;
+      const finalFeed = found ? feedFromBoard(found) : {};
+      setBoard(found); setBoardError("");
       setFeed(finalFeed);
       setFeedAt(Date.now());
       logRecBatch(u, p, finalFeed).then((ids) => { if (Object.keys(ids).length) setRecIds(ids); });
       setDocCache({});
-      const chCount = Object.keys(finalFeed).length;
-      const total = Object.values(finalFeed).reduce((n, e) => n + (e.items?.length || 0), 0);
-      const top = Object.entries(finalFeed).sort((a, b) => (b[1].items?.length || 0) - (a[1].items?.length || 0))[0];
-      const firstItem = top?.[1]?.items?.[0]?.[0];
-      setChat([
-        { who: "ai", text: `Morning. I analyzed ${p.name || hostOf(u)} — ${chCount} agents reported in.` },
-        { who: "ai", text: `Headline: ${total} opportunities across ${chCount} channels.${firstItem ? ` Highest expected impact: "${firstItem}" — start there.` : " Start with the feed below."}` },
-      ]);
+      const start = found ? pickToday(found.jobs)[0] : undefined;
+      setChat([{ who: "ai", text: [
+        found?.pages.length ? `I read ${found.pages.length} ${found.pages.length === 1 ? "page" : "pages"} of ${found.domain} and ran ${found.checks.length} checks. It scores ${found.score} out of 100.` : `I've noted what you told me about ${p.name || hostOf(u)}.`,
+        start ? `I'd start with this: ${start.title}.` : "",
+        "Ask me anything about it.",
+      ].filter(Boolean).join(" ") }]);
       bump(5); setDemo(false); setEntered(true);
     } catch (e) {
       setProgress(-1);
@@ -569,81 +536,75 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
     }
   }, [inputUrl, source, sourceDesc]);
 
-  /* ---- agent work item ---- */
-  async function workItem(agentId: string, idx: number, item: string, agentName: string) {
-    const key = agentId + ":" + idx;
-    setBusyItem(key);
-    // Open the panel on the press.
-    //
-    // This used to wait for the whole generation, so a press changed one button caption to
-    // "…" and nothing else for ten or twenty seconds — long enough to read as a dead click
-    // and press again. The work takes as long as it takes; what was missing was any evidence
-    // it had started.
-    setDoc({ title: item, body: "", loading: true });
-    let body: string;
+  /* ---- the board ---- */
+  const readAgain = useCallback(async () => {
+    if (!url) return;
+    setReading(true); setBoardError("");
     try {
-      const brand = profile?.name || hostOf(url) || "the site";
-      const oneLiner = profile?.oneLiner || "this product";
-      const voice = profile?.voice || "clear, practical, specific";
-      const context = `Website: ${url || "unknown"}\nBrand: ${brand}\nSummary: ${oneLiner}\nVoice: ${voice}`;
-      const channelBrief: Record<string, string> = {
-        hn: `Write a Show HN launch post for ${brand}. Use the brand name ${brand}, never Populr, unless ${brand} itself is Populr. State a concrete problem, how the product works, technical or product decisions, and honest limitations. Avoid hype, marketing clichés, and unsupported claims.`,
-        linkedin: `Write a polished LinkedIn post for a founder or operator at ${brand}. Use the brand name ${brand}, never Populr, unless ${brand} itself is Populr. Start with a specific insight, support it with a concrete example, and end without a hard sell.`,
-        reddit: `Write a high-signal Reddit reply or post for ${brand}. Sound helpful, specific, and non-promotional.`,
-        x: `Write a concise X post or thread starter for ${brand}.`,
-        seo: `Write an SEO deliverable for ${brand}.`,
-        geo: `Write an AI-search / GEO deliverable for ${brand}.`,
-        ugc: `Write a script for a 30-second vertical video about ${brand}, filmed on a phone by the owner, their staff or a real customer. Give: a hook for the first two seconds; four shots, each with the time, what is on screen and the words said; the caption. Use at least one concrete detail from the page. Never write a personal experience as if it happened: where the person filming has to say something true about themselves, leave a slot in square brackets, like [how you found us]. If a hired creator films it, the caption must say it is a paid partnership.`,
-        articles: `Write a long-form article brief or outline for ${brand}.`,
-      };
-      // The same rules the server-side engines carry. Without them this path — the one that
-      // writes the posts a customer actually publishes — was the only one with nothing
-      // stopping it inventing a statistic.
-      const prompt = `You are the ${agentName} inside Populr.\n${context}\n${channelBrief[agentId] || ""}\nWork item: ${item}\nGround the deliverable in the real page details above. Produce the complete, ready-to-use deliverable. No preamble — just the deliverable.\n\n${DELIVERABLE_RULES}`;
-
-      // Streamed, because a person is reading this one. The skeleton showed that work had
-      // started; this shows the work. Text is appended to the open panel as it arrives, so
-      // the first sentence is readable while the last is still being written.
-      body = "";
-      await streamAi(prompt, {
-        onText: (chunk) => {
-          body += chunk;
-          setDoc((d) => (d && d.title === item ? { ...d, body: (d.body || "") + chunk, loading: false } : d));
-        },
-        onError: (msg) => showToast(msg),
-      }, { url });
-      if (!body.trim()) throw new Error("The model returned nothing. Try again.");
-      setDemo(false);
+      // What they've already had, so tomorrow isn't today again.
+      const had = (board?.jobs ?? []).filter((j) => j.quote).map((j) => j.title);
+      const d = await askServer<{ board: Board }>("/api/agents/board", { url, avoid: board && Date.now() - board.at > 3_600_000 ? had : [], about: profile?.description || profile?.oneLiner });
+      const next = feedFromBoard(d.board);
+      setBoard(d.board); setFeed(next); setFeedAt(Date.now());
+      if (profile) logRecBatch(url, profile, next).then((ids) => { if (Object.keys(ids).length) setRecIds(ids); });
     } catch (e) {
-      showToast(`AI request failed: ${aiErrorText(e).slice(0, 160)}`);
-      setBusyItem("");
+      const why = aiErrorText(e).slice(0, 180);
+      setBoardError(why);
+      if (board) showToast(why);
+    } finally { setReading(false); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [url, board, profile]);
+
+  // A new day's work is ready when the dashboard is opened, not when somebody asks for it. The
+  // old board stays on screen while the new one is made.
+  const readToday = useRef(false);
+  useEffect(() => {
+    if (readToday.current || !settled || !authReady || !entered || !profile || !url || (accountsEnabled && !authUser)) return;
+    readToday.current = true;
+    if (!board || Date.now() - board.at > 20 * 3_600_000) void readAgain();
+  }, [settled, authReady, entered, profile, url, accountsEnabled, authUser, board, readAgain]);
+
+  useEffect(() => {
+    if (!doc) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setDoc(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [doc]);
+
+  /** Which of today's jobs already has something written for it. */
+  const done = useMemo(() => new Set((board?.jobs ?? []).filter((j) => drafts.some((d) => d.jobId === j.id && d.title === j.title)).map((j) => j.id)), [board, drafts]);
+
+  async function doJob(job: Job) {
+    // The studio makes the video: words on a page are not what that job asked for.
+    if (job.agent === "ugc" && SHOW_CONTENT_ENGINE) { window.location.href = `/studio/ugc?idea=${encodeURIComponent(job.title)}`; return; }
+    setBusyItem(job.id);
+    setDoc({ title: job.title, body: "", loading: true });
+    try {
+      const { work } = await askServer<{ work: Work }>("/api/agents/work", { url, brand: profile?.name, language: profile?.language, job });
+      setDoc({ title: job.title, body: work.text, paste: work.paste, checked: work });
+      setDemo(false);
+      const fix = job.agent === "seo" || job.agent === "geo";
+      const recId = recIds[`${job.agent}:${(board?.jobs ?? []).filter((j) => j.agent === job.agent).findIndex((j) => j.id === job.id)}`];
+      if (!fix) setDrafts((d) => [...d, { id: `${job.id}:${Date.now()}`, jobId: job.id, title: job.title, channel: job.agent, body: work.text, approved: false, recId, confirm: work.confirm }]);
+      logRecEvent(recId, "drafted", { title: job.title, body: work.text, channel: job.agent });
+    } catch (e) {
+      showToast(aiErrorText(e).slice(0, 160));
       setDoc(null);   // the panel opened optimistically; take it away rather than leave it spinning
-      return;
-    }
-    setBusyItem("");
-    setDrafts((d) => [...d, { id: key + ":" + Date.now(), title: item, channel: agentId, body, approved: false, recId: recIds[key] }]);
-    setDoc({ title: item, body });
-    logRecEvent(recIds[key], "drafted", { title: item, body, channel: agentId });
+    } finally { setBusyItem(""); }
   }
 
   /* ---- docs ---- */
   async function openDoc(id: string, name: string) {
     if (docCache[id]) { setDoc({ title: name, body: docCache[id] }); return; }
-    if (!profile || demo) { setDoc({ title: name, body: DOC_DEMO[id] || "—" }); return; }
+    if (!profile || !DOC_KINDS.includes(id as never)) return;
     setDoc({ title: name, body: "", loading: true });
     try {
-      let body = "";
-      await streamAi(`You are Populr, the AI CMO for ${profile.name} (${profile.oneLiner}). Voice: ${profile.voice}. Audience: ${profile.audience}.\nWrite the document "${name}" for this company, grounded in the real page details above. Be specific and practical. Use plain text with short sections. No preamble.\n\n${DELIVERABLE_RULES}`, {
-        onText: (chunk) => {
-          body += chunk;
-          setDoc((d) => (d && d.title === name ? { ...d, body: (d.body || "") + chunk, loading: false } : d));
-        },
-      }, { url });
-      if (!body.trim()) throw new Error("The model returned nothing. Try again.");
-      setDocCache((c) => ({ ...c, [id]: body }));
-      setDoc({ title: name, body });
+      const { work } = await askServer<{ work: Work }>("/api/agents/work", { url, brand: profile.name, doc: id, competitors: competitors.map((c) => c.n) });
+      setDocCache((c) => ({ ...c, [id]: work.paste ?? work.text }));
+      setDoc({ title: name, body: work.text, paste: work.paste, checked: work });
     } catch (e) {
-      setDoc({ title: name, body: `AI request failed: ${aiErrorText(e).slice(0, 200)}` });
+      setDoc(null);
+      showToast(aiErrorText(e).slice(0, 200));
     }
   }
 
@@ -752,7 +713,9 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
     try {
       // The server owns classification, evidence retrieval, deterministic decision-making,
       // and rendering. The browser sends the founder's request, never an assembled prompt.
-      const recentTurns = chat.slice(-6).map((m) => `${m.who === "me" ? "Founder" : "CMO"}: ${m.text}`).join("\n");
+      // The server reads the first 4,000 characters, so the oldest turns give way, never the newest.
+      const facts = board ? `CMO: ${boardForChat(board).slice(0, 1_600)}\n` : "";
+      const recentTurns = facts + chat.slice(-6).map((m) => `${m.who === "me" ? "Founder" : "CMO"}: ${m.text}`).join("\n").slice(-(3_900 - facts.length));
       const lastAi = [...chat].reverse().find((m) => m.who === "ai")?.text || "";
       const r = await fetch("/api/cmo/respond", {
         method: "POST",
@@ -760,12 +723,12 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
         body: JSON.stringify({ wsid: workspaceId(), url, profile, question: q, recentTurns, source: lastAi, hasSelection: !!lastAi }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.text) throw new Error(d.error || "cmo response failed");
+      if (!r.ok || !d.text) throw new Error(d.hint || d.error || "no answer came back");
       reply = d.text as string;
       intent = d.intent || "strategy";
       setDemo(false);
     } catch (e) {
-      reply = `AI request failed: ${aiErrorText(e).slice(0, 200)}`;
+      reply = `I couldn't answer that just now (${aiErrorText(e).slice(0, 200)}). Try again in a minute.`;
     }
     const action = await offer;
     setTyping(false); setChat((c) => [...c, { who: "ai", text: reply, intent, action }]);
@@ -781,21 +744,11 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
    *  site that can't be read costs nothing: a reload brings the old workspace back. */
   function clearWorkspace() {
     setEntered(false); setProfile(null); setInputUrl(""); setUrl(""); setProgress(-1);
-    setChat([]); setDrafts([]); setCompetitors([]); setGscSite(""); setGscError(null); setFeed({}); setDocCache({}); setEstTraffic(null); setRecIds({});
+    setChat([]); setDrafts([]); setCompetitors([]); setGscSite(""); setGscError(null); setFeed({}); setBoard(null); setBoardError(""); setDocCache({}); setRecIds({});
   }
 
   const pendingDrafts = useMemo(() => drafts.filter((d) => !d.published), [drafts]);
   const approvedDrafts = useMemo(() => pendingDrafts.filter((d) => d.approved), [pendingDrafts]);
-
-  const visibleAgents = useMemo(() => {
-    const withWork = AGENTS.filter((a) => {
-      const hasFeed = !!(feed[a.id]?.items?.length);
-      const hasDrafts = pendingDrafts.some((d) => d.channel === a.id);
-      // Always there, so a workspace saved before the UGC agent existed gets it too.
-      return hasFeed || hasDrafts || (a.id === "ugc" && !!profile);
-    });
-    return withWork.length ? withWork : AGENTS.slice(0, 6);
-  }, [feed, pendingDrafts, profile]);
 
   async function togglePush() {
     if (!pushStatus?.configured || pushBusy) return;
@@ -831,19 +784,8 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
   }
 
   function openDraft(d: Draft) {
-    setDoc({ title: d.title, body: d.body });
+    setDoc({ title: d.title, body: d.body, ...(d.confirm ? { checked: { confirm: d.confirm } } : {}) });
   }
-
-  const estimated = !gscData && !!estTraffic;
-  const d = estTraffic ? buildEstData(estTraffic, range, url || "cosmos") : CHART[range];
-  // Keyed on the 12-hour slot so the board turns over twice a day, and so a reload inside
-  // a slot shows the same list rather than reshuffling under the reader.
-  const slot = Math.floor(Date.now() / FEED_SLOT_MS);
-  // Whether the generated feed is still inside its slot. Depends on `slot` so it is
-  // re-evaluated when the board is due to turn over.
-  const fresh = useMemo(() => feedIsFresh(feedAt), [feedAt, slot]);
-  const contextualFeed = useMemo(() => buildFallbackFeed(profile, url), [profile, url, slot]);
-  const geoGaps = feed.geo?.items?.length ? feed.geo.items : contextualFeed.geo?.items || [];
 
   // Read-only: GET never triggers a check, so opening the dashboard costs nothing.
   useEffect(() => {
@@ -881,24 +823,24 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
   }
   const suggestedQuestions = useMemo(() => {
     const brand = profile?.name || hostOf(url) || "this site";
-    const oneLiner = profile?.oneLiner || "the product";
+    // From today's board, so the first question is about something on this screen.
+    const first = board ? pickToday(board.jobs)[0] : undefined;
+    const about = board?.jobs.find((j) => j.agent === "x" || j.agent === "linkedin" || j.agent === "ugc")?.title;
     return chatMode === "copy"
       ? [
-          `Write a sharper homepage hero for ${brand}.`,
-          `Draft a LinkedIn post announcing ${oneLiner}.`,
-          `Turn the top draft into a stronger hook.`,
-          `Rewrite the value prop so it sounds more premium.`,
+          `Write a better first line for ${hostOf(url) || "my site"}`,
+          about ? `Write an Instagram caption about this: ${about}` : `Write an Instagram caption for ${brand}`,
+          `Write a WhatsApp message to past customers`,
         ]
       : [
-          `What should we fix first for ${brand}?`,
-          `Which channel has the highest leverage right now?`,
-          `What would you pause this week?`,
-          `What is the next best move based on today's data?`,
+          first ? `Why start with "${first.title}"?` : `What should I do first?`,
+          `Which of these can I skip this week?`,
+          `Who should ${brand} be selling to?`,
         ];
-  }, [chatMode, profile, url]);
+  }, [chatMode, profile, url, board]);
 
   /* ================= ONBOARDING ================= */
-  const steps = ["reading your site", "building product profile", "checking channels", "scoring opportunities", "writing today's plan"];
+  const steps = ["opening your site", "reading its main pages", "running the checks", "finding what's worth doing", "making sure every idea quotes your site"];
 
   // Once the analysis starts, the dashboard's shape appears immediately.
   //
@@ -953,10 +895,10 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
 
   if (!entered && (progress >= 0 || arriving)) {
     return (
-      <div className="appui">
+      <>
         <DashboardSkeleton steps={steps} progress={Math.max(0, progress)} />
         {planStrip}
-      </div>
+      </>
     );
   }
 
@@ -964,12 +906,12 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
     return (
       <div className="appui">
         {accountsEnabled && !authUser && (
-          <button className="authbtn ob-auth" onClick={() => setAuthOpen(true)}>Sign in</button>
+          <button className="authbtn ob-auth" onClick={() => openAuth("login")}>Log in</button>
         )}
         {authUser && (
-          <span className="who ob-auth"><span className="whoemail">{authUser}</span><button className="lo" onClick={logout}>logout</button></span>
+          <span className="who ob-auth"><span className="whoemail">{authUser}</span><button className="lo" onClick={logout}>Log out</button></span>
         )}
-        {authOpen && <AuthModal onClose={() => setAuthOpen(false)} />}
+        {authOpen && <AuthModal start={authStart.mode} next={authStart.next} onClose={() => setAuthOpen(false)} />}
         {planStrip}
         <div className="onboard hm-hero">
           <LightField />
@@ -1052,19 +994,17 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
 
   /* ================= DASHBOARD ================= */
   return (
-    <div className="appui">
-      <div className={"appshell" + (termCollapsed ? " term-collapsed" : "")}>
+    <div className="appui dash2">
+      {/* Read again once the business has a name: the panel shows whose workspace this is. */}
+      <StudioNav key={profile?.name ?? ""} />
+      <div className="appshell">
         <div className="topbar">
           <div className="tb-l">
             <Logo />
             <span className="sep">·</span>
-            <span className="mono" style={{ fontSize: 11, color: "var(--dim)" }}>{profile?.name ? `${profile.name} · AI CMO` : hostOf(url) ? `${hostOf(url)} · AI CMO` : "AI CMO Terminal"}</span>
+            <span className="tb-name">{profile?.name || hostOf(url)}</span>
           </div>
           <div className="tb-r">
-            <a href="/app/campaigns" className="credits" style={{ textDecoration: "none", color: "inherit" }} title="Marketing Missions — your AI CMO assigns work">missions ↗</a>
-            <a href="/app/team" className="credits" style={{ textDecoration: "none", color: "inherit" }} title="Your nine marketing agents and what each did today">team ↗</a>
-            <a href="/worked" className="credits" style={{ textDecoration: "none", color: "inherit" }} title="Recommendations ranked by measured outcome">worked ↗</a>
-            <span className="credits">{cloud ? "cloud" : "local"}</span>
             {authUser && (
               <button className="bell" onClick={() => setPlanOpen(true)} title="Today's posting plan">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
@@ -1094,12 +1034,12 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
                 )}
               </button>
             )}
-            {authUser && plan?.tier === "trial" && liveTrial && <a href="/account" className="trialchip">{liveTrial.daysLeft}d left</a>}
+            {authUser && plan?.tier === "trial" && liveTrial && <a href="/account" className="trialchip">{liveTrial.daysLeft} days left</a>}
             {authUser && plan?.tier === "free" && <a href="/account" className="trialchip">Free plan</a>}
             {authUser ? (
-              <span className="who"><span className="whoemail">{authUser}</span><button className="lo" onClick={logout}>logout</button></span>
+              <span className="who"><span className="whoemail">{authUser}</span><button className="lo" onClick={logout}>Log out</button></span>
             ) : accountsEnabled ? (
-              <button className="authbtn" onClick={() => setAuthOpen(true)}>Sign in</button>
+              <button className="authbtn" onClick={() => openAuth("login")}>Log in</button>
             ) : null}
             <a href="/account" className="avatar" title="Account">{(authUser?.[0] || hostOf(url)[0] || "c").toUpperCase()}</a>
             <button className="tb-burger" onClick={() => setNavOpen((v) => !v)} aria-label="Menu" aria-expanded={navOpen}>
@@ -1110,19 +1050,30 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
             <>
               <div className="tb-scrim" onClick={() => setNavOpen(false)} />
               <div className="tb-drop" role="menu">
-                <a href="/app/campaigns" role="menuitem">Marketing Missions</a>
-                <a href="/worked" role="menuitem">What actually worked</a>
+                <a href="/tomorrow" role="menuitem">Tomorrow</a>
+                {SHOW_CONTENT_ENGINE && <a href="/studio/ugc" role="menuitem">UGC studio</a>}
+                {SHOW_CONTENT_ENGINE && <a href="/studio/creators" role="menuitem">Creators</a>}
+                <a href="/studio/social" role="menuitem">Publishing</a>
+                <a href="/studio/launch" role="menuitem">Launch</a>
+                <a href="/worked" role="menuitem">Results</a>
+                <a href="/app/campaigns" role="menuitem">Missions</a>
+                <a href="/app/team" role="menuitem">Team</a>
+                <a href="/studio/integrations" role="menuitem">Settings</a>
+                <a href="/account" role="menuitem">Billing</a>
                 <button role="menuitem" onClick={() => { setNavOpen(false); setPlanOpen(true); }}>Today&apos;s posting plan</button>
                 {authUser && pushStatus?.configured && (
                   <button role="menuitem" onClick={() => { togglePush(); }} disabled={pushBusy}>
                     Publish reminders: {pushStatus.subscribed ? "on" : "off"}
                   </button>
                 )}
-                <span className="tb-drop-status">{cloud ? "cloud" : "local"}{plan?.tier === "trial" && liveTrial ? ` · ${liveTrial.daysLeft}d trial left` : ""}</span>
+                <span className="tb-drop-status">{cloud ? "Saved to your account" : "Saved in this browser"}{plan?.tier === "trial" && liveTrial ? `. ${liveTrial.daysLeft} days of trial left` : ""}</span>
                 {authUser ? (
                   <button role="menuitem" onClick={() => { setNavOpen(false); logout(); }}>Log out</button>
                 ) : accountsEnabled ? (
-                  <button role="menuitem" onClick={() => { setNavOpen(false); setAuthOpen(true); }}>Sign in</button>
+                  <>
+                    <button role="menuitem" onClick={() => { setNavOpen(false); openAuth("login"); }}>Log in</button>
+                    <button role="menuitem" onClick={() => { setNavOpen(false); openAuth("signup"); }}>Sign up</button>
+                  </>
                 ) : null}
               </div>
             </>
@@ -1135,55 +1086,56 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
           </div>
         )}
 
-        <div className="termstrip">
-          <button className="term-toggle" onClick={() => setTermCollapsed((v) => !v)}>{termCollapsed ? "[+] expand" : "[–] collapse"}</button>
-          <div className="tlog" ref={tlogRef} />
-        </div>
+        <div className="dash2-body" data-tab={mtab}>
+          <main className="dash2-main">
+            <div className="dash2-tabs" role="tablist" aria-label="Dashboard">
+              {([["agents", "Today"], ["analytics", "Site and numbers"], ["company", "Your business"]] as const).map(([id, label]) => (
+                <button key={id} role="tab" id={`tab-${id}`} aria-selected={mtab === id || (id === "agents" && mtab === "chat")} aria-controls={`view-${id}`} onClick={() => setMtab(id)}>{label}</button>
+              ))}
+            </div>
 
-        {/* The first thing, above everything else: is my marketing handled, and does
-            anything need me. The columns below are for anyone who wants to dig. */}
-        <HomeHero company={profile?.name} />
-
-        <ResizableDash>
-          {/* COMPANY */}
-          <div className={"col" + (mtab === "company" ? " mactive" : "")}>
-            <div className="col-head"><span className="ct">Company</span><span className="ca"><button title="Reset" aria-label="Reset" onClick={reset}><Icon name="gear" size={15} /></button></span></div>
-            <div className="col-body">
-              {url && <AutopilotNudge url={url} phoneOnly onOpen={() => { setMtab("analytics"); setTab("seo"); }} />}
-              <p className="company-desc">{profile?.description || profile?.positioning || "—"}</p>
+          {/* YOUR BUSINESS */}
+          <section className="dv dv-company" id="view-company" role="tabpanel" aria-labelledby="tab-company">
+            <div className="dv-in">
+              <h1 className="dv-h">{profile?.name || "Your business"}</h1>
+              <p className="company-desc">{profile?.description || profile?.positioning || "Nothing written yet."}</p>
+              {(profile?.audience || profile?.voice) && (
+                <dl className="dv-facts">
+                  {profile?.audience && <div><dt>Who it&apos;s for</dt><dd>{profile.audience}</dd></div>}
+                  {profile?.voice && <div><dt>How it sounds</dt><dd>{profile.voice}</dd></div>}
+                </dl>
+              )}
               <Section id="documents" label="Documents">
                 {DOCS.map((doc) => (
                   <button className="docrow" key={doc.id} onClick={() => openDoc(doc.id, doc.name)}>
-                    <span className="di"><Icon name={doc.icon} size={15} /></span>{doc.name}
-                    {doc.tag && <span className="new">NEW</span>}{doc.count && <span className="cnt">{doc.count}</span>}
+                    <span className="di"><Icon name={doc.icon} size={15} /></span><span className="dn">{doc.name}<small>{doc.what}</small></span>
                   </button>
                 ))}
               </Section>
               <Section id="competitors" label="Competitors" meta={competitors.length || null}>
-                <p className="company-desc" style={{ marginBottom: 10 }}>
-                  These names drive comparison pages, objection handling, and positioning. Populr keeps them tied to the current website instead of reusing stale defaults.
-                </p>
                 {competitors.length ? competitors.map((c) => (
                   <div className="comp-row" key={c.n}>
                     <span className="cdot" style={{ background: c.c + "22", border: `1px solid ${c.c}55`, color: c.c }}>●</span>
                     <span>{c.n}</span>
                   </div>
                 )) : (
-                  <div className="placeholder" style={{ marginTop: 0 }}>No competitor set yet. Re-run analysis to refresh the comparison set.</div>
+                  <div className="placeholder" style={{ marginTop: 0 }}>No competitors found yet. Tell the CMO who you lose customers to.</div>
                 )}
               </Section>
+              <button className="td-link dv-reset" onClick={reset}>Use Populr for a different website</button>
             </div>
-          </div>
+          </section>
 
-          {/* ANALYTICS */}
-          <div className={"col" + (mtab === "analytics" ? " mactive" : "")}>
-            <div className="col-head"><span className="ct">Analytics</span></div>
+          {/* THE SITE, AND WHAT GOOGLE SAYS ABOUT IT */}
+          <section className="dv dv-analytics" id="view-analytics" role="tabpanel" aria-labelledby="tab-analytics">
+            <h1 className="dv-h">Your site</h1>
             <div className="tabs">
               {(["overview", "seo"] as const).map((t) => (
-                <button key={t} className={"tab" + (tab === t ? " on" : "")} onClick={() => setTab(t)}>{t === "overview" ? "Overview" : "SEO"}</button>
+                <button key={t} className={"tab" + (tab === t ? " on" : "")} onClick={() => setTab(t)}>{t === "overview" ? "Overview" : "Fix my site"}</button>
               ))}
             </div>
-            <div className="col-body">
+            <div className="dv-in">
+              {tab === "overview" && board && <SiteScore board={board} busy={busyItem} onWork={doJob} />}
               {gsc.configured && authUser && !gsc.connected && (
                 <a href="/api/google/connect" className="gsc-card">
                   <span className="gsc-ic">
@@ -1191,7 +1143,7 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
                   </span>
                   <span className="gsc-txt">
                     <strong>Connect Google Search Console</strong>
-                    <span>Real impressions, clicks, queries — powers analytics and smarter publish timing.</span>
+                    <span>See how often you show up in Google, what people searched, and who clicked.</span>
                   </span>
                   <span className="gsc-go">Connect →</span>
                 </a>
@@ -1202,8 +1154,8 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 9v4" /><path d="M12 17h.01" /><path d="M10.3 3.9 2.4 18a1.9 1.9 0 0 0 1.7 2.8h15.8a1.9 1.9 0 0 0 1.7-2.8L13.7 3.9a1.9 1.9 0 0 0-3.4 0z" /></svg>
                   </span>
                   <span className="gsc-txt">
-                    <strong>Connected — but no verified site</strong>
-                    <span>This Google account owns no verified site in Search Console, so there&apos;s no data to pull. Showing an estimate instead.</span>
+                    <strong>Connected, but no verified site</strong>
+                    <span>This Google account owns no verified site in Search Console, so there&apos;s nothing to show yet.</span>
                   </span>
                   <a className="gsc-go" href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer" style={{ background: "var(--amberr)" }}>Verify a site →</a>
                 </div>
@@ -1216,72 +1168,42 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
                   </select>
                 </div>
               )}
-              <div className="rangebar">
+              {gscData && <div className="rangebar">
                 <span className="rlabel">Showing</span>
                 <span className="pillset">
                   <button className={"rpill" + (range === "7d" ? " on" : "")} onClick={() => setRange("7d")}>Last 7 days</button>
                   <button className={"rpill" + (range === "30d" ? " on" : "")} onClick={() => setRange("30d")}>Last 30 days</button>
                 </span>
-              </div>
+              </div>}
 
               {tab === "overview" && (
                 <>
                   {url && <AutopilotNudge url={url} onOpen={() => setTab("seo")} />}
                   <div className="an-h">How people found you</div>
-                  {gscData ? (
-                    <div className="an-s">Live · {displaySite(gscData.site)}</div>
-                  ) : gsc.connected && gsc.sites.length === 0 ? (
-                    <div className="an-s">Connected — no verified site, showing an estimate for {hostOf(url)}</div>
-                  ) : gscError ? (
-                    <div className="an-s">Search Console data did not load ({gscError}). Showing estimates for now.</div>
-                  ) : gsc.connected ? (
-                    <div className="an-s">Loading Search Console…</div>
-                  ) : estimated ? (
-                    <div className="an-s">Estimated for {hostOf(url)} — connect Search Console for exact numbers</div>
+                  {!gscData ? (
+                    <p className="geo-note">{gscError
+                      ? `Search Console didn't load (${gscError}). Nothing is shown in its place.`
+                      : gsc.connected && gsc.sites.length === 0 ? "Connected, but this Google account has no verified site yet."
+                      : gsc.connected ? "Loading from Search Console."
+                      : "Not measured yet. Only Google knows this, and Search Console is how it tells you. Connect it and the real numbers show here."}</p>
                   ) : (
-                    <div className="an-s">Sample figures — connect Search Console for live data</div>
-                  )}
-                  <div className="statgrid">
-                    <div className="statrow">
-                      {gscData ? (
-                        <>
+                    <>
+                      <div className="an-s">From Google Search Console, {displaySite(gscData.site)}</div>
+                      <div className="statgrid">
+                        <div className="statrow">
                           <div className="stat"><div className="sl">Impressions</div><div className="sv">{gscData.impressions}</div><div className="sd">{gscData.deltas.impressions}</div></div>
                           <div className="stat"><div className="sl">Clicks</div><div className="sv">{gscData.clicks}</div><div className="sd">{gscData.deltas.clicks}</div></div>
                           <div className="stat"><div className="sl">Click rate</div><div className="sv">{gscData.ctr}</div><div className="sd">{gscData.deltas.ctr}</div></div>
-                        </>
-                      ) : (
-                        <>
-                          {/* No growth arrows on sample figures.
-                              The numbers are labelled as samples, but "↗ +48.2%" is not a
-                              sample of anything — a shape can stand in for a real value, a
-                              trend cannot stand in for a real trend. Someone skimming reads
-                              the green arrow long before the caption above it, and leaves
-                              believing their clicks rose by half. */}
-                          <div className="stat"><div className="sl">Saw you in Google</div><div className="sv">{d.saw}</div><div className="sd sd-sample">sample</div></div>
-                          <div className="stat"><div className="sl">Clicked through</div><div className="sv">{d.clicked}</div><div className="sd sd-sample">sample</div></div>
-                          <div className="stat"><div className="sl">Visited your site</div><div className="sv">{d.visited}</div><div className="sd sd-sample">sample</div></div>
-                        </>
-                      )}
-                    </div>
-                    <div className="statfoot">
-                      {gscData
-                        ? <><span>avg. position <b>{gscData.position}</b> ({gscData.deltas.position})</span><span>vs prior {range === "7d" ? "7" : "30"} days</span></>
-                        : estimated
-                          ? <><span><b>{((estTraffic!.clicks / Math.max(estTraffic!.impressions, 1)) * 100).toFixed(1)}%</b> click rate</span><span>AI-estimated</span></>
-                          : <><span>example data — not your traffic</span><span>connect Search Console for real numbers</span></>}
-                    </div>
-                  </div>
-                  <Section id="traffic" label={gscData ? "Impressions & clicks" : "Traffic over time"} variant="head">
-                    <div className="chartbox">
-                      <Chart
-                        labels={gscData ? gscData.series.labels : d.labels}
-                        primary={gscData ? gscData.series.impressions : d.visits}
-                        secondary={gscData ? gscData.series.clicks : d.clicks}
-                      />
-                    </div>
-                    <div className="legend"><span><i />{gscData ? "Impressions" : "Visits"}</span><span className="l2"><i />{gscData ? "Clicks" : "Search clicks"}</span></div>
-                  </Section>
-                  {geoGaps.length > 0 && (
+                        </div>
+                        <div className="statfoot"><span>avg. position <b>{gscData.position}</b> ({gscData.deltas.position})</span><span>vs prior {range === "7d" ? "7" : "30"} days</span></div>
+                      </div>
+                      <Section id="traffic" label="Impressions & clicks" variant="head">
+                        <div className="chartbox"><Chart labels={gscData.series.labels} primary={gscData.series.impressions} secondary={gscData.series.clicks} /></div>
+                        <div className="legend"><span><i />Impressions</span><span className="l2"><i />Clicks</span></div>
+                      </Section>
+                    </>
+                  )}
+                  {profile && (
                     <Section
                       id="geo"
                       label="AI search visibility"
@@ -1290,37 +1212,30 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
                         ? `${geo.summary} · asked ${new Date(geo.checkedAt).toLocaleDateString()} via ${geo.engine}`
                         : "Ask an AI assistant what a buyer would ask, and see whether you come up"}
                     >
-                      {/* Measured results when they exist; suggestions when they do not. The
-                          two are never mixed, and neither is dressed as the other. */}
-                      {(geo ? geo.items : geoGaps).slice(0, 3).map(([t], i) => (
+                      {(geo?.items ?? []).slice(0, 4).map(([t], i) => (
                         <div className="georow" key={i}><span className="geodot" />{t}</div>
                       ))}
                       <button className="go2 geo-run" onClick={runGeoCheck} disabled={geoBusy || !profile}>
                         {geoBusy ? <span className="btn-spin" aria-label="Checking" /> : geo ? "Check again" : "Run the check"}
                       </button>
                       {!geo && (
-                        <p className="geo-note">Nothing has been measured yet. This asks a model four buyer
-                        questions about your category — never naming you — and reports whether you came up.</p>
+                        <p className="geo-note">Nothing has been measured yet. This asks an AI model four
+                        questions a buyer would ask, without naming you, and reports whether you came up.</p>
                       )}
                     </Section>
                   )}
                   {/* Real positions or none. There is no third option that is not a lie:
                       a search ranking is a measurement, and the only thing that can supply
                       one is Search Console. */}
-                  <Section id="queries" label="Top queries" variant="head">
-                    {gscData ? (
+                  {gscData && <Section id="queries" label="Top queries" variant="head">
+                    {(
                       <div style={{ marginTop: 8 }}>
                         {gscData.queries.slice(0, 5).map((r, i) => (
                           <div className="rankrow" key={i}><span className="rankpos">{r.pos}</span><span className="rq">{r.query}</span><span className="rt">{r.trend}</span></div>
                         ))}
                       </div>
-                    ) : (
-                      <p className="geo-note">
-                        Nothing measured yet. Connect Search Console and this shows the queries
-                        you actually rank for, with real positions. Populr will not guess them.
-                      </p>
                     )}
-                  </Section>
+                  </Section>}
                 </>
               )}
 
@@ -1350,7 +1265,7 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
                         ))}
                       </div>
                       {gscData.pages.length > 0 && (
-                        <Section id="ctr" label="Low CTR pages" variant="head" sub="High impressions but underperforming — quick wins">
+                        <Section id="ctr" label="Seen but not clicked" variant="head" sub="Pages people see in Google and mostly skip">
                           {gscData.pages.map((p, i) => (
                             <div className="pagerow" key={i}>
                               <span className="pgpath">{p.page}</span>
@@ -1364,20 +1279,18 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
                 </>
               )}
             </div>
-          </div>
+          </section>
 
-          {/* AGENTS FEED */}
-          <div className={"col" + (mtab === "agents" ? " mactive" : "")}>
-            <div className="col-head">
-              <span className="ct">Agents Feed</span>
-              {pendingDrafts.length > 0 && <span className="draftbadge">{pendingDrafts.length}</span>}
-            </div>
-            <div className="col-body">
+          {/* TODAY */}
+          <section className="dv dv-agents" id="view-agents" role="tabpanel" aria-labelledby="tab-agents">
+            <div className="dv-in">
+              <HomeHero company={profile?.name} left={board ? pickToday(board.jobs, done).length : null} reading={reading} />
+              <Today board={board} busy={busyItem} done={done} refreshing={reading} error={boardError} onWork={doJob} onRefresh={() => void readAgain()} />
               {pendingDrafts.length > 0 && (
                 <div className="pubqueue">
                   <div className="pq-head">
-                    <span className="label">Publish queue</span>
-                    <span className="pq-sub">{approvedDrafts.length} approved · {pendingDrafts.length - approvedDrafts.length} awaiting review</span>
+                    <span className="label">Written and ready</span>
+                    <span className="pq-sub">{pendingDrafts.length - approvedDrafts.length} to look at{approvedDrafts.length ? `, ${approvedDrafts.length} approved` : ""}</span>
                   </div>
                   {pendingDrafts.slice(0, 6).map((dr) => (
                     <div className="pq-item" key={dr.id}>
@@ -1392,57 +1305,24 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
                       </span>
                     </div>
                   ))}
-                  {(["linkedin", "x", "reddit", "hn", "articles"] as PublishChannel[]).map((ch) => (
-                    <div className="pq-window" key={ch}>{formatWindowLabel(ch)}</div>
-                  ))}
                 </div>
               )}
-              {visibleAgents.map((a) => {
-                const fe = feed[a.id];
-                // A saved entry only wins while it is current; after that the rotation does.
-                const items = fresh && fe?.items?.length ? fe.items : contextualFeed[a.id]?.items || a.items;
-                const draftN = pendingDrafts.filter((d) => d.channel === a.id).length;
-                return (
-                <div className={"agent" + (open[a.id] ? " open" : "")} key={a.id}>
-                  <button className="agent-head" onClick={() => setOpen((o) => ({ ...o, [a.id]: !o[a.id] }))}>
-                    <span className="aico" style={{ ["--ac" as string]: a.color } as React.CSSProperties}>
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">{a.icon}</svg>
-                    </span>
-                    <span><div className="an">{a.name}</div><div className="as">{(fresh && fe?.summary) || contextualFeed[a.id]?.summary || a.sum}</div></span>
-                    {draftN > 0 && <span className="abadge">{draftN}</span>}
-                    <span className="chev">▾</span>
-                  </button>
-                  {open[a.id] && (
-                    <div className="agent-body">
-                      {items.map(([t, act], i) => (
-                        <div className="aitem" key={i}><span>{t}</span>
-                          <button className="go2 go2-pri" disabled={busyItem === a.id + ":" + i} onClick={() => workItem(a.id, i, t, a.name)}>
-                            {busyItem === a.id + ":" + i ? <span className="btn-spin" aria-label="Working" /> : act}
-                          </button>
-                        </div>
-                      ))}
-                      {a.id === "ugc" && SHOW_CONTENT_ENGINE && (
-                        <div className="aitem-more">
-                          <a href="/studio/ugc">UGC studio</a>
-                          <a href="/studio/creators">Find creators</a>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-                );
-              })}
               {/* The agents publish through these accounts, so this is where linking them
                   belongs — not on a settings page you have to know exists. After the work, not
                   before it: what to make comes first, where it goes comes second. */}
-              <AccountConnections />
+              <section className="td-rest td-out">
+                <h2>Where it gets posted</h2>
+                <p>Connect an account and approved posts can go out from here. <a href="/app/assistant">Set up automatic posting</a></p>
+                <AccountConnections />
+              </section>
             </div>
-          </div>
+          </section>
+          </main>
 
           {/* CHAT */}
-          <div className={"col" + (mtab === "chat" ? " mactive" : "")}>
+          <aside className="dash2-chat" aria-label="Your CMO">
             <div className="col-head">
-              <span className="ct">Talk to AI CMO</span>
+              <span className="ct">Ask your CMO</span>
               {voiceReady && (
                 <button type="button" className="vc-start" onClick={() => { callPlayer.current = unlockedPlayer(); setCalling(true); }} aria-label="Start a voice call with your AI CMO">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -1459,7 +1339,7 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
                   <button type="button" className={chatMode === "strategy" ? "on" : ""} onClick={() => setChatMode("strategy")}>Strategy</button>
                   <button type="button" className={chatMode === "copy" ? "on" : ""} onClick={() => setChatMode("copy")}>Copy</button>
                 </div>
-                <span className="chat-hint">{chatMode === "copy" ? "Draft-first mode" : "Decision mode"}</span>
+                <span className="chat-hint">{chatMode === "copy" ? "Writes it for you" : "Helps you decide"}</span>
               </div>
               <div className="chat-chips" aria-label="Suggested prompts">
                 {suggestedQuestions.map((s) => (
@@ -1539,22 +1419,22 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
             </div>
             <div className="chat-foot">
               <div className="chatbox">
-                <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && sendChat()} placeholder="Ask me anything…" autoComplete="off" />
+                <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && sendChat()} placeholder="Ask about your marketing" aria-label="Ask your CMO" autoComplete="off" />
                 <button className="send" onClick={sendChat} aria-label="Send">↑</button>
               </div>
             </div>
-          </div>
-        </ResizableDash>
+          </aside>
+        </div>
 
         <div className="mobilenav">
           {([
-            ["company", "▤", "Company"],
-            ["analytics", "∿", "Analytics"],
-            ["agents", "≋", "Agents"],
-            ["chat", "◍", "Chat"],
+            ["agents", "calendar", "Today"],
+            ["analytics", "chart", "Site"],
+            ["company", "library", "Business"],
+            ["chat", "brain", "Ask"],
           ] as const).map(([id, ic, label]) => (
             <button key={id} className={mtab === id ? "on" : ""} onClick={() => setMtab(id)}>
-              <span className="mi">{ic}</span>{label}
+              <span className="mi"><Icon name={ic} size={18} /></span>{label}
             </button>
           ))}
         </div>
@@ -1562,17 +1442,26 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
 
       {doc && (
         <div className="docwrap" onClick={(e) => { if (e.target === e.currentTarget) setDoc(null); }}>
-          <div className="docpanel">
+          <div className="docpanel" role="dialog" aria-modal="true" aria-label={doc.title}>
             <div className="doc-head">
               <span className="dt">{doc.title}</span>
               {!doc.loading && (
-                <button onClick={() => { navigator.clipboard?.writeText(doc.body).then(() => showToast("Copied")); }}><Icon name="doc" size={13} /> copy</button>
+                <button onClick={() => { navigator.clipboard?.writeText(doc.paste ?? doc.body).then(() => showToast("Copied")); }}><Icon name="doc" size={13} /> Copy</button>
               )}
               <button aria-label="Close" onClick={() => setDoc(null)}><Icon name="close" size={15} /></button>
             </div>
             {doc.loading
               ? <div className="doc-body"><DocSkeleton /></div>
-              : <div className="doc-body">{doc.body}</div>}
+              : (
+                <>
+                  {doc.checked && <ReadBack work={doc.checked} text={doc.body} domain={hostOf(url)} fix={Boolean(doc.paste)} />}
+                  <div className="doc-body">
+                    <Prose text={doc.body} />
+                    {doc.paste && <pre className="doc-paste" tabIndex={0} aria-label="What to paste">{doc.paste}</pre>}
+                  </div>
+                  {doc.checked?.link && <div className="doc-foot"><a className="td-go" href={doc.checked.link.href} target={doc.checked.link.href.startsWith("/") ? undefined : "_blank"} rel="noopener noreferrer">{doc.checked.link.label}</a></div>}
+                </>
+              )}
           </div>
         </div>
       )}
@@ -1580,9 +1469,10 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
         <div className="trial-lock">
           <div className="trial-lock-card">
             <Logo large />
-            <h2>Sign in to continue</h2>
-            <p>Create a free account to save your analysis and keep using Populr. Your work carries over.</p>
-            <button className="acct-btn pri" style={{ marginTop: 18 }} onClick={() => setAuthOpen(true)}>Sign in / Create account</button>
+            <h2>Your plan is ready</h2>
+            <p>{board?.jobs.length ? `We read ${board.domain} and found ${board.jobs.length} things worth doing. ` : ""}Create a free account to open it. What we found carries over.</p>
+            <button className="acct-btn pri" style={{ marginTop: 18 }} onClick={() => openAuth("signup")}>Create a free account</button>
+            <p className="trial-lock-foot">Already have one? <button onClick={() => openAuth("login")}>Log in</button></p>
           </div>
         </div>
       )}
@@ -1601,9 +1491,9 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
           <div className="authcard">
             <button className="xclose" aria-label="Close" onClick={() => setVerifyPopup(false)}><Icon name="close" size={15} /></button>
             <h3>Your website isn&apos;t verified yet</h3>
-            <div className="authsub">Google Search Console only shares data for sites you&apos;ve verified ownership of — and this Google account doesn&apos;t have any yet. So we&apos;re showing <strong>estimated</strong> numbers for now.</div>
+            <div className="authsub">Google Search Console only shares data for sites you&apos;ve verified ownership of — and this Google account doesn&apos;t have any yet.</div>
             <a className="submit" href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer" style={{ display: "block", textAlign: "center", textDecoration: "none" }}>Verify my site in Search Console →</a>
-            <div className="toggle"><button onClick={() => setVerifyPopup(false)}>Continue with estimates</button></div>
+            <div className="toggle"><button onClick={() => setVerifyPopup(false)}>Do this later</button></div>
           </div>
         </div>
       )}
@@ -1646,7 +1536,7 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
                       <div className="plan-line"><b>{s.label}</b><span className="plan-win">{s.window}</span></div>
                       <div className="plan-what">{item || `Draft a post for ${s.label}`}</div>
                     </div>
-                    <button className="plan-go" onClick={() => { setPlanOpen(false); setMtab("agents"); setOpen((o) => ({ ...o, [s.channel]: true })); }}>Open</button>
+                    <button className="plan-go" onClick={() => { setPlanOpen(false); setMtab("agents"); }}>Open</button>
                   </div>
                 );
               }) : <div className="plan-empty">Nothing peaks today — a good day to plan ahead.</div>}
@@ -1660,7 +1550,7 @@ Output ONLY this JSON, nothing else: {"impressions":<integer>,"clicks":<integer>
           <span>Brand understood — opening {resuming.includes("launch") ? "Launch Workspace" : resuming.includes("ugc") ? "UGC" : resuming.includes("social") ? "Publishing" : "Content"}…</span>
         </div>
       )}
-      {authOpen && <AuthModal onClose={() => { if (!mustSignIn) setAuthOpen(false); }} forced={mustSignIn} />}
+      {authOpen && <AuthModal start={authStart.mode} next={authStart.next} onClose={() => { if (!mustSignIn) setAuthOpen(false); }} forced={mustSignIn} />}
       {planStrip}
       {toast && <div className="toast">{toast}</div>}
     </div>

@@ -9,14 +9,20 @@ const css = readFileSync("app/globals.css", "utf8");
 const skeleton = readFileSync("app/app/_components/DashboardSkeleton.tsx", "utf8");
 const page = readFileSync("app/app/page.tsx", "utf8");
 
-describe("the loading screen is not a black void on a phone", () => {
-  it("marks one skeleton column active, since mobile hides the rest", () => {
-    // .appui .col{display:none} on mobile, .col.mactive is the only one shown. The skeleton
-    // copied the column markup without the class, so all four were hidden.
-    expect(css).toMatch(/\.appui \.col\{display:none/);
-    expect(css).toMatch(/\.appui \.col\.mactive\{display:flex/);
-    expect(skeleton).toContain('mobile ? " mactive" : ""');
-    expect(skeleton).toContain('<Column title="Company" mobile>');
+describe("a phone shows one part of the dashboard at a time", () => {
+  const dash = readFileSync("app/app/dash.css", "utf8");
+  it("every tab in the bar at the bottom has a view that opens for it", () => {
+    // The columns used to be hidden by one class and shown by another, and the loading screen
+    // forgot the second: four hidden columns under a progress log, which looked broken.
+    for (const view of ["agents", "analytics", "company"]) {
+      expect(page).toContain(`id="view-${view}"`);
+      expect(dash).toContain(`[data-tab=${view}] .dv-${view}`);
+    }
+    expect(dash).toMatch(/\[data-tab=chat\] \.dash2-chat\{display:flex\}/);
+  });
+  it("the loading screen opens on the same view the dashboard does", () => {
+    expect(skeleton).toContain('data-tab="agents"');
+    expect(page).toMatch(/useState<"company" \| "analytics" \| "agents" \| "chat">\("agents"\)/);
   });
 });
 

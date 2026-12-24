@@ -15,6 +15,7 @@ const SLOP = [
   /\bthe best part\?/i, /\bhere['’]s the (?:thing|kicker|deal)\b/i, /\bplot twist\b/i, /\bspoiler\b/i, /\bsimple as that\b/i,
   /\bin today['’]s\b/i, /\bwe['’]?ve got you covered\b/i, /\bnot just\b[^.?!]{1,60}\bbut\b/i, /\bisn['’]t just\b/i, /\bno (?:fuss|stress), (?:no|just)\b/i,
   /\btake (?:your|it)\b[^.?!]{0,30}\bto the next\b/i, /\bmarketing engine\b/i, /\bcommitment to quality\b/i,
+  /\bfuel(?:s|led|ling)? (?:our|the|your) \w+/i, /\balign(?:s|ed)? with (?:our|your)\b/i, /\bour (?:mission|vision|journey|passion) (?:is|to|of|for)\b/i,
 ];
 
 /** The stock phrase in this text, or null. */

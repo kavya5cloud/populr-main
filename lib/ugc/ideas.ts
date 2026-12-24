@@ -1,6 +1,7 @@
 import { extractJson } from "@/lib/llm-json";
 import { language, languageCode, isEnglish } from "@/lib/i18n/languages";
 import { generateText, siteText } from "@/lib/services/llm";
+import { writesFirst } from "./ai";
 import { inventsExperience, unsupportedFigures } from "./claims";
 import { plain, slopIn } from "./slop";
 import { FORMAT_META, UGC_FORMATS, metaFor, type UgcBrief, type UgcFormat } from "./types";
@@ -64,7 +65,7 @@ export async function ideasFor(brief: UgcBrief, signal?: AbortSignal): Promise<I
     `Return ONLY valid JSON: { "ideas": [{ "format": string, "idea": string, "hook": string, "lines": [string] }] }`,
   ].join("\n");
   const [r, page] = await Promise.all([
-    generateText({ prompt, url: brief.site ?? null, needPage: Boolean(brief.site), cacheSalt: `ugc-ideas:${lang}`, temperature: 0.6, maxTokens: 3000, signal: AbortSignal.any([AbortSignal.timeout(LONG_ENOUGH_MS), ...(signal ? [signal] : [])]) }),
+    generateText({ prompt, url: brief.site ?? null, needPage: Boolean(brief.site), cacheSalt: `ugc-ideas:${lang}`, temperature: 0.6, maxTokens: 3000, preferProvider: writesFirst(brief.language), signal: AbortSignal.any([AbortSignal.timeout(LONG_ENOUGH_MS), ...(signal ? [signal] : [])]) }),
     brief.site ? siteText(brief.site) : null,
   ]);
   if (!r.ok) return [];

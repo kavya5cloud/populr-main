@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Site, { Band } from "@/app/components/home/Site";
+import { SHOW_CONTENT_ENGINE } from "@/lib/flags";
 import { OG_DEFAULTS } from "@/lib/seo";
 import JoinForm from "./JoinForm";
 
@@ -24,6 +25,7 @@ export default function Creators() {
       <main>
         <Band silk="clay" lift title="Film for businesses near you" sub="Bakeries, salons, gyms and shops need short videos. If you film well on a phone, let the ones near you find you." />
         <div className="hm-measure"><div className="hm-sheet"><JoinForm /></div></div>
+        {SHOW_CONTENT_ENGINE && <p className="hm-measure cr-biz">Run a business? <a href="/studio/creators">Find someone to film for you</a></p>}
         <section className="hm-part hm-measure">
           <h2>How it works</h2>
           <ol className="cr-how">{HOW.map((s) => <li key={s.t}><b>{s.t}</b><span>{s.d}</span></li>)}</ol>

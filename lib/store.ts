@@ -3,6 +3,7 @@
 
 import type { LanguageCode } from "@/lib/i18n/languages";
 import type { RegionCode } from "@/lib/i18n/regions";
+import type { Board } from "@/lib/work/types";
 
 export type Profile = {
   name: string;
@@ -29,6 +30,10 @@ export type Draft = {
   /** Intelligence-dataset recommendation UUID, stamped at draft creation so later
    *  approve/publish events can never mislink after a re-analysis replaces the map. */
   recId?: string;
+  /** The job on the board this answers, so the board stops offering it. */
+  jobId?: string;
+  /** What the site didn't back up, for the owner to confirm before posting. */
+  confirm?: string[];
 };
 /**
  * A thing the CMO offered to do, attached to the message that offered it.
@@ -76,7 +81,8 @@ export type Saved = {
    *  predates the rotation and would otherwise freeze the board forever. */
   feedAt?: number;
   docs?: Record<string, string>;
-  estTraffic?: { impressions: number; clicks: number; visits: number } | null;
+  /** What the agents found on the site. Replaced a model's estimate of traffic nobody had measured. */
+  board?: Board | null;
   gscSite?: string | null;
   /** clientKey ("channel:index") → recommendation UUID in the intelligence dataset. */
   recIds?: Record<string, string>;
