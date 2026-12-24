@@ -27,19 +27,33 @@ export const runtime = "nodejs";
 // silently downloads a file named "checkout" and leaves the page exactly where it was. The
 // person clicked Subscribe and nothing happened.
 //
-// Every path now ends in a redirect carrying a reason the Settings page can explain. Nothing
+// Every path now ends in a redirect carrying a reason the account page can explain. Nothing
 // returns a body.
 
-/** Back to the plan panel with something it can say out loud. */
+/**
+ * Back to the plan panel with something it can say out loud.
+ *
+ * To /account, where the panel is always on screen. It used to be Settings, which opens on
+ * "Accounts" with the panel unmounted, so the reason was in the address and never said.
+ */
 function back(reason: string) {
-  const url = new URL("/studio/integrations", SITE_URL);
+  const url = new URL("/account", SITE_URL);
   url.searchParams.set("billing", reason);
   return NextResponse.redirect(url);
 }
 
 export async function GET(req: NextRequest) {
+  // The one thing the caller may choose, and only between these three.
+  const plan = req.nextUrl.searchParams.get("plan");
+  const yearly = plan === "yearly", ugc = plan === "ugc";
+
   const session = await getSession();
-  if (!session) return NextResponse.redirect(new URL("/app?signin=1", SITE_URL));
+  if (!session) {
+    // Logging in carries on to Polar with the plan they picked. They already clicked Subscribe
+    // once and shouldn't have to find the button again.
+    const next = `/api/billing/checkout${ugc ? "?plan=ugc" : yearly ? "?plan=yearly" : ""}`;
+    return NextResponse.redirect(new URL(`/app?signin=1&next=${encodeURIComponent(next)}`, SITE_URL));
+  }
 
   const limit = rateLimit(`checkout:${requestKey(req.headers, session.userId)}`, 10, 60_000);
   if (!limit.allowed) return back("rate_limited");
@@ -47,9 +61,6 @@ export async function GET(req: NextRequest) {
   const cfg = billingConfig();
   if (!cfg.configured) return back("not_configured");
 
-  // The one thing the caller may choose, and only between these three.
-  const plan = req.nextUrl.searchParams.get("plan");
-  const yearly = plan === "yearly", ugc = plan === "ugc";
   if (yearly && !cfg.yearlyProductId) return back("yearly_unavailable");
   if (ugc && !ugcPlanOffered()) return back("ugc_unavailable");
   const productId = ugc ? cfg.ugcProductId : yearly ? cfg.yearlyProductId : cfg.productId;

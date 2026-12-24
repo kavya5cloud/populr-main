@@ -20,16 +20,16 @@ export const runtime = "nodejs";
 // failure answered with JSON does not show an error — it downloads a file called "portal"
 // and leaves the page where it was.
 
-/** Back to the plan panel with something it can say out loud. */
+/** Back to the plan panel, which /account always shows, with something it can say out loud. */
 function back(reason: string) {
-  const url = new URL("/studio/integrations", SITE_URL);
+  const url = new URL("/account", SITE_URL);
   url.searchParams.set("billing", reason);
   return NextResponse.redirect(url);
 }
 
 export async function GET(req: NextRequest) {
   const session = await getSession();
-  if (!session) return NextResponse.redirect(new URL("/app?signin=1", SITE_URL));
+  if (!session) return NextResponse.redirect(new URL("/app?signin=1&next=/account", SITE_URL));
 
   const cfg = billingConfig();
   if (!cfg.configured) return back("not_configured");
@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
   const handler = CustomerPortal({
     accessToken: cfg.token,
     server: cfg.server,
-    returnUrl: `${SITE_URL}/studio/integrations`,
+    returnUrl: `${SITE_URL}/account`,
     // The id checkout attached to the customer. Never read from the request.
     getExternalCustomerId: async () => session.userId,
   });

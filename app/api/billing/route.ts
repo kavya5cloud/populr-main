@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
+import { ENDED_MESSAGE, isOver } from "@/lib/billing/access";
 import { accessForUser, accessMessage } from "@/lib/billing/gate";
 import { planFor } from "@/lib/billing/meter";
 import { billingConfig } from "@/lib/billing/polar";
@@ -31,14 +32,20 @@ export async function GET(req: NextRequest) {
     subscriptionRepo().get(session.userId).catch(() => null),
     ugcPlanFor(session.userId).catch(() => null),
   ]);
-  const ugcSub = ugc?.subscription ?? null;
+  // A finished subscription is history, not a plan. It used to count as one, so someone whose
+  // card had failed months ago was offered "Manage billing" and no way to subscribe again.
+  const live = sub && !isOver(sub) ? sub : null;
+  const ended = Boolean(sub && !live);
+  const ugcSub = ugc?.subscription && !isOver(ugc.subscription) ? ugc.subscription : null;
+  const bought = (s: { externalId: string } | null) => Boolean(s && !s.externalId.startsWith("comp_"));
 
   return NextResponse.json({
     ok: true,
     allowed: access.allowed,
-    reason: access.reason,
+    // "Payment failed, update your card" is no help once Polar has stopped retrying it.
+    reason: ended && access.reason === "payment_failed" ? "trial_ended" : access.reason,
     until: access.until,
-    message: accessMessage(access),
+    message: ended && !access.allowed ? ENDED_MESSAGE : accessMessage(access),
     // The UI needs to know whether to offer subscribing at all. With no billing configured
     // there is nothing behind the button, and a button that cannot work should not exist.
     canSubscribe: billingConfig().configured,
@@ -59,15 +66,17 @@ export async function GET(req: NextRequest) {
     ugc: {
       offered: ugcPlanOffered(),
       active: Boolean(ugc?.allowed),
-      status: ugcSub && ugcSub.status !== "revoked" ? ugcSub.status : null,
+      status: ugcSub?.status ?? null,
       until: ugc?.until ?? null,
-      manageable: Boolean(ugcSub && ugcSub.status !== "revoked" && !ugcSub.externalId.startsWith("comp_")),
+      manageable: bought(ugcSub),
     },
-    subscribed: Boolean(sub && sub.status !== "revoked"),
+    subscribed: Boolean(live),
     // A comped subscription has no Polar customer behind it, so the portal would open on
     // nothing. Offering "Manage billing" for a row we wrote by hand is a button that cannot
     // work — the panel offers Subscribe instead.
-    manageable: Boolean(sub && sub.status !== "revoked" && !sub.externalId.startsWith("comp_")),
+    manageable: bought(live),
+    /** Paid here before, so Polar still has their receipts even though the plan is over. */
+    pastPayments: ended && bought(sub),
     status: sub?.status ?? null,
     daysLeft: access.until ? Math.max(0, Math.ceil((access.until - Date.now()) / 86_400_000)) : null,
   });

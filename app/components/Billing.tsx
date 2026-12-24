@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Icon from "./Icon";
 import { PRICE, UGC_PLAN, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
+import { SHOW_CONTENT_ENGINE } from "@/lib/flags";
 
 // Subscribing, and managing it afterwards.
 //
@@ -31,6 +32,8 @@ type Status = {
   subscribed: boolean;
   /** Subscribed through Polar, so the hosted portal can actually open. */
   manageable: boolean;
+  /** An earlier subscription that is over: its receipts are still in Polar's portal. */
+  pastPayments?: boolean;
   status: string | null;
   daysLeft: number | null;
   ugc?: { offered: boolean; active: boolean; status: string | null; until: number | null; manageable: boolean };
@@ -223,6 +226,11 @@ export default function Billing() {
                 Yearly — ${PRICE.yearly}, {YEARLY_MONTHS_FREE} months free
               </button>
             )}
+            {s.pastPayments && (
+              <button className="bill-btn" onClick={() => go("portal")} disabled={busy !== null}>
+                {busy === "portal" ? <span className="btn-spin" aria-label="Opening" /> : "Past payments"}
+              </button>
+            )}
           </>
         ) : (
           // Billing is not switched on. Say so rather than showing a button that fails after
@@ -232,19 +240,21 @@ export default function Billing() {
       </div>
 
       {/* Its own subscription, so its own line: having one says nothing about the other. */}
-      {s.ugc && (s.ugc.offered || s.ugc.status) && (
+      {s.ugc && (SHOW_CONTENT_ENGINE || s.ugc.offered || s.ugc.status) && (
         <div className="bill-ugc">
           <div>
             <b>UGC plan</b>
             <span>
               {s.ugc.status === "past_due" ? "We couldn't take your last payment. Update your card to make more videos."
-                : s.ugc.active ? `${UGC_PLAN.videos} AI videos a month.${s.ugc.until ? ` ${s.ugc.status === "canceled" ? "Ends" : "Renews"} ${new Date(s.ugc.until).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}.` : ""}`
-                : `Scripts, creators and ${UGC_PLAN.videos} AI videos a month, for $${UGC_PLAN.monthly}. On its own or with your plan.`}
+                : s.ugc.active ? `${UGC_PLAN.videos} AI UGC videos a month.${s.ugc.until ? ` ${s.ugc.status === "canceled" ? "Ends" : "Renews"} ${new Date(s.ugc.until).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}.` : ""}`
+                : `Scripts, creators and ${UGC_PLAN.videos} AI UGC videos a month, for $${UGC_PLAN.monthly}. On its own or with your plan.`}
             </span>
           </div>
           {s.ugc.status
             ? s.ugc.manageable && !s.manageable && <button className="bill-btn" onClick={() => go("portal")} disabled={busy !== null}>Manage billing</button>
-            : <button className="bill-btn" onClick={() => go("checkout", "ugc")} disabled={busy !== null}>Add for ${UGC_PLAN.monthly}/month</button>}
+            : s.ugc.offered
+              ? <button className="bill-btn" onClick={() => go("checkout", "ugc")} disabled={busy !== null}>Add for ${UGC_PLAN.monthly}/month</button>
+              : <span className="bill-soon">Opening soon</span>}
         </div>
       )}
     </div>

@@ -130,12 +130,12 @@ describe("how many videos", () => {
     st.access = { allowed: true, reason: "subscription", until: null };
     expect((await left()).limit).toBe(PLAN_VIDEOS);
   });
-  it("twenty on the UGC plan, on its own, even when the trial is over", async () => {
+  it("the UGC plan's own number, on its own, even when the trial is over", async () => {
     st.access = { allowed: false, reason: "trial_ended", until: null };
     await onUgcPlan();
     expect((await left()).limit).toBe(UGC_PLAN.videos);
-    await make("user:u1", 20);
-    expect((await left()).refusal).toMatch(/made this month's 20 videos\. You get 20 more on/);
+    await make("user:u1", UGC_PLAN.videos);
+    expect((await left()).refusal).toMatch(/made this month's 18 videos\. You get 18 more on/);
   });
   it("adds up when someone has both", async () => {
     st.access = { allowed: true, reason: "subscription", until: null };

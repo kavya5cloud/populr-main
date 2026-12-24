@@ -93,6 +93,25 @@ export function accessFor(input: AccessInput, now: number = Date.now()): Access 
   return { allowed: false, reason: "trial_ended", until: input.trialEndsAt };
 }
 
+/** Polar stops retrying a failed payment after 21 days and cancels. A little over that. */
+const RETRIES_OVER_DAYS = 30;
+
+/**
+ * Whether a subscription is finished, so the only thing left to offer is a new one.
+ *
+ * Not the same as "no access": a payment that failed last week has no access either, but Polar
+ * is still retrying it, and that person needs their card page rather than a second subscription.
+ */
+export function isOver(sub: Subscription, now: number = Date.now()): boolean {
+  if (sub.status === "active") return false;
+  if (sub.status === "canceled") return !(sub.currentPeriodEnd && now < sub.currentPeriodEnd);
+  if (sub.status === "past_due") return now > sub.updatedAt + RETRIES_OVER_DAYS * DAY;
+  return true;
+}
+
+/** For someone whose subscription is over: "your trial ended" was true once, but not the news. */
+export const ENDED_MESSAGE = "Your subscription has ended, so you're on the free plan. Subscribe again to get everything back.";
+
 /**
  * What to tell the person. Each reason gets the sentence that changes their situation.
  *

@@ -27,6 +27,8 @@ type SubscriptionLike = {
   id?: string;
   status?: string;
   currentPeriodEnd?: Date | string | null;
+  /** Set once it is truly over, unlike currentPeriodEnd, which can be weeks away. */
+  endedAt?: Date | string | null;
   productId?: string | null;
   metadata?: Record<string, unknown>;
   customer?: { externalId?: string | null } | null;
@@ -90,13 +92,23 @@ async function record(type: string, data: SubscriptionLike): Promise<void> {
     return;
   }
 
-  const status = normalizeStatus(String(data.status ?? ""));
+  // Ended is ended. When Polar gives up on a card it says "canceled" with the unpaid month's end
+  // date still ahead, which read as "paid through then" and gave that month away.
+  const status = data.endedAt ? "revoked" : normalizeStatus(String(data.status ?? ""));
   const key = isUgcPlan(data, known?.userId ?? null) ? ugcPlanKey(userId) : userId;
 
   // Switched from one plan to the other: the old one is over, or they'd have both for the
   // price of one.
   if (known && known.userId !== key) {
     await repo.upsert({ ...known, status: "revoked", externalId: `${externalId}:moved`, updatedAt: Date.now() });
+  }
+
+  // Someone who came back has an old subscription and a new one. Late news about the old one
+  // must not switch off the one they are paying for.
+  const current = await repo.get(key);
+  if (status !== "active" && current?.status === "active" && current.externalId !== externalId && !current.externalId.startsWith("comp_")) {
+    console.info(JSON.stringify({ event: "polar_webhook_old_subscription", type, userId, status }));
+    return;
   }
 
   await repo.upsert({
