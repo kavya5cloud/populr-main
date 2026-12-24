@@ -185,7 +185,9 @@
 
 /* ── Price, research, questions ──────────────────────────────────────────── */
 .hm-prices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px;max-width:920px;margin:48px auto 0}
-.hm-prices[data-three]{grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));max-width:1160px}
+.hm-prices:is([data-cards="3"],[data-cards="4"]){grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));max-width:1160px}
+@media(min-width:1180px){.hm-prices[data-cards="4"]{grid-template-columns:repeat(4,1fr);max-width:1240px}.hm-prices[data-cards="4"] .hm-price{padding:24px 22px}}
+.hm-pricing>.hm-small{margin-top:10px;font-size:15px;text-align:center;color:var(--mute)}.hm-pricing>.hm-small a{text-decoration:underline;text-underline-offset:3px;color:var(--ink)}.hm-pricing>.hm-actions-are{margin-top:28px}
 .hm-price{position:relative;isolation:isolate;display:flex;flex-direction:column;padding:28px;border-radius:18px;background-color:#fff;box-shadow:0 0 0 1px var(--rule);overflow:hidden}
 .hm-price h3{display:flex;align-items:center;gap:10px;font-size:18px}
 .hm-price h3 em{padding:3px 9px;border-radius:99px;background:var(--acc);color:#fff;font-size:12.5px;font-style:normal;font-weight:500;line-height:1.4}

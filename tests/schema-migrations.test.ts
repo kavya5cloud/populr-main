@@ -92,5 +92,5 @@ describe("schema: migrations and code agree, on real Postgres", () => {
     const migType = new Map(fromMigrations.columns.map((col) => [key(col), col.type]));
     const mismatched = fromCode.columns.filter((col) => migType.get(key(col)) !== col.type).map((col) => `${key(col)} (${col.type} in code, ${migType.get(key(col)) ?? "missing"} in migrations)`);
     expect(mismatched, "columns that differ between code and migrations").toEqual([]);
-  });
+  }, 30_000);
 });

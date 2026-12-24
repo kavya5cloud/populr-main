@@ -13,6 +13,8 @@ export type BillingConfig = {
   productId: string;
   /** The yearly plan, a separate product in Polar. Empty means yearly isn't offered. */
   yearlyProductId: string;
+  /** The Pro plan, also its own product. Empty means it isn't offered. */
+  proProductId: string;
   /** The UGC plan, also its own product. Empty means it isn't offered. */
   ugcProductId: string;
   webhookSecret: string;
@@ -38,13 +40,21 @@ export function billingConfig(): BillingConfig {
     : "sandbox" as const;
 
   const yearlyProductId = process.env.POLAR_PRODUCT_ID_YEARLY || "";
+  const proProductId = process.env.POLAR_PRODUCT_ID_PRO || "";
   const ugcProductId = process.env.POLAR_PRODUCT_ID_UGC || "";
 
-  return { token, productId, yearlyProductId, ugcProductId, webhookSecret, server, configured: Boolean(token && productId) };
+  return { token, productId, yearlyProductId, proProductId, ugcProductId, webhookSecret, server, configured: Boolean(token && productId) };
 }
 
 /** Whether a year can be bought. The site shows the yearly price only when it can. */
 export function yearlyOffered(): boolean {
   const c = billingConfig();
   return c.configured && Boolean(c.yearlyProductId);
+}
+
+/** Which plan a main subscription is for. A grant we wrote by hand has no product, and is the full one. */
+export function tierOf(sub: { productId: string | null; externalId: string }): "populr" | "pro" {
+  if (sub.externalId.startsWith("comp_")) return "pro";
+  const pro = billingConfig().proProductId;
+  return pro && sub.productId === pro ? "pro" : "populr";
 }

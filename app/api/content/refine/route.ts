@@ -4,7 +4,7 @@ import { rateLimit, requestKey } from "@/lib/throttle";
 import { generateText, configuredProviderNames } from "@/lib/services/llm";
 import { createAdapterRegistry } from "@/lib/social/registry";
 import { SOCIAL_PLATFORMS, type SocialPlatform } from "@/lib/social/types";
-import { aiGate } from "@/lib/billing/meter";
+import { aiGate, giveBack } from "@/lib/billing/meter";
 
 export const runtime = "nodejs";
 
@@ -98,6 +98,7 @@ export async function POST(req: NextRequest) {
   try {
     const result = await generateText({ prompt });
     if (!result.ok) {
+      await giveBack(req);
       return NextResponse.json(
         { error: "refine_failed", hint: "That edit didn't go through. Your text is unchanged — try again." },
         { status: 503 },
@@ -111,6 +112,7 @@ export async function POST(req: NextRequest) {
       .trim();
 
     if (!text) {
+      await giveBack(req);
       return NextResponse.json(
         { error: "empty_result", hint: "The model returned nothing. Your text is unchanged." },
         { status: 503 },
@@ -129,6 +131,7 @@ export async function POST(req: NextRequest) {
       replaced: selection,
     });
   } catch (e) {
+    await giveBack(req);
     return NextResponse.json({ error: "refine_failed", detail: String(e).slice(0, 150) }, { status: 503 });
   }
 }

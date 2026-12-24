@@ -58,7 +58,7 @@ export const STAGES: [Stage, Stage, Stage] = [
     word: "plans", name: "Today's plan", around: ["skipped", "competitor", "ledger", "search"],
     window: (
       <>
-        <Head title="One thing worth your morning" sub="From the site, Analytics and Search Console" />
+        <Head title="One thing worth your morning" sub="From the site and Search Console" />
         <ul className="wn-plan">
           {PLAN.map((r) => (
             <li key={r.task} data-do={r.verdict === "do" || undefined}>

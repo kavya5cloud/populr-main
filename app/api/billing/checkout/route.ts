@@ -3,7 +3,9 @@ import { Checkout } from "@polar-sh/nextjs";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
 import { billingConfig } from "@/lib/billing/polar";
-import { ugcPlanOffered } from "@/lib/billing/ugc";
+import { isOver } from "@/lib/billing/access";
+import { subscriptionRepo } from "@/lib/billing/store";
+import { proPlanOffered, ugcPlanKey, ugcPlanOffered } from "@/lib/billing/ugc";
 import { SITE_URL } from "@/lib/seo";
 
 export const runtime = "nodejs";
@@ -43,15 +45,15 @@ function back(reason: string) {
 }
 
 export async function GET(req: NextRequest) {
-  // The one thing the caller may choose, and only between these three.
+  // The one thing the caller may choose, and only between these four.
   const plan = req.nextUrl.searchParams.get("plan");
-  const yearly = plan === "yearly", ugc = plan === "ugc";
+  const yearly = plan === "yearly", ugc = plan === "ugc", pro = plan === "pro";
 
   const session = await getSession();
   if (!session) {
     // Logging in carries on to Polar with the plan they picked. They already clicked Subscribe
     // once and shouldn't have to find the button again.
-    const next = `/api/billing/checkout${ugc ? "?plan=ugc" : yearly ? "?plan=yearly" : ""}`;
+    const next = `/api/billing/checkout${ugc || yearly || pro ? `?plan=${plan}` : ""}`;
     return NextResponse.redirect(new URL(`/app?signin=1&next=${encodeURIComponent(next)}`, SITE_URL));
   }
 
@@ -63,7 +65,13 @@ export async function GET(req: NextRequest) {
 
   if (yearly && !cfg.yearlyProductId) return back("yearly_unavailable");
   if (ugc && !ugcPlanOffered()) return back("ugc_unavailable");
-  const productId = ugc ? cfg.ugcProductId : yearly ? cfg.yearlyProductId : cfg.productId;
+  if (pro && !proPlanOffered()) return back("pro_unavailable");
+  const productId = ugc ? cfg.ugcProductId : pro ? cfg.proProductId : yearly ? cfg.yearlyProductId : cfg.productId;
+
+  // Already paying for this, or for the plan it would replace: a second checkout would charge
+  // them twice a month. Polar's own page is where a plan is changed and a failed card fixed.
+  const has = await subscriptionRepo().get(ugc ? ugcPlanKey(session.userId) : session.userId).catch(() => null);
+  if (has && !isOver(has) && !has.externalId.startsWith("comp_")) return NextResponse.redirect(new URL("/api/billing/portal", SITE_URL));
 
   // Rebuilt from scratch. Whatever else arrived in the query string is dropped.
   const url = new URL(req.url);
@@ -74,7 +82,7 @@ export async function GET(req: NextRequest) {
   // makes the billing portal resolvable later without storing a second id.
   url.searchParams.set("customerExternalId", session.userId);
   if (session.email) url.searchParams.set("customerEmail", session.email);
-  url.searchParams.set("metadata", JSON.stringify({ user_id: session.userId, ...(ugc ? { plan: "ugc" } : {}) }));
+  url.searchParams.set("metadata", JSON.stringify({ user_id: session.userId, ...(ugc || pro ? { plan } : {}) }));
 
   const handler = Checkout({
     accessToken: cfg.token,

@@ -52,6 +52,8 @@ const nextConfig: NextConfig = {
       // The canonical host is declared once, in lib/seo.ts, and enforced in exactly one
       // place: Vercel's domain settings. To switch to non-www, change it there — nothing
       // here needs to know.
+      // People type it. Prices are on the home page, so this isn't permanent: it may be a page one day.
+      { source: "/pricing", destination: "/#pricing", permanent: false },
       { source: "/privacy-policy", destination: "/privacy", permanent: true },
       { source: "/terms-of-service", destination: "/terms", permanent: true },
       { source: "/terms-and-conditions", destination: "/terms", permanent: true },

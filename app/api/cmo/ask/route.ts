@@ -12,7 +12,7 @@ import { buildTransformPrompt } from "@/lib/services/transformation-engine";
 import { buildAnalysisPrompt } from "@/lib/services/analysis-engine";
 import { generateText } from "@/lib/services/llm";
 import { sanitizeCmoText } from "@/lib/cmo/renderer";
-import { aiGate } from "@/lib/billing/meter";
+import { aiGate, giveBack } from "@/lib/billing/meter";
 
 export const runtime = "nodejs";
 
@@ -107,6 +107,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (e) {
     console.info(JSON.stringify({ event: "cmo_ask_error", detail: String(e).slice(0, 200) }));
+    await giveBack(req);
     return NextResponse.json({ error: "assemble_failed" }, { status: 502 });
   }
 }

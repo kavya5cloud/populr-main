@@ -463,8 +463,8 @@ describe("existing providers are untouched", () => {
     expect(defaultProviders().map((p) => p.id)).not.toContain("seedance-video");
   });
 
-  it("the text provider chain is unchanged", async () => {
+  it("the text provider chain has no video maker in it", async () => {
     const { PROVIDERS } = await import("@/lib/services/llm");
-    expect(PROVIDERS.map((p) => p.name)).toEqual(["gemini", "groq", "openai", "sarvam"]);
+    expect(PROVIDERS.map((p) => p.name)).toEqual(["groq", "sarvam", "gemini", "openai"]);
   });
 });

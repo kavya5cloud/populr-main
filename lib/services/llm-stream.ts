@@ -1,4 +1,5 @@
 import { PROVIDERS, SYSTEM_PROMPT_FOR_STREAM, streamConfig, rememberDeadModel } from "./llm";
+import { costUsd, rest, restLeft, tokensUsed, unsaidWait, waitAsked, type TokenUse } from "./ai-capacity";
 
 // Streaming generation.
 //
@@ -66,15 +67,13 @@ async function openStream(
   signal: AbortSignal,
 ): Promise<Response | null> {
   const cfg = streamConfig();
-  // The provider's own budget, exactly as the non-streaming path uses it.
+  // The provider's own budget, exactly as the non-streaming path uses it. The shared 4,096
+  // makes a reasoning model return content: null: it spends the whole allowance thinking.
   //
-  // This read the shared 4,096 for every provider, which is the number that makes a
-  // reasoning model return content: null — it spends the whole allowance thinking and
-  // never writes. The non-streaming path was fixed for that and this one was not, so
-  // streaming through Sarvam would have failed in a way the non-streaming path no longer
-  // does, which is the worst kind of inconsistency: the same provider behaving differently
-  // depending on which code path reached it.
-  const maxOutput = provider.capabilities.maxOutputTokens ?? cfg.maxOutputTokens;
+  // Nobody picks a language on this path, so Sarvam is only ever standing in for a full model.
+  // Someone is watching for the first word, so it answers without thinking first.
+  const standIn = provider.name === "sarvam";
+  const maxOutput = (standIn ? undefined : provider.capabilities.maxOutputTokens) ?? cfg.maxOutputTokens;
   const body =
     provider.kind === "gemini"
       ? JSON.stringify({
@@ -91,6 +90,9 @@ async function openStream(
           max_tokens: maxOutput,
           temperature: cfg.temperature,
           stream: true,
+          ...(standIn ? { reasoning_effort: null } : {}),
+          // The last frame then says what the answer used, so its cost can be logged.
+          ...(provider.name === "groq" ? { stream_options: { include_usage: true } } : {}),
         });
 
   // Gemini streams from a different method on the same path; the OpenAI-compatible ones use
@@ -117,6 +119,7 @@ async function openStream(
       // status alone could never decide whether to stop asking for this model.
       const body = await res.text().catch(() => "");
       const retired = rememberDeadModel(provider.name, model, res.status, body);
+      if (res.status === 429) rest(provider.name, model, waitAsked(res.headers.get("retry-after"), body) ?? unsaidWait(true));
       console.info(JSON.stringify({
         event: "llm_stream_open_failed",
         provider: provider.name,
@@ -158,6 +161,7 @@ export async function* streamText(prompt: string, opts: { signal?: AbortSignal }
   for (const { provider, key } of cfg.providers) {
     for (const model of provider.models) {
       if (signal?.aborted) return;
+      if (restLeft(provider.name, model) > 0) continue;   // full a moment ago, for everyone
       const controller = new AbortController();
       const onCancel = () => controller.abort();
       signal?.addEventListener("abort", onCancel, { once: true });
@@ -176,6 +180,7 @@ export async function* streamText(prompt: string, opts: { signal?: AbortSignal }
       let buffer = "";
       let chars = 0;
       let truncated = false;
+      let used: TokenUse | null = null;
 
       try {
         while (true) {
@@ -196,6 +201,7 @@ export async function* streamText(prompt: string, opts: { signal?: AbortSignal }
               try { json = JSON.parse(payload); } catch { continue; }
 
               if (truncatedInChunk(json, provider.kind)) truncated = true;
+              used = tokensUsed(json) ?? used;
               const text = textFromChunk(json, provider.kind);
               if (text) { chars += text.length; yield { type: "text", value: text }; }
             }
@@ -219,10 +225,10 @@ export async function* streamText(prompt: string, opts: { signal?: AbortSignal }
 
       if (truncated) yield { type: "error", message: "The response hit its length limit." };
       yield { type: "done", provider: provider.name, model, chars };
-      console.info(JSON.stringify({ event: "llm_stream", provider: provider.name, model, chars, truncated }));
+      console.info(JSON.stringify({ event: "llm_stream", provider: provider.name, model, chars, truncated, tokensIn: used?.in ?? null, tokensOut: used?.out ?? null, costUsd: costUsd(model, used) }));
       return;
     }
   }
 
-  yield { type: "error", message: "Every provider failed to respond." };
+  yield { type: "error", message: "Populr is very busy right now. Please try again in a minute." };
 }

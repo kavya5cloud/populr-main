@@ -3,6 +3,22 @@ import { isIP } from "node:net";
 type Bucket = { count: number; resetAt: number };
 
 const buckets = new Map<string, Bucket>();
+let lastSwept = 0;
+
+/**
+ * Forget counts whose window has passed.
+ *
+ * Nothing used to. A server stays up as long as people keep arriving, so every address that
+ * had ever visited stayed in memory until the process ran out of it, on the busiest day.
+ */
+function sweep(now: number) {
+  if (now - lastSwept < 30_000) return;
+  lastSwept = now;
+  for (const [k, b] of buckets) if (now >= b.resetAt) buckets.delete(k);
+}
+
+/** Test seam. */
+export const bucketsHeld = () => buckets.size;
 
 /**
  * Counted per limit as well as per caller.
@@ -14,6 +30,7 @@ const buckets = new Map<string, Bucket>();
 export function rateLimit(caller: string, limit: number, windowMs = 60_000) {
   const key = `${caller}|${limit}|${windowMs}`;
   const now = Date.now();
+  sweep(now);
   const current = buckets.get(key);
   if (!current || now >= current.resetAt) {
     buckets.set(key, { count: 1, resetAt: now + windowMs });

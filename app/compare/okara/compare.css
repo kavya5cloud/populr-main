@@ -1,0 +1,33 @@
+/* A table on a wide screen. On a phone each row becomes its question with the two answers under
+   it, because three columns there is a table you scroll sideways and never see whole. */
+.vs{position:relative;z-index:1;margin-top:-72px;padding:8px 28px 12px;border-radius:18px;background:#fff;box-shadow:0 0 0 1px var(--rule)}
+.vs table{width:100%;border-collapse:collapse;font-size:16px;line-height:1.45}
+.vs caption{caption-side:bottom;padding:18px 0 8px;font-size:14px;text-align:left;color:var(--mute)}
+.vs caption a{text-decoration:underline;text-underline-offset:3px}
+.vs :is(th,td){padding:17px 16px;text-align:left;vertical-align:top;font-weight:400}
+.vs thead th{font-size:20px;letter-spacing:-.01em}
+.vs tbody tr{border-top:1px solid var(--rule)}
+.vs td[data-better]{font-weight:500}
+.vs-pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px;margin-top:48px}
+.vs-pick>div{padding:28px;border-radius:18px;background:#fff;box-shadow:0 0 0 1px var(--rule)}
+.vs-pick h3{font-size:22px;font-weight:400;letter-spacing:-.01em}
+.vs-pick ul{display:grid;gap:12px;margin:18px 0 0;padding:0;list-style:none}
+.vs-pick li{padding-left:18px;position:relative}
+.vs-pick li::before{content:"";position:absolute;left:0;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--acc)}
+@media(min-width:721px){
+  .vs tr>:first-child{width:24%;padding-left:0;color:var(--mute)}
+  .vs td[data-better]::before{content:"";display:inline-block;width:7px;height:7px;margin:0 9px 2px 0;border-radius:50%;background:var(--acc)}
+}
+@media(max-width:720px){
+  .vs{margin-top:-48px;padding:4px 20px 8px}
+  .vs table{display:flex;flex-direction:column}
+  .vs caption{order:1}
+  .vs :is(tbody,tr){display:block}
+  .vs thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .vs tbody tr{padding:16px 0}
+  .vs tbody tr:first-child{border-top:0}
+  .vs tbody tr>:is(th,td){display:flex;width:auto;padding:0}
+  .vs tbody tr>th{margin-bottom:8px;font-weight:500;color:var(--ink)}
+  .vs tbody tr>td{margin-top:6px}
+  .vs tbody tr>td::before{content:attr(data-label);flex:0 0 68px;color:var(--mute);font-weight:400}
+}

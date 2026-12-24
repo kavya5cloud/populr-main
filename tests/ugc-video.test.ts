@@ -8,7 +8,7 @@ import { AI_LABEL, cleanClip, planClip, withAiLabel } from "@/lib/ugc/video";
 import { CREATOR_STYLES, UGC_FORMATS, type UgcBrief } from "@/lib/ugc/types";
 import { InMemoryCreativeJobRepo } from "@/lib/creative/jobs";
 import { InMemorySubscriptionRepo } from "@/lib/billing/store";
-import { PLAN_VIDEOS, TRIAL_VIDEOS, UGC_PLAN } from "@/lib/billing/plans";
+import { PRO_PLAN, UGC_PLAN } from "@/lib/billing/plans";
 
 // UGC scripts, the AI clips made from them, and how many of those anyone may make.
 
@@ -45,13 +45,14 @@ const make = (ws: string, n: number, tag = "a") => Promise.all(Array.from({ leng
   jobs().create({ workspaceKey: ws, idempotencyKey: `${ws}-${tag}-${i}`, provider: "seedance-video", brief: {}, storyboard: {}, costEstimate: null })));
 const onUgcPlan = (over: Partial<{ status: "active" | "canceled" | "past_due" | "revoked"; end: number | null; updatedAt: number }> = {}) =>
   subs().upsert({ userId: ugcPlanKey("u1"), externalId: "sub_ugc", status: over.status ?? "active", currentPeriodEnd: over.end === undefined ? Date.now() + 10 * 86_400_000 : over.end, productId: "ugc-id", updatedAt: over.updatedAt ?? Date.now() });
+const onPro = () => subs().upsert({ userId: "u1", externalId: "sub_pro", status: "active", currentPeriodEnd: Date.now() + 5 * 86_400_000, productId: "pro-id", updatedAt: Date.now() });
 
 beforeEach(() => {
   st.session = { userId: "u1", email: "a@b.c" };
   st.access = { allowed: true, reason: "trial", until: null };
   st.jobs = new InMemoryCreativeJobRepo(); st.subs = new InMemorySubscriptionRepo(); st.ugc = new InMemoryUgcRepo();
   st.submitted = [];
-  vi.stubEnv("ARK_API_KEY", "test-key");
+  for (const [k, v] of Object.entries({ ARK_API_KEY: "test-key", POLAR_ACCESS_TOKEN: "t", POLAR_PRODUCT_ID: "main-id", POLAR_PRODUCT_ID_UGC: "ugc-id" })) vi.stubEnv(k, v);
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -121,14 +122,26 @@ describe("what a clip may show", () => {
 describe("how many videos", () => {
   const left = async (now = Date.now()) => videoAllowance(jobs(), "user:u1", "u1", now);
 
-  it("one free, for good", async () => {
-    expect(await left()).toMatchObject({ limit: TRIAL_VIDEOS, left: 1, refusal: null });
-    await make("user:u1", 1);
-    expect((await left(Date.now() + 90 * 86_400_000)).refusal).toMatch(/free, and you've made it/);
+  it("none before paying or on the main plan, and says what does have them", async () => {
+    for (const reason of ["trial", "subscription"]) {
+      st.access = { allowed: true, reason, until: null };
+      expect(await left()).toMatchObject({ limit: 0, left: 0 });
+      expect((await left()).refusal).toMatch(/AI videos come with the UGC plan\. Videos made from your own photos are free/);
+    }
   });
-  it("five a month on the main plan", async () => {
+  it("Pro's own number, and both together", async () => {
+    vi.stubEnv("POLAR_PRODUCT_ID_PRO", "pro-id");
     st.access = { allowed: true, reason: "subscription", until: null };
-    expect((await left()).limit).toBe(PLAN_VIDEOS);
+    await onPro();
+    expect((await left()).limit).toBe(PRO_PLAN.videos);
+    await onUgcPlan();
+    expect((await left()).limit).toBe(PRO_PLAN.videos + UGC_PLAN.videos);
+  });
+  it("not in the days after Pro's payment failed", async () => {
+    vi.stubEnv("POLAR_PRODUCT_ID_PRO", "pro-id");
+    st.access = { allowed: true, reason: "grace", until: null };
+    await onPro();
+    expect((await left()).limit).toBe(0);
   });
   it("the UGC plan's own number, on its own, even when the trial is over", async () => {
     st.access = { allowed: false, reason: "trial_ended", until: null };
@@ -136,11 +149,6 @@ describe("how many videos", () => {
     expect((await left()).limit).toBe(UGC_PLAN.videos);
     await make("user:u1", UGC_PLAN.videos);
     expect((await left()).refusal).toMatch(/made this month's 18 videos\. You get 18 more on/);
-  });
-  it("adds up when someone has both", async () => {
-    st.access = { allowed: true, reason: "subscription", until: null };
-    await onUgcPlan();
-    expect((await left()).limit).toBe(UGC_PLAN.videos + PLAN_VIDEOS);
   });
   it("a payment that failed makes no videos, though the rest of the plan has its few days", async () => {
     await onUgcPlan({ status: "past_due" });
@@ -154,21 +162,25 @@ describe("how many videos", () => {
     expect(new Date(monthBefore(Date.UTC(2027, 0, 31))).toISOString()).toBe("2026-12-31T00:00:00.000Z");
   });
   it("one that came to nothing isn't theirs to lose, but still counts toward the day's spending", async () => {
+    await onUgcPlan();
     const [{ job }] = await make("user:u1", 1);
     await jobs().update(job.id, { status: "failed" });
-    expect((await left()).left).toBe(1);
+    expect((await left()).left).toBe(UGC_PLAN.videos);
     vi.stubEnv("VIDEO_DAILY_LIMIT", "1");
     expect((await left()).refusal).toMatch(/all the videos it can today/);
   });
   it("everyone together stops at the day's limit, and a mistyped limit isn't no limit", async () => {
+    await onUgcPlan();
     vi.stubEnv("VIDEO_DAILY_LIMIT", "lots");
-    expect(videosPerDay()).toBe(50);
+    expect(videosPerDay()).toBe(100);
     vi.stubEnv("VIDEO_DAILY_LIMIT", "0");
     expect((await left()).refusal).toMatch(/today/);
   });
   it("catches the extra one when two land together", async () => {
+    await onUgcPlan();
+    await make("user:u1", UGC_PLAN.videos - 1);
     const a = await left();
-    await make("user:u1", 2);
+    await make("user:u1", 2, "b");
     expect(await overLimit(jobs(), "user:u1", a)).toBe(true);
   });
 });
@@ -200,6 +212,8 @@ describe("making one", () => {
     expect(a.package.versions[0].videoJobId).toBe(a.id);
   });
   it("stops at the limit without paying for another", async () => {
+    await onUgcPlan();
+    await make("user:u1", UGC_PLAN.videos - 1);
     const pkg = await saved();
     const go = (nonce: string) => press({ id: pkg.id, versionId: pkg.versions[0].id, nonce });
     expect((await go("n1")).status).toBe(200);

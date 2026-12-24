@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { safeFetchText } from "@/lib/net/safe-fetch";
 import { LANGUAGE_CODES, servedBySarvam } from "@/lib/i18n/languages";
 import { db, type Sql } from "@/lib/db";
+import { costUsd, resetCapacityForTests, rest, restLeft, tokensUsed, unsaidWait, waitAsked } from "./ai-capacity";
 import {
   sha256,
   buildCacheKey,
@@ -78,6 +79,24 @@ export type ProviderCapabilities = {
 // real prompt could burn most of the allowance thinking and get cut off mid-sentence, which
 // is exactly what shipped: a LinkedIn post that ended on the word "When".
 const MAX_OUTPUT_TOKENS = Number(process.env.MAX_OUTPUT_TOKENS || 4096);
+
+/** Enough of a provider's error to know what it was. In a rush there are thousands of them. */
+const LOGGED_BODY = 400;
+
+/**
+ * How long one answer may take, all attempts included.
+ *
+ * Each attempt has its own timeout, but nothing added them up. Several slow ones in a row ran
+ * past the 60 seconds most routes are given, and the platform ended the request with a blank
+ * error in place of the message written for exactly this.
+ */
+const ANSWER_WITHIN_MS = 50_000;
+/** Too little time left to be worth starting another attempt. */
+const NOT_WORTH_STARTING_MS = 6_000;
+/** A wait this short is quicker than asking someone else. */
+const SHORT_WAIT_MS = 2_500;
+/** When every model is resting, how long to hold on for the first one back. */
+const HOLD_ON_MS = 8_000;
 
 // Sampling temperature. Low (0.4) keeps answers grounded and factual and makes the
 // JSON-shaped responses far more reliable than the provider default (1.0).
@@ -184,6 +203,7 @@ export function rememberDeadModel(provider: string, model: string, status: numbe
 /** Tests need to start from a clean memo; nothing in the product calls this. */
 export function resetDeadModelsForTests(): void {
   deadModels.clear();
+  resetCapacityForTests();
 }
 
 // Rough token estimate (~4 chars/token) — good enough for logging/quota accounting.
@@ -199,45 +219,14 @@ type LLMAttempt = {
   kind: string;
   body: string;
   retried?: boolean;
+  /** On a refusal for being over the limit: how long the provider asked us to wait. */
+  waitMs?: number;
 };
 
 /** The providers a caller may ask for by name. */
 export type ProviderName = ProviderConfig["name"];
 
 export const PROVIDERS: ProviderConfig[] = [
-  {
-    // Primary when keyed: Google's free tier is generous and accurate, so it isn't
-    // starved by Groq's tiny 70b daily cap. Real generateContent API (see callProvider).
-    // The model name goes in the URL path per-model, so `url` here is just the base.
-    name: "gemini",
-    env: "GEMINI_API_KEY",
-    prefix: "",
-    url: "https://generativelanguage.googleapis.com/v1beta/models",
-    // Verified against a live key (Aug 2026): gemini-3.6-flash returns 200 on v1beta.
-    //
-    // The default used to be gemini-2.5-flash, which answered 404 "no longer available to
-    // new users" — so anyone who set GEMINI_API_KEY without also setting GEMINI_MODEL got a
-    // dead model at the front of the chain and never knew. The default is now a model that
-    // was actually tested rather than assumed.
-    //
-    // Deliberately NOT an alias like gemini-flash-latest: an alias silently swaps the model
-    // underneath you, and the prompt rules in lib/cmo/quality-rules.ts are tuned against
-    // observed behaviour. A model changing mid-week with nothing in the diff to explain it
-    // is how "the AI got worse again" happens.
-    //
-    // Note gemini-3.6-flash is a thinking model — it spent 76 thinking tokens answering
-    // "say ok". Good for strategy, pure overhead for short copy. If token spend becomes a
-    // problem again, cap it with generationConfig.thinkingConfig rather than downgrading.
-    models: dedupe([
-      override("GEMINI_MODEL", process.env.GEMINI_MODEL) || "gemini-3.6-flash",
-      "gemini-2.5-flash",
-    ]),
-    authHeader: "x-goog-api-key",
-    kind: "gemini",
-    // No `languages`: general purpose. It will answer in anything and is the best choice
-    // for nothing in particular, which is exactly what absent means here.
-    capabilities: { latencyClass: "fast", supportsStreaming: true },
-  },
   {
     name: "groq",
     env: "GROQ_API_KEY",
@@ -278,22 +267,12 @@ export const PROVIDERS: ProviderConfig[] = [
     capabilities: { latencyClass: "fast", supportsStreaming: true },
   },
   {
-    // Last-resort fallback (only if an OpenAI key with billing is set).
-    name: "openai",
-    env: "OPENAI_API_KEY",
-    prefix: "sk-",
-    url: "https://api.openai.com/v1/chat/completions",
-    models: [override("OPENAI_MODEL", process.env.OPENAI_MODEL) || "gpt-4o-mini"],
-    authHeader: "Authorization",
-    kind: "openai_compatible",
-    capabilities: { latencyClass: "medium", supportsStreaming: true },
-  },
-  {
-    // India-first models, for workflows that ask for them by name.
+    // India-first models, and the second pair of hands when Groq is full.
     //
-    // Appended rather than inserted: position in this array is the default preference order,
-    // and every existing workflow must resolve exactly as it did before. Sarvam is reached
-    // only when a caller passes preferProvider, or when everything above it is unconfigured.
+    // It was last because it was slow: 15 seconds and up, nearly all of it thinking. Asked not
+    // to think it answers in one, with JSON that parses (24 Dec 2026, a real day's ideas: 1.0s
+    // against 14.7s). So it thinks only when it was chosen for a language it is trained in, and
+    // the caller hasn't asked for a quick answer. See `quick` in callProvider.
     //
     // Verified against docs.sarvam.ai (Aug 2026): POST /v1/chat/completions, OpenAI-shaped
     // request and response, so `openai_compatible` reuses the existing request builder,
@@ -348,6 +327,52 @@ export const PROVIDERS: ProviderConfig[] = [
       // remove it, so a surface using this still needs a progress state.
       supportsStreaming: true,
     },
+  },
+  {
+    // Third. It led the chain when it was the generous free one. It is slower than the two
+    // before it, and from January 2027 the same answer costs about ten times what Groq
+    // charges, which at a $15 plan is the difference between keeping the money and not.
+    // Real generateContent API (see callProvider).
+    // The model name goes in the URL path per-model, so `url` here is just the base.
+    name: "gemini",
+    env: "GEMINI_API_KEY",
+    prefix: "",
+    url: "https://generativelanguage.googleapis.com/v1beta/models",
+    // Verified against a live key (Aug 2026): gemini-3.6-flash returns 200 on v1beta.
+    //
+    // The default used to be gemini-2.5-flash, which answered 404 "no longer available to
+    // new users" — so anyone who set GEMINI_API_KEY without also setting GEMINI_MODEL got a
+    // dead model at the front of the chain and never knew. The default is now a model that
+    // was actually tested rather than assumed.
+    //
+    // Deliberately NOT an alias like gemini-flash-latest: an alias silently swaps the model
+    // underneath you, and the prompt rules in lib/cmo/quality-rules.ts are tuned against
+    // observed behaviour. A model changing mid-week with nothing in the diff to explain it
+    // is how "the AI got worse again" happens.
+    //
+    // Note gemini-3.6-flash is a thinking model — it spent 76 thinking tokens answering
+    // "say ok". Good for strategy, pure overhead for short copy. If token spend becomes a
+    // problem again, cap it with generationConfig.thinkingConfig rather than downgrading.
+    models: dedupe([
+      override("GEMINI_MODEL", process.env.GEMINI_MODEL) || "gemini-3.6-flash",
+      "gemini-2.5-flash",
+    ]),
+    authHeader: "x-goog-api-key",
+    kind: "gemini",
+    // No `languages`: general purpose. It will answer in anything and is the best choice
+    // for nothing in particular, which is exactly what absent means here.
+    capabilities: { latencyClass: "fast", supportsStreaming: true },
+  },
+  {
+    // Last-resort fallback (only if an OpenAI key with billing is set).
+    name: "openai",
+    env: "OPENAI_API_KEY",
+    prefix: "sk-",
+    url: "https://api.openai.com/v1/chat/completions",
+    models: [override("OPENAI_MODEL", process.env.OPENAI_MODEL) || "gpt-4o-mini"],
+    authHeader: "Authorization",
+    kind: "openai_compatible",
+    capabilities: { latencyClass: "medium", supportsStreaming: true },
   },
 ];
 
@@ -409,10 +434,13 @@ function isUnsupportedModelAttempt(kind: string, body: string) {
 }
 
 async function callProvider(provider: ProviderConfig, model: string, key: string, prompt: string, requestId: string, retried = false, temperature: number = LLM_TEMPERATURE,
-  signal?: AbortSignal, maxTokens = MAX_OUTPUT_TOKENS, brief = false, json = false,
+  signal?: AbortSignal, maxTokens = MAX_OUTPUT_TOKENS, brief = false, json = false, timeoutMs?: number,
 ): Promise<{ ok: true; text: string } | { ok: false; attempt: LLMAttempt }> {
   const started = Date.now();
   const promptChars = prompt.length;
+  // Without its thinking, a reasoning model needs no more room than any other.
+  const quick = provider.name === "sarvam" && brief;
+  const maxOutput = (quick ? undefined : provider.capabilities.maxOutputTokens) ?? Math.min(MAX_OUTPUT_TOKENS, maxTokens);
   logEvent("llm_generate_attempt", {
     requestId,
     provider: provider.name,
@@ -424,14 +452,13 @@ async function callProvider(provider: ProviderConfig, model: string, key: string
     keyPrefixMatch: provider.prefix ? key.startsWith(provider.prefix) : true,
     promptChars,
     estPromptTokens: estTokens(promptChars),
-    maxOutputTokens: provider.capabilities.maxOutputTokens ?? Math.min(MAX_OUTPUT_TOKENS, maxTokens),
+    maxOutputTokens: maxOutput,
     retried,
     appUrlConfigured: Boolean(process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL),
   });
 
-  const maxOutput = provider.capabilities.maxOutputTokens ?? Math.min(MAX_OUTPUT_TOKENS, maxTokens);
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), provider.capabilities.timeoutMs ?? 45_000);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs ?? provider.capabilities.timeoutMs ?? 45_000);
   // The caller's cancellation and our own timeout both abort the same request, and the
   // catch below has to be able to tell them apart — a timeout is worth retrying and a
   // person closing the tab is not.
@@ -459,6 +486,7 @@ async function callProvider(provider: ProviderConfig, model: string, key: string
             // These models think in the same allowance they answer in. Left alone, one spent
             // 2,598 of 2,600 tokens planning a list and returned nothing.
             ...(brief && /gpt-oss/.test(model) ? { reasoning_effort: "low" } : {}),
+            ...(quick ? { reasoning_effort: null } : {}),
             ...(json && /gpt-oss/.test(model) ? { response_format: { type: "json_object" } } : {}),
           });
     // Gemini puts the model + method in the URL path; OpenAI-compatible providers put the
@@ -485,7 +513,7 @@ async function callProvider(provider: ProviderConfig, model: string, key: string
       model,
       latencyMs: elapsedMs,
       status: response.status,
-      errorBody: response.ok ? null : body,
+      errorBody: response.ok ? null : body.slice(0, LOGGED_BODY),
       retried,
     });
     if (!response.ok) {
@@ -497,12 +525,14 @@ async function callProvider(provider: ProviderConfig, model: string, key: string
         status: response.status,
         elapsedMs,
         kind,
-        body,
+        body: body.slice(0, LOGGED_BODY),
         retried,
       });
+      const waitMs = response.status === 429 ? waitAsked(response.headers.get("retry-after"), body) ?? unsaidWait(retried) : undefined;
+      if (waitMs !== undefined) rest(provider.name, model, waitMs);
       return {
         ok: false,
-        attempt: { provider: provider.name, model, status: response.status, elapsedMs, kind, body, retried },
+        attempt: { provider: provider.name, model, status: response.status, elapsedMs, kind, body, retried, waitMs },
       };
     }
 
@@ -547,7 +577,7 @@ async function callProvider(provider: ProviderConfig, model: string, key: string
         status: 502,
         elapsedMs,
         kind: invalidKind,
-        body,
+        body: body.slice(0, LOGGED_BODY),
         retried,
       });
       return {
@@ -564,6 +594,7 @@ async function callProvider(provider: ProviderConfig, model: string, key: string
       };
     }
 
+    const used = tokensUsed(parsed);
     logEvent("llm_generate_success", {
       requestId,
       provider: provider.name,
@@ -574,6 +605,9 @@ async function callProvider(provider: ProviderConfig, model: string, key: string
       estPromptTokens: estTokens(promptChars),
       outputChars: text.length,
       estOutputTokens: estTokens(text.length),
+      tokensIn: used?.in ?? null,
+      tokensOut: used?.out ?? null,
+      costUsd: costUsd(model, used),
       kind: "success",
       retried,
     });
@@ -790,7 +824,7 @@ const inflight = new Map<string, Promise<GenResult>>();
 
 export type GenerateResult =
   | { ok: true; text: string; provider: string; model?: string; cached: boolean; stale?: boolean; coalesced?: boolean }
-  | { ok: false; status: number; error: string; message?: string };
+  | { ok: false; status: number; error: string; message?: string; /** Seconds, when a provider told us. */ retryAfter?: number };
 
 /** Provider names that currently have a valid key (for logging + capability checks). */
 export function configuredProviderNames(): string[] {
@@ -928,6 +962,14 @@ export async function generateText(opts: {
     return { ok: false, status: 503, error: "no_api_key", message: "set GROQ_API_KEY, GEMINI_API_KEY, or OPENAI_API_KEY" };
   }
 
+  /** Milliseconds until the first resting model may be asked again. Null when none is resting. */
+  const soonestBack = (): number | null => {
+    const waits = configuredProviders.flatMap(({ provider }) => provider.models
+      .filter((m) => !deadModels.has(deadKey(provider.name, m)))
+      .map((m) => restLeft(provider.name, m))).filter((ms) => ms > 0);
+    return waits.length ? Math.min(...waits) : null;
+  };
+
   const runGeneration = async (): Promise<GenResult> => {
     // The site summary is fetched once and prefixed to whichever brief a provider gets, so
     // a provider-specific prompt still sees the page details the others see.
@@ -942,68 +984,83 @@ export async function generateText(opts: {
     const promptFor = (name: ProviderName): string =>
       sitePrefix + (opts.promptFor?.(name) ?? rawPrompt);
     let lastAttempt: LLMAttempt | null = null;
-    provider: for (const { provider, key } of configuredProviders) {
-      model: for (const model of provider.models) {
-        if (deadModels.has(deadKey(provider.name, model))) continue model;
-        if (opts.signal?.aborted) return { ok: false, lastAttempt, cancelled: true };
-        const prompt = promptFor(provider.name);
-        let attempt = await callProvider(provider, model, key, prompt, requestId, false, temperature, opts.signal, opts.maxTokens, opts.thinkBriefly, opts.json);
-        if (attempt.ok) {
-          if (sql) await putCachedAnalysis(sql, cacheKey, opts.url || null, attempt.text, provider.name, model);
-          return { ok: true, text: attempt.text, provider: provider.name, model, retried: false };
-        }
-        let currentAttempt = attempt.attempt;
-        lastAttempt = currentAttempt;
-        // Nobody is waiting any more. Trying the next model, then the next provider, would
-        // spend real money finishing work that has already been abandoned.
-        if (currentAttempt.kind === "cancelled") {
-          logEvent("llm_generate_cancelled", { requestId, provider: provider.name, model });
-          return { ok: false, lastAttempt, cancelled: true };
-        }
-        if (isUnsupportedModelAttempt(currentAttempt.kind, currentAttempt.body)) {
-          // Permanent for this key — never ask again this process.
-          deadModels.add(deadKey(provider.name, model));
-          logEvent("llm_model_skip", { requestId, provider: provider.name, model, reason: "unsupported_model", status: currentAttempt.status, remembered: true });
-          continue model;
-        }
-        // A truncated answer is the model's ceiling, not the provider's. Try the next model
-        // in the same chain rather than abandoning the provider — the smaller sibling often
-        // spends less of the budget thinking and finishes the sentence.
-        if (currentAttempt.kind === "truncated") {
-          logEvent("llm_model_skip", { requestId, provider: provider.name, model, reason: "truncated", status: currentAttempt.status });
-          continue model;
-        }
-        if (!isTransientStatus(currentAttempt.status)) {
-          logEvent("llm_provider_skip", { requestId, provider: provider.name, model, reason: currentAttempt.kind, status: currentAttempt.status });
-          continue provider;
-        }
-        if (currentAttempt.kind === "quota_exhausted") {
-          logEvent("llm_model_skip", { requestId, provider: provider.name, model, reason: "quota_exhausted", status: currentAttempt.status });
-          continue model;
-        }
-        for (const delayMs of [2000, 4000]) {
+    let tried = 0;
+    const left = () => ANSWER_WITHIN_MS - (Date.now() - started);
+
+    const ask = async (provider: ProviderConfig, key: string, model: string, retried: boolean) => {
+      // The first attempt gets the time its provider needs, which for a slow specialist is more
+      // than the whole budget. Every one after it shares what's left.
+      const brief = opts.thinkBriefly || (provider.name === "sarvam" && opts.preferProvider !== "sarvam");
+      const own = (brief ? undefined : provider.capabilities.timeoutMs) ?? 45_000;
+      const timeoutMs = tried++ === 0 ? own : Math.min(own, Math.max(left(), NOT_WORTH_STARTING_MS));
+      return callProvider(provider, model, key, promptFor(provider.name), requestId, retried, temperature, opts.signal, opts.maxTokens, brief, opts.json, timeoutMs);
+    };
+
+    /** Once along the chain. Null means nobody answered. */
+    const pass = async (): Promise<GenResult | null> => {
+      provider: for (const { provider, key } of configuredProviders) {
+        for (const model of provider.models) {
+          if (deadModels.has(deadKey(provider.name, model))) continue;
           if (opts.signal?.aborted) return { ok: false, lastAttempt, cancelled: true };
-          await sleep(delayMs);
-          attempt = await callProvider(provider, model, key, prompt, requestId, true, temperature, opts.signal, opts.maxTokens, opts.thinkBriefly, opts.json);
-          if (attempt.ok) {
-            if (sql) await putCachedAnalysis(sql, cacheKey, opts.url || null, attempt.text, provider.name, model);
-            return { ok: true, text: attempt.text, provider: provider.name, model, retried: true };
+          if (tried > 0 && left() < NOT_WORTH_STARTING_MS) return null;
+          // Somebody was just told this one is full. No need to be told again.
+          if (restLeft(provider.name, model) > 0) continue;
+
+          for (let turn = 0; turn < 2; turn++) {
+            const attempt = await ask(provider, key, model, turn > 0);
+            if (attempt.ok) {
+              if (sql) await putCachedAnalysis(sql, cacheKey, opts.url || null, attempt.text, provider.name, model);
+              return { ok: true, text: attempt.text, provider: provider.name, model, retried: turn > 0 };
+            }
+            const a = lastAttempt = attempt.attempt;
+            // Nobody is waiting any more. Trying the next model, then the next provider, would
+            // spend real money finishing work that has already been abandoned.
+            if (a.kind === "cancelled") {
+              logEvent("llm_generate_cancelled", { requestId, provider: provider.name, model });
+              return { ok: false, lastAttempt, cancelled: true };
+            }
+            if (isUnsupportedModelAttempt(a.kind, a.body)) {
+              // Permanent for this key — never ask again this process.
+              deadModels.add(deadKey(provider.name, model));
+              logEvent("llm_model_skip", { requestId, provider: provider.name, model, reason: "unsupported_model", status: a.status, remembered: true });
+              break;
+            }
+            // A truncated answer is the model's ceiling, not the provider's. Try the next model
+            // in the same chain rather than abandoning the provider — the smaller sibling often
+            // spends less of the budget thinking and finishes the sentence.
+            if (a.kind === "truncated") {
+              logEvent("llm_model_skip", { requestId, provider: provider.name, model, reason: "truncated", status: a.status });
+              break;
+            }
+            if (!isTransientStatus(a.status)) {
+              logEvent("llm_provider_skip", { requestId, provider: provider.name, model, reason: a.kind, status: a.status });
+              continue provider;
+            }
+            // Full, or briefly broken. Worth one more go when the wait is short; otherwise the
+            // next model answers sooner than this one recovers. The bit of chance keeps people
+            // who were refused together from all coming back together.
+            const waitMs = a.status === 429 ? a.waitMs ?? 0 : 800;
+            if (turn > 0 || waitMs > SHORT_WAIT_MS || left() < waitMs + NOT_WORTH_STARTING_MS) {
+              logEvent("llm_model_skip", { requestId, provider: provider.name, model, reason: a.kind, status: a.status, waitMs });
+              break;
+            }
+            await sleep(waitMs + Math.random() * 400);
+            if (opts.signal?.aborted) return { ok: false, lastAttempt, cancelled: true };
           }
-          currentAttempt = attempt.attempt;
-          lastAttempt = currentAttempt;
-          if (currentAttempt.kind === "cancelled") {
-            logEvent("llm_generate_cancelled", { requestId, provider: provider.name, model });
-            return { ok: false, lastAttempt, cancelled: true };
-          }
-          if (isUnsupportedModelAttempt(currentAttempt.kind, currentAttempt.body)) {
-            deadModels.add(deadKey(provider.name, model));
-            continue model;
-          }
-          if (currentAttempt.kind === "quota_exhausted") continue model;
-          if (!isTransientStatus(currentAttempt.status)) continue provider;
         }
-        logEvent("llm_model_skip", { requestId, provider: provider.name, model, reason: "transient_exhausted", status: currentAttempt.status, retried: true });
       }
+      return null;
+    };
+
+    const first = await pass();
+    if (first) return first;
+    // Everyone is full. If one is back in a few seconds, those seconds beat an apology.
+    const soonest = soonestBack();
+    if (soonest !== null && soonest <= HOLD_ON_MS && left() > soonest + NOT_WORTH_STARTING_MS) {
+      await sleep(soonest + Math.random() * 600);
+      if (opts.signal?.aborted) return { ok: false, lastAttempt, cancelled: true };
+      const second = await pass();
+      if (second) return second;
     }
     return { ok: false, lastAttempt };
   };
@@ -1045,5 +1102,9 @@ export async function generateText(opts: {
       return { ok: true, text: stale.text, provider: stale.provider || "cache", model: stale.model || undefined, cached: true, stale: true };
     }
   }
-  return { ok: false, status: 503, error: "ai_temporarily_unavailable", message: "Our AI providers are temporarily busy. Please try again in a minute." };
+  const back = soonestBack();
+  return {
+    ok: false, status: 503, error: "ai_temporarily_unavailable", message: "Populr is very busy right now. Please try again in a minute.",
+    ...(back === null ? {} : { retryAfter: Math.max(1, Math.ceil(back / 1000)) }),
+  };
 }

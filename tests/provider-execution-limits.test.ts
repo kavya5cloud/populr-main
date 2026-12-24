@@ -50,14 +50,26 @@ const budgetOf = (c: Call) =>
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.resetModules(); });
 
 describe("the non-streaming path sends each provider its own budget", () => {
-  it("Sarvam gets its measured 12,288", async () => {
+  it("Sarvam gets its measured 12,288 when it was chosen for its languages, so it can think", async () => {
+    onlyProvider("SARVAM_API_KEY");
+    const calls: Call[] = [];
+    capture(calls, false);
+    const { generateText } = await import("@/lib/services/llm");
+    await generateText({ prompt: "x", cacheSalt: String(Math.random()), preferProvider: "sarvam" });
+    expect(calls.length).toBeGreaterThan(0);
+    expect(budgetOf(calls[0])).toBe(12_288);
+    expect(calls[0].body).not.toHaveProperty("reasoning_effort");
+  });
+
+  it("standing in for a full model, or asked to be quick, Sarvam answers without thinking", async () => {
     onlyProvider("SARVAM_API_KEY");
     const calls: Call[] = [];
     capture(calls, false);
     const { generateText } = await import("@/lib/services/llm");
     await generateText({ prompt: "x", cacheSalt: String(Math.random()) });
-    expect(calls.length).toBeGreaterThan(0);
-    expect(budgetOf(calls[0])).toBe(12_288);
+    await generateText({ prompt: "y", cacheSalt: String(Math.random()), preferProvider: "sarvam", thinkBriefly: true, maxTokens: 900 });
+    expect(calls.map((c) => c.body.reasoning_effort)).toEqual([null, null]);
+    expect(calls.map(budgetOf)).toEqual([4096, 900]);
   });
 
   it("the general-purpose providers keep the shared budget", async () => {
@@ -78,7 +90,7 @@ describe("the non-streaming path sends each provider its own budget", () => {
 });
 
 describe("the streaming path agrees with it", () => {
-  it("Sarvam streams with 12,288, not the shared 4,096", async () => {
+  it("Sarvam streams without thinking first, because someone is watching for the first word", async () => {
     onlyProvider("SARVAM_API_KEY");
     const calls: Call[] = [];
     capture(calls, true);
@@ -88,7 +100,8 @@ describe("the streaming path agrees with it", () => {
       if (ev.type === "text") out.push(ev.value);
     }
     expect(calls.length, "stream never opened").toBeGreaterThan(0);
-    expect(budgetOf(calls[0])).toBe(12_288);
+    expect(calls[0].body.reasoning_effort).toBeNull();
+    expect(budgetOf(calls[0])).toBe(4096);
     // And the stream is actually consumable, so the assertion above is about a real call.
     expect(out.join("")).toContain("ok");
   });

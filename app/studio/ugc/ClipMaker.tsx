@@ -82,7 +82,7 @@ export default function ClipMaker({ pkgId, version, video, onPackage, onMade, on
 
   return (
     <div className="ugc-clip">
-      <p className="lw-hyp">Ten seconds of your product, your place and hands at work, made from these three shots. It never shows a made-up customer: people recommending you should be real.</p>
+      <p className="lw-hyp">A short clip of your product, your place and hands at work, made from these shots. It never shows a made-up customer: people recommending you should be real.</p>
 
       <ol className="ugc-shots">
         {shots.map((s, i) => (

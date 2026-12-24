@@ -46,18 +46,11 @@ describe("Sarvam is a provider like the others", () => {
   });
 });
 
-describe("adding it changed nothing about the existing chain", () => {
-  it("keeps the established providers in their original order", () => {
-    const others = PROVIDERS.filter((p) => p.name !== "sarvam").map((p) => p.name);
-    expect(others).toEqual(["gemini", "groq", "openai"]);
-  });
-
-  it("is last, so no existing deployment resolves differently", () => {
-    // Not merely "after gemini and groq". Sitting above OpenAI would change resolution for
-    // anyone holding both an OpenAI and a Sarvam key — small, silent, and exactly the kind
-    // of change the brief said not to make. Sarvam is reached only via preferProvider or
-    // when nothing above it is configured.
-    expect(PROVIDERS[PROVIDERS.length - 1].name).toBe("sarvam");
+describe("the order they're asked in", () => {
+  it("is cheapest and quickest first", () => {
+    // Decided 24 Dec 2026 on measured cost and speed: Groq at about $0.002 an answer, Sarvam in
+    // one second when it doesn't think first, then Gemini at ten times Groq's price.
+    expect(PROVIDERS.map((p) => p.name)).toEqual(["groq", "sarvam", "gemini", "openai"]);
   });
 
   it("leaves every provider with a model to try", () => {
@@ -73,6 +66,7 @@ describe("adding it changed nothing about the existing chain", () => {
 // about behaviour and only behaviour can confirm it.
 
 import { beforeEach, afterEach, vi } from "vitest";
+import { resetCapacityForTests } from "@/lib/services/ai-capacity";
 import { generateText } from "@/lib/services/llm";
 
 const KEYS = ["GEMINI_API_KEY", "GROQ_API_KEY", "OPENAI_API_KEY", "SARVAM_API_KEY"] as const;
@@ -88,7 +82,8 @@ const chatOk = (text: string) =>
     { status: 200, headers: { "Content-Type": "application/json" } });
 
 describe("Sarvam inherits the existing failure handling", () => {
-  beforeEach(() => { for (const k of KEYS) saved[k] = process.env[k]; });
+  // A refusal in one test is remembered, which is the point of it and not the next test's business.
+  beforeEach(() => { resetCapacityForTests(); for (const k of KEYS) saved[k] = process.env[k]; });
   afterEach(() => {
     vi.unstubAllGlobals();
     for (const k of KEYS) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; }
@@ -143,6 +138,7 @@ describe("Sarvam inherits the existing failure handling", () => {
 
   it("retries a 500 and a 503, which are the upstream's problem not ours", async () => {
     for (const status of [500, 503]) {
+      resetCapacityForTests();
       onlySarvam();
       const f = vi.fn(async () => new Response("upstream", { status }));
       vi.stubGlobal("fetch", f);
@@ -178,13 +174,14 @@ describe("Sarvam inherits the existing failure handling", () => {
 });
 
 describe("preferProvider reorders and never truncates", () => {
-  beforeEach(() => { for (const k of KEYS) saved[k] = process.env[k]; });
+  // A refusal in one test is remembered, which is the point of it and not the next test's business.
+  beforeEach(() => { resetCapacityForTests(); for (const k of KEYS) saved[k] = process.env[k]; });
   afterEach(() => {
     vi.unstubAllGlobals();
     for (const k of KEYS) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; }
   });
 
-  it("tries Sarvam first when asked, though it is last by default", async () => {
+  it("tries Sarvam first when asked, though Groq is first by default", async () => {
     process.env.SARVAM_API_KEY = "sarvam-key";
     process.env.GROQ_API_KEY = "gsk_groq";
     process.env.GEMINI_API_KEY = "";

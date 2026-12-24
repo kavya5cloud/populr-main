@@ -34,8 +34,11 @@ describe("links that ask for an account", () => {
 describe("the UGC price on the home page", () => {
   const page = read("app/page.tsx");
   it("shows before it can be bought, and says so", () => {
-    expect(page).toContain("{SHOW_CONTENT_ENGINE && ("); expect(page).toContain("{!ugcPlan && <em>Opening soon</em>}");
+    expect(page).toContain("{SHOW_CONTENT_ENGINE && ("); expect(page).toContain('tag={ugcPlan ? undefined : "Opening soon"}');
   });
-  it("only leads to checkout once it can be", () => expect(page).toMatch(/ugcPlan\s*\? <a href="\/api\/billing\/checkout\?plan=ugc"/));
+  it("only leads to checkout once it can be", () => {
+    expect(page).toContain('href={ugcPlan ? "/api/billing/checkout?plan=ugc" : "/studio/ugc"}');
+    expect(page).toMatch(/\{pro && \(\s*<Price name="Pro"/);
+  });
   it("isn't given to search engines as an offer until then", () => expect(read("app/components/JsonLd.tsx")).toContain("ugcPlanOffered() ? [{"));
 });

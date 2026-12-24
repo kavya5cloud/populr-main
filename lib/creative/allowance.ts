@@ -1,14 +1,15 @@
 import { accessForUser } from "@/lib/billing/gate";
-import { monthOf, nextReset } from "@/lib/billing/meter";
-import { PLAN_VIDEOS, TRIAL_VIDEOS, UGC_PLAN } from "@/lib/billing/plans";
-import { ugcPlanFor, ugcPlanOffered } from "@/lib/billing/ugc";
+import { tierFor } from "@/lib/billing/meter";
+import { PLAN_VIDEOS, PRO_PLAN, TRIAL_VIDEOS, UGC_PLAN } from "@/lib/billing/plans";
+import { subscriptionRepo } from "@/lib/billing/store";
+import { monthBefore, proPlanOffered, ugcPlanFor, ugcPlanOffered } from "@/lib/billing/ugc";
 import type { CreativeJobRepo } from "./jobs";
 
 // How many videos may be made, which is to say how much of our money may be spent.
 //
-// Text costs a fraction of a cent, so a loose limit on it is only untidy. A ten-second video
-// costs real money each time (about $0.76 at the rate published in December 2026), and there
-// is no refund for one nobody watched.
+// Text costs a fraction of a cent, so a loose limit on it is only untidy. A video costs real
+// money each time (about $0.61 for eight seconds at the rate published in December 2026), and
+// there is no refund for one nobody watched. So they come with the plans that pay for them.
 //
 // So these hold whatever BILLING_ENFORCE says. That switch is about when to start charging
 // customers; this is about what we can be charged. And unlike the text limits they fail
@@ -18,7 +19,7 @@ import type { CreativeJobRepo } from "./jobs";
 export const videosPerDay = () => {
   const raw = process.env.VIDEO_DAILY_LIMIT;
   const n = Number(raw);
-  return raw && Number.isFinite(n) && n >= 0 ? n : 50;
+  return raw && Number.isFinite(n) && n >= 0 ? n : 100;
 };
 
 export type VideoAllowance = {
@@ -36,17 +37,21 @@ export type VideoAllowance = {
 const day = (at: number) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
 
 export async function videoAllowance(jobs: CreativeJobRepo, workspaceKey: string, userId: string | null, now: number = Date.now()): Promise<VideoAllowance> {
-  const [access, plan] = userId
-    ? await Promise.all([accessForUser(userId, now), ugcPlanFor(userId, now)])
-    : [null, null];
-  const paid = !!access?.allowed && access.reason !== "trial";
+  const [access, plan, main] = userId
+    ? await Promise.all([accessForUser(userId, now), ugcPlanFor(userId, now), subscriptionRepo().get(userId).catch(() => null)])
+    : [null, null, null];
   const ugc = !!plan?.videos;
+  // Not in the few days after a failed payment: that month may never be paid for.
+  const paid = !!access?.allowed && (access.reason === "subscription" || access.reason === "period_remaining");
+  const pro = paid && await tierFor(userId!, access!) === "pro";
 
-  const limit = ugc ? UGC_PLAN.videos + (paid ? PLAN_VIDEOS : 0) : paid ? PLAN_VIDEOS : TRIAL_VIDEOS;
-  // The one free video is for good, not one per month.
-  const since = ugc ? plan!.since : paid ? Date.parse(`${monthOf(now)}-01T00:00:00Z`) : 0;
-  const renews = ugc ? plan!.until : paid ? nextReset(now) : null;
-  const more = renews && renews > now ? ` You get ${limit} more on ${day(renews)}.` : "";
+  const limit = ugc || pro ? (ugc ? UGC_PLAN.videos : 0) + (pro ? PRO_PLAN.videos : 0) : paid ? PLAN_VIDEOS : TRIAL_VIDEOS;
+  // The month they paid for, not the calendar's. With both plans, from the earlier start: counting
+  // from the later one would hand back videos already made.
+  const ends = [ugc ? plan!.until : null, pro ? main?.currentPeriodEnd ?? null : null].filter((t): t is number => t !== null);
+  const since = ends.length ? Math.min(...ends.map(monthBefore)) : ugc || pro ? monthBefore(now) : 0;
+  const renews = ends.length ? Math.min(...ends) : null;
+  const more = renews && renews > now ? ` ${ends.length > 1 ? "Your next ones start" : `You get ${limit} more`} on ${day(renews)}.` : "";
 
   const [used, today] = await Promise.all([
     jobs.countSince(since, workspaceKey),
@@ -54,16 +59,17 @@ export async function videoAllowance(jobs: CreativeJobRepo, workspaceKey: string
   ]);
   const left = Math.max(0, limit - used);
   const offerPlan = !ugc && !plan?.subscription?.status.startsWith("past") && ugcPlanOffered();
+  const offers = [ugcPlanOffered() ? "the UGC plan" : "", proPlanOffered() ? "Pro" : ""].filter(Boolean).join(" and ");
   const refusal =
-    left === 0
-      ? ugc || paid
+    limit === 0
+      ? plan?.subscription?.status === "past_due"
+        ? "We couldn't take your last payment for the UGC plan. Update your card to make more videos."
+        : `AI videos come with ${offers || "a plan that isn't open yet"}. Videos made from your own photos are free.`
+      : left === 0
         ? `You've made this month's ${limit} videos.${more}`
-        : plan?.subscription?.status === "past_due"
-          ? "We couldn't take your last payment for the UGC plan. Update your card to make more videos."
-          : `You get ${TRIAL_VIDEOS} AI video free, and you've made it.`
-      : today >= videosPerDay()
-        ? "Populr has made all the videos it can today. Try again tomorrow."
-        : null;
+        : today >= videosPerDay()
+          ? "Populr has made all the videos it can today. Try again tomorrow."
+          : null;
   return { limit, used, left, since, refusal, offerPlan };
 }
 

@@ -26,6 +26,9 @@ export function readCache(tenant: string, now: number): CacheEntry | null {
 }
 
 export function writeCache(tenant: string, brief: DailyBrief, now: number): void {
+  // Oldest out first. Written again means newest again.
+  store.delete(tenant);
+  if (store.size >= 500) store.delete(store.keys().next().value!);
   store.set(tenant, { brief, storedAt: now });
 }
 

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { aiLimit, isSafePublicUrl } from "@/lib/throttle";
-import { aiGate } from "@/lib/billing/meter";
+import { aiGate, giveBack } from "@/lib/billing/meter";
 import { writeDoc } from "@/lib/work/docs";
 import { DOC_KINDS } from "@/lib/work/docs-kinds";
 import { fixJob } from "@/lib/work/fix";
@@ -21,7 +21,10 @@ export const maxDuration = 60;
 const NO_STORE = { "Cache-Control": "no-store" };
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
-const busy = () => NextResponse.json({ error: "ai_temporarily_unavailable", hint: "The writer is busy right now. Try again in a minute." }, { status: 503, headers: NO_STORE });
+const busy = async (req: NextRequest) => {
+  await giveBack(req);
+  return NextResponse.json({ error: "ai_temporarily_unavailable", hint: "The writer is busy right now. Try again in a minute." }, { status: 503, headers: { ...NO_STORE, "Retry-After": "30" } });
+};
 
 export async function POST(req: NextRequest) {
   const session = await getSession();
@@ -43,16 +46,17 @@ export async function POST(req: NextRequest) {
     if (doc) {
       const competitors = Array.isArray(body?.competitors) ? body.competitors.map((c) => text(c, 40)).filter(Boolean).slice(0, 4) : [];
       const work = await writeDoc(site, doc, { ...opts, competitors });
-      return work ? NextResponse.json({ ok: true, work }, { headers: NO_STORE }) : busy();
+      return work ? NextResponse.json({ ok: true, work }, { headers: NO_STORE }) : busy(req);
     }
-    if (!agent) return busy();
+    if (!agent) return busy(req);
     const quote = text((raw.quote as { text?: unknown } | undefined)?.text, 260), page = quote ? pageSaying(site, quote) : null;
     // The quote came back from a browser, so it is looked up again before a prompt leans on it.
     const job: Job = { id: text(raw.id, 60), agent, title, why: "", ...(page ? { quote: { text: quote, url: page.url } } : {}), ...(raw.check ? { check: text(raw.check, 30) } : {}), ...(raw.search ? { search: text(raw.search, 50) } : {}) };
     const work = agent === "seo" || agent === "geo" ? await fixJob(site, job, opts) : await writeJob(site, job, { ...opts, lang: text(body?.language, 12) || undefined, salt: String(Date.now()) });
-    if (!work) return busy();
+    if (!work) return busy(req);
     return NextResponse.json({ ok: true, work }, { headers: NO_STORE });
   } catch (e) {
+    await giveBack(req);
     if (e instanceof SiteUnreadable) return NextResponse.json({ error: "page_unreadable", hint: "Your site didn't open just now, so there was nothing to check the draft against. Try again in a minute." }, { status: 422, headers: NO_STORE });
     return NextResponse.json({ error: "failed", hint: "That didn't work on our side. Try again in a moment." }, { status: 502, headers: NO_STORE });
   }

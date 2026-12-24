@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Icon from "./Icon";
-import { PRICE, UGC_PLAN, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
+import { AI_ACTIONS, PRICE, PRO_PLAN, UGC_PLAN, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
 import { SHOW_CONTENT_ENGINE } from "@/lib/flags";
 
 // Subscribing, and managing it afterwards.
@@ -37,7 +37,7 @@ type Status = {
   status: string | null;
   daysLeft: number | null;
   ugc?: { offered: boolean; active: boolean; status: string | null; until: number | null; manageable: boolean };
-  plan?: { tier: string; aiUsed: number; aiLimit: number; canSubscribeYearly: boolean };
+  plan?: { tier: string; plan: string; aiUsed: number; aiLimit: number; resetsAt: number; canSubscribeYearly: boolean; canGetPro: boolean };
 };
 
 /**
@@ -51,6 +51,7 @@ type Status = {
 const BILLING_ERROR: Record<string, string> = {
   not_configured: "Subscriptions aren't switched on yet. Nothing was charged.",
   yearly_unavailable: "Yearly billing isn't open yet. Nothing was charged.",
+  pro_unavailable: "The Pro plan isn't open yet. Nothing was charged.",
   ugc_unavailable: "The UGC plan isn't open yet. Nothing was charged.",
   rate_limited: "Too many attempts in a row. Wait a minute and try again.",
   checkout_failed: "We couldn't open checkout. Nothing was charged — try again shortly.",
@@ -116,7 +117,7 @@ export default function Billing() {
   // Both are plain navigations into server routes that redirect on to Polar. No fetch, no
   // URL handed to the browser to act on — the identity of the customer is decided on the
   // server and never travels through the client.
-  const go = useCallback((action: "checkout" | "portal", plan?: "yearly" | "ugc") => {
+  const go = useCallback((action: "checkout" | "portal", plan?: "yearly" | "ugc" | "pro") => {
     setBusy(action); setErr(null);
     window.location.href = `/api/billing/${action}${plan ? `?plan=${plan}` : ""}`;
   }, []);
@@ -150,8 +151,8 @@ export default function Billing() {
           thing they read — and it disappeared entirely once they subscribed. */}
       <div className="bill-head">
         <div className="bill-plan">
-          <span className="bill-amt">${PRICE.monthly}</span>
-          <span className="bill-per">/month{s.plan?.canSubscribeYearly ? ` or $${PRICE.yearly}/year` : ""}</span>
+          <span className="bill-amt">${s.plan?.plan === "pro" ? PRO_PLAN.monthly : PRICE.monthly}</span>
+          <span className="bill-per">/month{s.plan?.plan === "pro" ? " for Pro" : s.plan?.canSubscribeYearly ? ` or $${PRICE.yearly}/year` : ""}</span>
         </div>
         <span className={"bill-badge bill-" + badge.tone}>
           <i aria-hidden="true" />
@@ -174,10 +175,10 @@ export default function Billing() {
         </p>
       )}
 
-      {s.plan?.tier === "free" && (
+      {s.plan && (
         <p className="bill-until">
-          <span className="bill-until-k">AI actions this month</span>
-          <span className="bill-until-v">{s.plan.aiUsed} of {s.plan.aiLimit} used</span>
+          <span className="bill-until-k">AI actions {s.plan.tier === "trial" ? "in your trial" : "this month"}</span>
+          <span className="bill-until-v">{s.plan.aiUsed.toLocaleString("en-US")} of {s.plan.aiLimit.toLocaleString("en-US")} used</span>
         </p>
       )}
 
@@ -238,6 +239,20 @@ export default function Billing() {
           <p className="bill-until">Subscriptions aren&apos;t open yet.</p>
         )}
       </div>
+
+      {/* A new subscription opens checkout. Changing one that's running is done in Polar's portal,
+          which swaps the price; a second checkout would charge them for both. */}
+      {s.plan?.canGetPro && (
+        <div className="bill-ugc">
+          <div>
+            <b>Pro</b>
+            <span>{AI_ACTIONS.pro.toLocaleString("en-US")} AI actions and {PRO_PLAN.videos} AI UGC videos a month.</span>
+          </div>
+          <button className="bill-btn" onClick={() => (s.manageable ? go("portal") : go("checkout", "pro"))} disabled={busy !== null}>
+            {s.manageable ? "Change to Pro" : `Get Pro for $${PRO_PLAN.monthly}/month`}
+          </button>
+        </div>
+      )}
 
       {/* Its own subscription, so its own line: having one says nothing about the other. */}
       {s.ugc && (SHOW_CONTENT_ENGINE || s.ugc.offered || s.ugc.status) && (

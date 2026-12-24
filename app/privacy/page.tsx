@@ -66,7 +66,7 @@ export default function Privacy() {
       <h2>4. Third-party services</h2>
       <p>We rely on a small number of processors to run the Service:</p>
       <ul>
-        <li><strong>AI providers (Groq, and optionally OpenAI)</strong> — the site content and prompts you submit are sent to these providers to generate analysis and drafts.</li>
+        <li><strong>AI providers (Groq, Sarvam AI, Google Gemini, and optionally OpenAI)</strong> — the site content and prompts you submit are sent to these providers to generate analysis and drafts.</li>
         <li><strong>Neon</strong> — our database, where your account and workspace data are stored.</li>
         <li><strong>Vercel</strong> — application hosting.</li>
         <li><strong>Google</strong> — Search Console data, only if you connect it, and YouTube, which receives what you type when you search it for creators.</li>

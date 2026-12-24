@@ -11,7 +11,8 @@ import type { UgcBrief, UgcVersion } from "./types";
 // and a shopper in Pune is misled exactly as much as one in Ohio. So the clip shows the thing,
 // the owner adds their own voice, and the words with a person behind them get filmed by one.
 
-export const CLIP_SECONDS = MVP_REQUEST.durationSec;
+/** Long enough for three shots, and what the plans are priced on. See COSTS in lib/billing/plans.ts. */
+export const CLIP_SECONDS = 8;
 const MAX_SHOTS = 4;
 const MAX_SHOT_CHARS = 240;
 

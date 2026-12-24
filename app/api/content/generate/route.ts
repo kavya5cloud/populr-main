@@ -6,7 +6,7 @@ import { workspaceKey } from "@/lib/intel";
 import { ASSET_KINDS, type AssetKind } from "@/lib/creative/taxonomy";
 import { normalizeBrief } from "@/lib/creative/pipeline";
 import { ContentStudio } from "@/lib/content/studio";
-import { aiGate } from "@/lib/billing/meter";
+import { aiGate, giveBack } from "@/lib/billing/meter";
 
 export const runtime = "nodejs";
 
@@ -55,6 +55,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, ...result });
   } catch (e) {
     console.info(JSON.stringify({ event: "content_generate_error", detail: String(e).slice(0, 200) }));
+    await giveBack(req);
     return NextResponse.json({ error: "generate_failed", detail: String(e).slice(0, 150) }, { status: 502 });
   }
 }

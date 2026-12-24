@@ -3,6 +3,7 @@ import { TOOLS } from "@/lib/mcp/tools";
 import { EXTENSION, cursorInstallUrl, installTabs, MCP_URL, VSCODE_INSTALL_URL } from "@/lib/mcp/install";
 import { CopyBlock, InstallTabs, SessionDemo } from "./DevClient";
 import { OG_DEFAULTS } from "@/lib/seo";
+import { TRIAL_DAYS } from "@/lib/billing/plans";
 import Site, { Band, End, Faq } from "../components/home/Site";
 
 // Where Populr's MCP server, extension and plugin are published.
@@ -43,7 +44,7 @@ const FAQ = [
   { q: "Can the assistant change anything in Populr?", a: "One tool writes: draft_page_fix saves a draft for the owner to approve. Nothing an assistant does through Populr publishes, approves or changes a live site — your own deploy does that." },
   { q: "Which editors work?", a: "Any client that speaks MCP over HTTP: Claude Code, Cursor and VS Code (with or without the Populr extension), Windsurf, and others. The server is stateless and needs only an Authorization header." },
   { q: "What does a key give access to?", a: "Exactly one workspace's SEO settings. Keys are created and revoked in Populr, shown once, stored only as a fingerprint, and rate limited." },
-  { q: "Does it cost extra?", a: "No. It's part of Populr — the first month is free." },
+  { q: "Does it cost extra?", a: `No. It's part of Populr, and the first ${TRIAL_DAYS} days are free.` },
 ];
 
 export default function Developers() {

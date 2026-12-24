@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { aiLimit, isSafePublicUrl } from "@/lib/throttle";
-import { aiGate } from "@/lib/billing/meter";
+import { aiGate, giveBack } from "@/lib/billing/meter";
 import { makeBoard } from "@/lib/work/board";
 import { SiteUnreadable } from "@/lib/work/site";
 
@@ -36,8 +36,10 @@ export async function POST(req: NextRequest) {
       // The same site on the same day gives the same ideas; tomorrow it gives new ones.
       salt: new Date().toISOString().slice(0, 10), signal: AbortSignal.any([req.signal, AbortSignal.timeout(IDEAS_WITHIN_MS)]),
     });
+    if (made.board.ideasMissing) await giveBack(req);
     return NextResponse.json({ ok: true, ...made }, { headers: NO_STORE });
   } catch (e) {
+    await giveBack(req);
     if (e instanceof SiteUnreadable) return NextResponse.json({ error: "page_unreadable", hint: "We couldn't open that page. Check the address, or tell us in a line what you do and we'll start from that." }, { status: 422, headers: NO_STORE });
     return NextResponse.json({ error: "failed", hint: "That didn't work on our side. Try again in a moment." }, { status: 502, headers: NO_STORE });
   }

@@ -30,7 +30,8 @@ export async function POST(req: NextRequest) {
   const limit = rateLimit(requestKey(req.headers, session?.userId), session ? 40 : 12, 60_000);
   if (!limit.allowed) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
 
-  const denied = await aiGate(req);
+  // Three: hearing them, answering, and saying it aloud are each paid for.
+  const denied = await aiGate(req, { cost: 3 });
   if (denied) return denied;
 
   let form: FormData;

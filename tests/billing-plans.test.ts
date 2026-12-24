@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { ANON_AI_ACTIONS, ANON_IP_PER_DAY, FREE_AI_ACTIONS, PRICE, trialDaysFor, TRIAL_CUTOVER, TRIAL_DAYS, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
+import { AI_ACTIONS, ANON_AI_ACTIONS, ANON_IP_PER_DAY, FREE_AI_ACTIONS, PRICE, trialDaysFor, TRIAL_CUTOVER, TRIAL_DAYS, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
 import { NeonUsageRepo } from "@/lib/billing/usage-store";
 import { noticeDue, noticeEmail } from "@/lib/billing/notices";
 import { autoFixNewPage } from "@/lib/seo/autopilot-auto";
@@ -48,7 +48,7 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
-const { aiGate, backgroundAllowed, checkAccount, checkTool, checkVisitor, monthOf, nextReset, planFor } = await import("@/lib/billing/meter");
+const { aiGate, giveBack, backgroundAllowed, checkAccount, checkTool, checkVisitor, monthOf, nextReset, planFor } = await import("@/lib/billing/meter");
 
 const NOW = Date.UTC(2026, 10, 20);
 const USER = "u1";
@@ -98,11 +98,37 @@ describe("the prices", () => {
 });
 
 describe("an account with full access", () => {
-  it("is never counted or refused", async () => {
-    state.access = { allowed: true, reason: "subscription", until: null };
+  const paying = () => { state.access = { allowed: true, reason: "subscription", until: null }; };
+
+  it("uses the whole product, up to its number, then hears when it starts again", async () => {
+    paying();
+    state.usage.set(usedKey, AI_ACTIONS.populr - 1);
     expect(await checkAccount(USER, { paidOnly: true }, NOW)).toBeNull();
+    expect(await checkAccount(USER, {}, NOW)).toMatchObject({ status: 402, error: "plan_limit", hint: "You've used this month's 500 AI actions. They start again on 1 December." });
+    expect(await checkAccount(USER, {}, nextReset(NOW))).toBeNull();
+  });
+  it("is held to it whatever the switch says, because their payment went through", async () => {
+    vi.stubEnv("BILLING_ENFORCE", "");
+    paying();
+    state.usage.set(usedKey, AI_ACTIONS.populr);
+    expect(await checkAccount(USER, {}, NOW)).toMatchObject({ error: "plan_limit" });
+    expect((await planFor(USER, state.access as never, NOW)).exhausted).toBe(true);
+  });
+  it("a trial is one stretch, not a new one each month", async () => {
+    state.access = { allowed: true, reason: "trial", until: null };
+    state.usage.set(`user:${USER}|trial`, AI_ACTIONS.trial);
+    expect(await checkAccount(USER, {}, nextReset(NOW))).toMatchObject({ error: "free_limit" });
+    vi.stubEnv("BILLING_ENFORCE", "");
     expect(await checkAccount(USER, {}, NOW)).toBeNull();
-    expect(state.usage.size).toBe(0);
+  });
+  it("gets an action back when nothing came of it, once", async () => {
+    paying();
+    state.session = { userId: USER, email: "a@b.c" };
+    const req = { headers: headers() }, key = `user:${USER}|${monthOf(Date.now())}`;
+    await aiGate(req, { cost: 4 });
+    expect(state.usage.get(key)).toBe(4);
+    await giveBack(req); await giveBack(req);
+    expect(state.usage.get(key)).toBe(0);
   });
 });
 

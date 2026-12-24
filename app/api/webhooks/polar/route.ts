@@ -1,6 +1,6 @@
 import { Webhooks } from "@polar-sh/nextjs";
 import { normalizeStatus } from "@/lib/billing/access";
-import { billingConfig } from "@/lib/billing/polar";
+import { billingConfig, tierOf } from "@/lib/billing/polar";
 import { subscriptionRepo } from "@/lib/billing/store";
 import { isUgcPlanKey, ugcPlanKey } from "@/lib/billing/ugc";
 import { isHandled } from "@/lib/billing/webhook";
@@ -60,7 +60,7 @@ function isUgcPlan(data: SubscriptionLike, knownKey: string | null): boolean {
   const c = billingConfig();
   const product = data.productId || "";
   if (product && product === c.ugcProductId) return true;
-  if (product && (product === c.productId || product === c.yearlyProductId)) return false;
+  if (product && (product === c.productId || product === c.yearlyProductId || product === c.proProductId)) return false;
   return knownKey ? isUgcPlanKey(knownKey) : data.metadata?.plan === "ugc";
 }
 
@@ -122,7 +122,7 @@ async function record(type: string, data: SubscriptionLike): Promise<void> {
     updatedAt: Date.now(),
   });
 
-  console.info(JSON.stringify({ event: "polar_webhook", type, userId, plan: isUgcPlanKey(key) ? "ugc" : "populr", status }));
+  console.info(JSON.stringify({ event: "polar_webhook", type, userId, plan: isUgcPlanKey(key) ? "ugc" : tierOf({ productId: data.productId ?? null, externalId }), status }));
 }
 
 export const POST = Webhooks({

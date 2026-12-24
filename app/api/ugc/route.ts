@@ -9,7 +9,7 @@ import { SOCIAL_PLATFORMS, type SocialPlatform } from "@/lib/social/types";
 import { decideVersion, editVersion } from "@/lib/ugc/engine";
 import { ideasFor } from "@/lib/ugc/ideas";
 import { generateUgcWithAi } from "@/lib/ugc/ai";
-import { aiGate } from "@/lib/billing/meter";
+import { aiGate, giveBack } from "@/lib/billing/meter";
 import { recordGeneration } from "@/lib/content/generation-log";
 import { ugcRepo } from "@/lib/ugc/shared";
 import {
@@ -180,6 +180,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "invalid_op", hint: "generate | edit | approve | reject | to_draft" }, { status: 422 });
   } catch (e) {
+    await giveBack(req);
     return NextResponse.json({ error: "ugc_failed", detail: String(e).slice(0, 150) }, { status: 503 });
   }
 }

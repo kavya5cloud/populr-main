@@ -68,6 +68,6 @@ describe("a price nobody can pay", () => {
     vi.stubEnv("POLAR_PRODUCT_ID_YEARLY", ""); expect(yearlyOffered()).toBe(false);
     expect(read("app/page.tsx")).toMatch(/\{yearly \? `or \$\$\{PRICE\.yearly\} a year/);
     expect(read("app/components/JsonLd.tsx")).toMatch(/yearlyOffered\(\) \? \[\{\s*"@type": "Offer",\s*name: "Yearly"/);
-    expect(read("app/terms/page.tsx")).toContain('{yearlyOffered() ? " or $150/year" : ""}');
+    expect(read("app/terms/page.tsx")).toContain('{yearlyOffered() ? ` or $${PRICE.yearly}/year` : ""}');
   });
 });

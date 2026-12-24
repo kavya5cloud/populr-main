@@ -309,7 +309,7 @@ export default function UgcStudio() {
       <header className="ug-top" ref={top}>
         <h1>UGC studio</h1>
         <div className="ug-topacts">
-          {video?.on && video.signedIn && typeof video.left === "number" && <span className="ug-left">{video.left} AI video{video.left === 1 ? "" : "s"} left</span>}
+          {video?.on && video.signedIn && typeof video.left === "number" && Boolean(video.limit) && <span className="ug-left">{video.left} AI video{video.left === 1 ? "" : "s"} left</span>}
           <a className="ug-pill" href="/studio/creators">{icon(<><circle cx="9" cy="8" r="3.4" /><path d="M3 20c0-3.300 2.700-5.500 6-5.500s6 2.200 6 5.500" /><path d="M16 5.200a3.200 3.200 0 0 1 0 5.900M18 14.900c1.900.800 3 2.500 3 5.100" /></>)}Find creators</a>
         </div>
       </header>

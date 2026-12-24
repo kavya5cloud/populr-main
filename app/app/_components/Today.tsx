@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { AGENTS } from "../_lib/catalog";
 import { pickToday } from "@/lib/work/pick";
 import type { Board, Job } from "@/lib/work/types";
@@ -53,7 +54,20 @@ type Props = {
   onRefresh: () => void;
 };
 
+/** Long enough for a full minute's limit to free up, and spread out so a crowd doesn't return as one. */
+const RETRY_MS = () => 25_000 + Math.random() * 20_000;
+
 export default function Today({ board, busy, done, refreshing, error, onWork, onRefresh }: Props) {
+  // The writers were full. Ask again once, without making anyone sit and press a button.
+  const retry = useRef(onRefresh), tried = useRef(false);
+  useEffect(() => { retry.current = onRefresh; });
+  const waiting = board?.ideasMissing === "busy" && !refreshing;
+  useEffect(() => {
+    if (!waiting || tried.current) return;
+    const id = setTimeout(() => { tried.current = true; retry.current(); }, RETRY_MS());
+    return () => clearTimeout(id);
+  }, [waiting]);
+
   if (!board) {
     return (
       <div className="td-empty" role="status">

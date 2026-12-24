@@ -12,6 +12,7 @@ import { seedanceConfigured } from "@/lib/creative/providers/seedance";
 import { storageConfigured } from "@/lib/creative/storage";
 import { aiGate } from "@/lib/billing/meter";
 import { overLimit, videoAllowance } from "@/lib/creative/allowance";
+import { CLIP_SECONDS } from "@/lib/ugc/video";
 
 export const runtime = "nodejs";
 
@@ -60,7 +61,8 @@ export async function POST(req: NextRequest) {
       assetType: assetKind as AssetKind,
       brief: normalizeBrief((body.brief ?? {}) as Record<string, unknown>),
     },
-    durationSec: typeof body.durationSec === "number" ? body.durationSec : undefined,
+    // Billed by the second, and the plans are priced on this many.
+    durationSec: Math.min(CLIP_SECONDS, typeof body.durationSec === "number" ? body.durationSec : CLIP_SECONDS),
     aspectRatio: typeof body.aspectRatio === "string" ? body.aspectRatio : undefined,
     // Validated against the single language list; anything unrecognised falls back to the
     // default rather than being passed through.

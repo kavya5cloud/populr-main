@@ -15,10 +15,11 @@ import { LANGUAGE_CODES } from "@/lib/i18n/languages";
 import { EMITTED_REFUSAL_REASONS } from "@/lib/refusals/types";
 import { SHOW_CONTENT_ENGINE } from "@/lib/flags";
 import { EXTENSION } from "@/lib/mcp/install";
-import { FREE_AI_ACTIONS, PRICE, PLAN_VIDEOS, TRIAL_DAYS, UGC_PLAN, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
+import { AI_ACTIONS, FREE_AI_ACTIONS, PRICE, PRO_PLAN, TRIAL_DAYS, UGC_PLAN, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
 import { yearlyOffered } from "@/lib/billing/polar";
-import { ugcPlanOffered } from "@/lib/billing/ugc";
-import { seedanceConfigured } from "@/lib/creative/providers/seedance";
+import { proPlanOffered, ugcPlanOffered } from "@/lib/billing/ugc";
+import { OKARA, OKARA_PATH } from "@/lib/compare";
+import { isLive } from "@/lib/social/app-credentials";
 import { STUDY_PATH, studyStats } from "@/lib/research/ai-crawlers-india";
 
 const INDIAN_LANGUAGES = LANGUAGE_CODES.filter((c) => c.endsWith("-IN")).length;
@@ -31,9 +32,10 @@ const STUDIED = studyStats().total;
 const DOCUMENTS = ["product-information.md", "competitor-analysis.md", "brand-voice.md", "marketing-strategy.md"];
 
 // Two kinds of access, kept apart because running them together would overstate what Populr
-// does. Reading is one-way. Publishing goes through an account the customer connects.
-const READS = ["Your website", "Google Analytics 4", "Search Console", "Instagram", "LinkedIn", "X", "YouTube", "Google Business Profile"];
-const PUBLISHES = ["LinkedIn", "Instagram", "Facebook Pages", "X", "Threads", "Pinterest"];
+// does. Reading is one-way. Publishing goes through an account the customer connects. Only what
+// works today is listed: X joins by itself once its publishing keys are set.
+const READS = ["Your website", "Google Search Console", "Google PageSpeed", "robots.txt and sitemap", "llms.txt"];
+const PUBLISHES = ["LinkedIn", ...(isLive("x") ? ["X"] : [])];
 
 const FAQ = [
   { q: "Is the site check really free?", a: "Yes. No sign-up and no email. It runs 14 checks on your home page, robots.txt, llms.txt and sitemap, and says what it found on each one." },
@@ -49,9 +51,25 @@ const FAQ_LD = {
   mainEntity: FAQ.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
 };
 
+const many = (n: number) => n.toLocaleString("en-US");
+
+function Price({ name, tag, price, per = "a month", note, has, href, go, silk, quiet }: {
+  name: string; tag?: string; price: number; per?: string; note: string; has: string[]; href: string; go: string; silk?: "hero"; quiet?: boolean;
+}) {
+  return (
+    <div className="hm-price" data-silk={silk}>
+      <h3>{name}{tag && <em>{tag}</em>}</h3>
+      <p className="hm-amt">${price}<small> {per}</small></p>
+      <p>{note}</p>
+      <ul>{has.map((t) => <li key={t}><Icon name="check" size={14} />{t}</li>)}</ul>
+      <a href={href} className={`hm-btn${quiet ? " hm-btn-quiet" : ""}`}>{go}</a>
+    </div>
+  );
+}
+
 export default function Landing() {
   // Whether it can be bought today. Until then the price is shown, marked as opening soon.
-  const ugcPlan = ugcPlanOffered(), yearly = yearlyOffered();
+  const ugcPlan = ugcPlanOffered(), yearly = yearlyOffered(), pro = proPlanOffered();
   return (
     <Site>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(FAQ_LD).replace(/</g, "\\u003c") }} />
@@ -121,7 +139,7 @@ export default function Landing() {
             </div>
             <div>
               <h3>Publishes through</h3>
-              <p>Your own connected accounts. Populr never posts from a page of its own.</p>
+              <p>Your own connected accounts. Everywhere else, it writes the post and you put it up.</p>
               <ul>{PUBLISHES.map((s) => <li key={s}>{s}</li>)}</ul>
             </div>
           </div>
@@ -157,7 +175,7 @@ export default function Landing() {
           <ol className="hm-acts">
             <li data-silk="teal">
               <h3>It reads first</h3>
-              <p>One address. Populr reads your site, plus Analytics and Search Console if you connect them, and writes four documents you can open and correct.</p>
+              <p>One address. Populr reads your site, plus Search Console if you connect it, and writes four documents you can open and correct.</p>
               <div className="hm-panel">
                 <ul className="pn-docs">{DOCUMENTS.map((d) => <li key={d}><Icon name="doc" size={15} />{d}</li>)}</ul>
               </div>
@@ -191,34 +209,30 @@ export default function Landing() {
         </section>
 
         <section id="pricing" className="hm-sec hm-pricing">
-          <h2>{SHOW_CONTENT_ENGINE ? "Simple prices." : "One price."} {TRIAL_DAYS} days free.</h2>
-          <div className="hm-prices" data-three={SHOW_CONTENT_ENGINE || undefined}>
-            <div className="hm-price" data-silk="hero">
-              <h3>Populr</h3>
-              <p className="hm-amt">${PRICE.monthly}<small> a month</small></p>
-              <p>{yearly ? `or $${PRICE.yearly} a year, which is ${YEARLY_MONTHS_FREE} months free` : `Everything Populr does, after ${TRIAL_DAYS} free days`}</p>
-              <ul>{["Publishing to your accounts", "Automatic SEO fixes", seedanceConfigured() ? `Images, and ${PLAN_VIDEOS} AI videos a month` : "Images and video scripts", "Cancel anytime"].map((t) => <li key={t}><Icon name="check" size={14} />{t}</li>)}</ul>
-              <a href="/app" className="hm-btn">Try free for {TRIAL_DAYS} days</a>
-            </div>
-            {SHOW_CONTENT_ENGINE && (
-              <div className="hm-price">
-                <h3>UGC only{!ugcPlan && <em>Opening soon</em>}</h3>
-                <p className="hm-amt">${UGC_PLAN.monthly}<small> a month</small></p>
-                <p>{ugcPlan ? "Just the videos, without the rest" : "The studio is free to try today"}</p>
-                <ul>{[`${UGC_PLAN.videos} AI UGC videos a month`, "Scripts for people to film", "Finding creators near you", "Cancel anytime"].map((t) => <li key={t}><Icon name="check" size={14} />{t}</li>)}</ul>
-                {ugcPlan
-                  ? <a href="/api/billing/checkout?plan=ugc" className="hm-btn hm-btn-quiet">Get the UGC plan</a>
-                  : <a href="/studio/ugc" className="hm-btn hm-btn-quiet">Try the UGC studio</a>}
-              </div>
+          <h2>{SHOW_CONTENT_ENGINE || pro ? "Simple prices." : "One price."} {TRIAL_DAYS} days free.</h2>
+          <div className="hm-prices" data-cards={2 + Number(SHOW_CONTENT_ENGINE) + Number(pro)}>
+            <Price silk="hero" name="Populr" price={PRICE.monthly}
+              note={yearly ? `or $${PRICE.yearly} a year, which is ${YEARLY_MONTHS_FREE} months free` : `After ${TRIAL_DAYS} free days, no card needed`}
+              has={[`${many(AI_ACTIONS.populr)} AI actions a month`, "Posting to your LinkedIn", "Automatic SEO fixes", "Images and video scripts", "Cancel anytime"]}
+              href="/app" go={`Try free for ${TRIAL_DAYS} days`} />
+            {/* Shown once it can be bought. A price nobody can pay is an advert for a disappointment. */}
+            {pro && (
+              <Price name="Pro" price={PRO_PLAN.monthly} note="Everything in Populr, and the videos"
+                has={[`${many(AI_ACTIONS.pro)} AI actions a month`, `${PRO_PLAN.videos} AI UGC videos a month`, "Finding creators near you", "Cancel anytime"]}
+                href="/api/billing/checkout?plan=pro" go="Get Pro" quiet />
             )}
-            <div className="hm-price">
-              <h3>Free</h3>
-              <p className="hm-amt">$0<small> for as long as you like</small></p>
-              <p>Where you land when a trial ends</p>
-              <ul>{["One site", `${FREE_AI_ACTIONS} AI actions a month`, "Site checks and free tools"].map((t) => <li key={t}><Icon name="check" size={14} />{t}</li>)}</ul>
-              <a href="/tools" className="hm-btn hm-btn-quiet">See the free tools</a>
-            </div>
+            {SHOW_CONTENT_ENGINE && (
+              <Price name="UGC only" tag={ugcPlan ? undefined : "Opening soon"} price={UGC_PLAN.monthly}
+                note={ugcPlan ? "Just the videos, without the rest" : "The studio is free to try today"}
+                has={[`${UGC_PLAN.videos} AI UGC videos a month`, "Scripts for people to film", "Finding creators near you", "Cancel anytime"]}
+                href={ugcPlan ? "/api/billing/checkout?plan=ugc" : "/studio/ugc"} go={ugcPlan ? "Get the UGC plan" : "Try the UGC studio"} quiet />
+            )}
+            <Price name="Free" price={0} per="for as long as you like" note="Where you land when a trial ends"
+              has={["One site", `${FREE_AI_ACTIONS} AI actions a month`, "Site checks and free tools"]}
+              href="/tools" go="See the free tools" quiet />
           </div>
+          <p className="hm-small hm-actions-are">An AI action is one thing you ask for: a post, an article, an answer, or a day&apos;s ideas.</p>
+          <p className="hm-small">Okara&apos;s plans start at ${OKARA.lite} a month. <a href={OKARA_PATH}>See how the two compare</a></p>
         </section>
 
         <section className="hm-sec hm-narrow">

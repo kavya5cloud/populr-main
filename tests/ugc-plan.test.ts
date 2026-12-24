@@ -50,6 +50,23 @@ describe("buying it", () => {
     expect(JSON.parse(st.checkouts[0].metadata)).toEqual({ user_id: "u1", plan: "ugc" });
     expect(st.checkouts[0].success).toMatch(/\/studio\/ugc\?subscribed=1$/);
   });
+  it("sells Pro as the main plan, once it's on sale", async () => {
+    expect((await go("?plan=pro")).headers.get("location")).toContain("billing=pro_unavailable");
+    vi.stubEnv("POLAR_PRODUCT_ID_PRO", "pro-id");
+    await go("?plan=pro");
+    expect(st.checkouts[0].products).toBe("pro-id");
+    await paid({ productId: "pro-id" });
+    expect(await subs().get("u1")).toMatchObject({ status: "active", productId: "pro-id" });
+    expect(await subs().get("ugc:u1")).toBeNull();
+  });
+  it("sends someone who already pays to change their plan, instead of charging twice", async () => {
+    vi.stubEnv("POLAR_PRODUCT_ID_PRO", "pro-id");
+    await paid({ productId: "main-id" });
+    for (const q of ["", "?plan=pro", "?plan=yearly"]) expect((await go(q)).headers.get("location")).toMatch(/\/api\/billing\/portal$/);
+    expect(st.checkouts).toEqual([]);
+    await go("?plan=ugc");   // a separate plan, so it can still be bought
+    expect(st.checkouts).toHaveLength(1);
+  });
   it("isn't sold until there's a product to charge for and something that makes videos", async () => {
     vi.stubEnv("ARK_API_KEY", "");
     expect(ugcPlanOffered()).toBe(false);

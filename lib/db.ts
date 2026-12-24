@@ -1,9 +1,13 @@
 import { neon } from "@neondatabase/serverless";
+import { steady } from "./db-steady";
+
+let open: { url: string; sql: ReturnType<typeof neon> } | null = null;
 
 export function db() {
   const url = process.env.DATABASE_URL;
   if (!url) return null;
-  return neon(url);
+  if (open?.url !== url) open = { url, sql: steady(neon(url)) };
+  return open.sql;
 }
 
 export type Sql = NonNullable<ReturnType<typeof db>>;

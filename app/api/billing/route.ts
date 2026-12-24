@@ -56,6 +56,7 @@ export async function GET(req: NextRequest) {
       return {
         server: c.server,
         productId: c.productId ? `${c.productId.slice(0, 8)}…` : null,
+        proProductId: c.proProductId ? `${c.proProductId.slice(0, 8)}…` : null,
         yearlyProductId: c.yearlyProductId ? `${c.yearlyProductId.slice(0, 8)}…` : null,
         hasToken: Boolean(c.token),
         hasWebhookSecret: Boolean(c.webhookSecret),

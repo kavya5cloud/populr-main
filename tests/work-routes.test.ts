@@ -6,10 +6,11 @@ import { NextRequest } from "next/server";
 const generate = vi.hoisted(() => vi.fn());
 const fetchText = vi.hoisted(() => vi.fn());
 const gate = vi.hoisted(() => vi.fn());
+const giveBack = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/services/llm", () => ({ generateText: generate }));
 vi.mock("@/lib/net/safe-fetch", async (orig) => ({ ...(await orig<object>()), safeFetchText: fetchText }));
 vi.mock("@/lib/auth", () => ({ getSession: async () => null }));
-vi.mock("@/lib/billing/meter", () => ({ aiGate: gate }));
+vi.mock("@/lib/billing/meter", () => ({ aiGate: gate, giveBack }));
 
 const HOME = `<html><head><title>Asha's Bakery</title></head><body><p>A 500g chocolate cake is ₹650 and needs a day's notice.</p><p>We don't deliver past Kothrud because the cream doesn't survive the traffic.</p></body></html>`;
 let n = 0;
@@ -19,7 +20,7 @@ const work = async (b: unknown) => (await import("@/app/api/agents/work/route"))
 let host = 0; const url = () => `https://bakery${host++}.example.com/`;
 
 beforeEach(() => {
-  generate.mockReset(); fetchText.mockReset(); gate.mockReset().mockResolvedValue(null);
+  generate.mockReset(); fetchText.mockReset(); gate.mockReset().mockResolvedValue(null); giveBack.mockReset();
   fetchText.mockImplementation(async (u: string) => (new URL(u).pathname === "/" ? { url: u, status: 200, text: HOME } : { url: u, status: 404, text: "" }));
 });
 
@@ -40,6 +41,7 @@ describe("POST /api/agents/board", () => {
     const d = await (await board({ url: url() })).json();
     expect(d.ok).toBe(true);
     expect(d.board.ideasMissing).toBe("busy");
+    expect(giveBack, "an empty answer isn't one of their actions").toHaveBeenCalledTimes(1);
     expect(d.board.jobs.length).toBeGreaterThan(0);
     expect(d.board.jobs.every((j: { agent: string }) => ["seo", "geo"].includes(j.agent))).toBe(true);
   });

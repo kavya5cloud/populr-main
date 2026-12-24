@@ -55,3 +55,9 @@ export function ugcPlanOffered(): boolean {
   const c = billingConfig();
   return c.configured && Boolean(c.ugcProductId) && seedanceConfigured();
 }
+
+/** Pro is sold on the same terms: its videos have to be possible before anyone pays for them. */
+export function proPlanOffered(): boolean {
+  const c = billingConfig();
+  return c.configured && Boolean(c.proProductId) && seedanceConfigured();
+}

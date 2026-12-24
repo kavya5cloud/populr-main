@@ -1,4 +1,5 @@
 import { generateText } from "@/lib/services/llm";
+import { routeGeneration } from "@/lib/services/model-router";
 import { plain } from "@/lib/ugc/slop";
 import { language, isEnglish, languageCode } from "@/lib/i18n/languages";
 import { faultsIn, toConfirm, type Fault, unfancy } from "./check";
@@ -62,7 +63,7 @@ export async function writeJob(site: SiteRead, job: Job, opts: { brand: string; 
   const told = `${allText(site)}\n${opts.brand}`;
   const prompt = writePrompt(site, job, agent, opts.brand, opts.lang);
   const ask = async (p: string, salt: string) => {
-    const r = await generateText({ prompt: p, preferProvider: isEnglish(languageCode(opts.lang)) ? "groq" : undefined, thinkBriefly: true, maxTokens: BUDGET[agent], temperature: 0.6, cacheSalt: `work:${salt}:${opts.salt ?? ""}`, signal: opts.signal }).catch(() => null);
+    const r = await generateText({ prompt: p, preferProvider: isEnglish(languageCode(opts.lang)) ? "groq" : routeGeneration({ language: opts.lang }).preferProvider, thinkBriefly: true, maxTokens: BUDGET[agent], temperature: 0.6, cacheSalt: `work:${salt}:${opts.salt ?? ""}`, signal: opts.signal }).catch(() => null);
     const text = r?.ok ? clean(unfancy(r.text), agent) : "";
     return text ? { text, faults: faultsIn(text, agent, { site: told, brand: opts.brand }) } : null;
   };

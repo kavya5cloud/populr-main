@@ -76,7 +76,7 @@ export default function VideoGenerator({ prompt, language = DEFAULT_LANGUAGE, pr
     fetch("/api/creative/preview", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ assetKind: "hero_video", brief: brief(), durationSec: 10, aspectRatio: "9:16", language, profile }),
+      body: JSON.stringify({ assetKind: "hero_video", brief: brief(), durationSec: 8, aspectRatio: "9:16", language, profile }),
     })
       .then((r) => r.json())
       .then((d) => { if (live && d?.ok) setPreview(d as Preview); })
@@ -95,7 +95,7 @@ export default function VideoGenerator({ prompt, language = DEFAULT_LANGUAGE, pr
           wsid: workspaceId(),
           assetKind: "hero_video",
           brief: brief(),
-          durationSec: 10,
+          durationSec: 8,
           aspectRatio: "9:16",
           language,
           profile,
@@ -152,7 +152,7 @@ export default function VideoGenerator({ prompt, language = DEFAULT_LANGUAGE, pr
     <section className="cv">
       <h3 className="cv-h">Turn this into a video</h3>
       <p className="cv-sub">
-        Populr writes the shots below and a renderer draws them. Ten seconds, vertical, no
+        Populr writes the shots below and a renderer draws them. Eight seconds, vertical, no
         sound — the voiceover in your script is for you to record.
       </p>
 
@@ -208,7 +208,7 @@ export default function VideoGenerator({ prompt, language = DEFAULT_LANGUAGE, pr
       {status === "ready" && src && (
         <div className="cv-out">
           <video className="cv-video" src={src} controls playsInline preload="metadata" />
-          <div className="cv-meta">MP4 · 9:16 · 10s</div>
+          <div className="cv-meta">MP4 · 9:16 · 8s</div>
           <div className="cv-actions">
             <a className="cv-dl" href={src} download>Download</a>
             <button className="cv-go cv-again" onClick={regenerate}>Regenerate</button>

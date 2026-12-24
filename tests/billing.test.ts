@@ -229,7 +229,7 @@ describe("the customer is decided by the server, never the caller", () => {
     expect(src).toMatch(/url\.search = ""/);
     expect(src).toMatch(/customerExternalId", session\.userId/);
     // Which plan is the only thing the caller picks, and it can only name one of ours.
-    expect(src).toMatch(/const productId = ugc \? cfg\.ugcProductId : yearly \? cfg\.yearlyProductId : cfg\.productId;/);
+    expect(src).toMatch(/const productId = ugc \? cfg\.ugcProductId : pro \? cfg\.proProductId : yearly \? cfg\.yearlyProductId : cfg\.productId;/);
     expect(src).toMatch(/searchParams\.set\("products", productId\)/);
   });
 

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { aiLimit, isSafePublicUrl } from "@/lib/throttle";
 import { generateText } from "@/lib/services/llm";
-import { aiGate } from "@/lib/billing/meter";
+import { aiGate, giveBack } from "@/lib/billing/meter";
 
 export const runtime = "nodejs";
 
@@ -48,6 +48,7 @@ export async function POST(req: NextRequest) {
       ...(result.coalesced ? { coalesced: true } : {}),
     });
   }
+  await giveBack(req);
   return NextResponse.json(
     {
       error: result.error,
@@ -55,6 +56,6 @@ export async function POST(req: NextRequest) {
       ...(result.error === "page_unreadable" ? { hint: "We couldn't open that page. Check the address, or tell us in a line what you do and we'll start from that." } : {}),
       ...(result.error === "no_api_key" ? { hint: "set GROQ_API_KEY, GEMINI_API_KEY, or OPENAI_API_KEY in .env.local" } : {}),
     },
-    { status: result.status }
+    { status: result.status, headers: result.retryAfter ? { "Retry-After": String(result.retryAfter) } : undefined }
   );
 }

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import { PROVIDERS, RETIRED_MODELS as RETIRED } from "@/lib/services/llm";
+import { describe, expect, it, vi } from "vitest";
+import { generateText, PROVIDERS, RETIRED_MODELS as RETIRED } from "@/lib/services/llm";
 
 // Production logs from 2026-08-08 showed every request walking a chain of models that could
 // never answer it, then landing on the weakest one in the list. That is the whole reason the
@@ -141,10 +141,19 @@ describe("a half-finished answer is never returned as a finished one", () => {
     expect(src).toMatch(/choices\?\.\[0\]\?\.finish_reason/);
   });
 
-  it("falls to the next model rather than abandoning the provider", () => {
-    const src = readFileSync(new URL("../lib/services/llm.ts", import.meta.url), "utf8");
-    const i = src.indexOf('currentAttempt.kind === "truncated"');
-    expect(i).toBeGreaterThan(-1);
-    expect(src.slice(i, i + 320)).toContain("continue model");
+  it("falls to the next model rather than abandoning the provider", async () => {
+    vi.stubEnv("GROQ_API_KEY", "gsk_test");
+    for (const k of ["GEMINI_API_KEY", "OPENAI_API_KEY", "SARVAM_API_KEY"]) vi.stubEnv(k, "");
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      const model = JSON.parse(String(init.body)).model as string;
+      asked.push(model);
+      const cut = asked.length === 1;
+      return new Response(JSON.stringify({ choices: [{ message: { content: cut ? "It ends on the word When" : "It finishes." }, finish_reason: cut ? "length" : "stop" }] }));
+    });
+    const r = await generateText({ prompt: "hi", sql: null });
+    vi.unstubAllGlobals(); vi.unstubAllEnvs();
+    expect(r).toMatchObject({ ok: true, text: "It finishes." });
+    expect(asked).toEqual(modelsOf("groq"));
   });
 });

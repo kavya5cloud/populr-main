@@ -6,22 +6,23 @@ import { db } from "@/lib/db";
 import { requestKey } from "@/lib/throttle";
 import type { Access } from "./access";
 import { accessForUser } from "./gate";
-import { billingConfig } from "./polar";
-import { ANON_AI_ACTIONS, ANON_IP_PER_DAY, FREE_AI_ACTIONS, PRICE } from "./plans";
-import { ugcPlanFor } from "./ugc";
+import { billingConfig, tierOf, yearlyOffered } from "./polar";
+import { AI_ACTIONS, ANON_AI_ACTIONS, ANON_IP_PER_DAY, FREE_AI_ACTIONS, PRICE, PRO_PLAN } from "./plans";
+import { subscriptionRepo } from "./store";
+import { proPlanOffered, ugcPlanFor } from "./ugc";
 import { usageRepo } from "./usage-store";
 
 // What each kind of person may spend on AI, asked by every route that spends it.
 //
-// lib/billing/access.ts says whether an account has full access. This says what happens when
-// it doesn't: an account falls to the free plan and a visitor gets one look. Before this, the
-// paywall only asked signed-in accounts, and only on a few routes, so logging out was enough
-// to skip it.
+// lib/billing/access.ts says whether an account has full access. This says how much of it: every
+// plan has a number of AI actions a month, the free one a small number, and a visitor gets one
+// look. Paid plans used to have no number at all, so one account could spend more than it paid.
 //
 // Three things it never does:
 //
-//   Refuse anyone while BILLING_ENFORCE is off. It stays off until a real payment has gone
-//   through production, because a limit whose Subscribe button is broken is a locked door.
+//   Refuse someone who hasn't paid while BILLING_ENFORCE is off. It stays off until a real
+//   payment has gone through production, because a limit whose Subscribe button is broken is a
+//   locked door. Someone on a paid plan got through that door, so their limit always holds.
 //
 //   Fail closed. Same rule as lib/billing/gate.ts: if the database is unreachable we cannot
 //   prove anyone is over a limit, and our outage should not be the customer's.
@@ -55,17 +56,43 @@ export type GateOpts = {
   ugc?: boolean;
   /** The site this action reads, on routes that name one. The free plan covers one site. */
   siteUrl?: string | null;
+  /** Filled in with what was counted, so it can be given back. */
+  counted?: Counted[];
 };
+type Counted = { subject: string; period: string; n: number };
 
-export type Refusal = { status: 401 | 402; error: "sign_in_required" | "plan_required" | "free_limit" | "free_one_site"; hint: string };
+export type Refusal = { status: 401 | 402; error: "sign_in_required" | "plan_required" | "free_limit" | "free_one_site" | "plan_limit"; hint: string };
 
-const SUBSCRIBE = `Subscribe for $${PRICE.monthly} a month or $${PRICE.yearly} a year.`;
+/** What an account is on. The UGC plan is separate, and has its own count. */
+export type Tier = "free" | "trial" | "populr" | "pro";
+
+export async function tierFor(userId: string, access: Access): Promise<Tier> {
+  if (!access.allowed) return "free";
+  if (access.reason === "trial") return "trial";
+  const sub = await subscriptionRepo().get(userId).catch(() => null);
+  return sub ? tierOf(sub) : "populr";
+}
+
+/** A trial is counted as one stretch, or someone starting on the 28th would get two of them. */
+const periodOf = (tier: Tier, now: number) => (tier === "trial" ? "trial" : monthOf(now));
+/** Limits on people who haven't paid wait for BILLING_ENFORCE. Limits on people who have don't. */
+const holds = (tier: Tier) => tier === "populr" || tier === "pro" || enforcing();
+
+const many = (n: number) => n.toLocaleString("en-US");
+const dayName = (at: number) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+/** Yearly is named only while it can be bought. */
+const subscribe = () => `Subscribe for $${PRICE.monthly} a month${yearlyOffered() ? ` or $${PRICE.yearly} a year` : ""}.`;
 
 const REFUSE = {
   signIn: (): Refusal => ({ status: 401, error: "sign_in_required", hint: "Create a free account to keep going. Your analysis carries over." }),
-  paid: (): Refusal => ({ status: 402, error: "plan_required", hint: `This isn't part of the free plan. ${SUBSCRIBE}` }),
-  limit: (): Refusal => ({ status: 402, error: "free_limit", hint: `You've used this month's ${FREE_AI_ACTIONS} free AI actions. ${SUBSCRIBE}` }),
-  oneSite: (site: string): Refusal => ({ status: 402, error: "free_one_site", hint: `The free plan covers one site, and yours is ${site}. ${SUBSCRIBE}` }),
+  paid: (): Refusal => ({ status: 402, error: "plan_required", hint: `This isn't part of the free plan. ${subscribe()}` }),
+  limit: (): Refusal => ({ status: 402, error: "free_limit", hint: `You've used this month's ${FREE_AI_ACTIONS} free AI actions. ${subscribe()}` }),
+  trial: (): Refusal => ({ status: 402, error: "free_limit", hint: `You've used the ${AI_ACTIONS.trial} AI actions in your free trial. ${subscribe()}` }),
+  plan: (tier: "populr" | "pro" | "ugc", now: number): Refusal => ({
+    status: 402, error: "plan_limit",
+    hint: `You've used this month's ${many(AI_ACTIONS[tier])} AI actions. They start again on ${dayName(nextReset(now))}.${tier === "populr" && proPlanOffered() ? ` Pro gives you ${many(AI_ACTIONS.pro)}, for $${PRO_PLAN.monthly} a month.` : ""}`,
+  }),
+  oneSite: (site: string): Refusal => ({ status: 402, error: "free_one_site", hint: `The free plan covers one site, and yours is ${site}. ${subscribe()}` }),
 };
 
 /** The site a free account has been working on, or null if it hasn't analyzed one yet. */
@@ -78,11 +105,29 @@ async function siteOf(userId: string): Promise<string | null> {
   return rows[0]?.host ? rows[0].host.replace(/^www\./, "").toLowerCase() : null;
 }
 
-/** An account's answer. Free-plan usage is counted even with enforcement off, so the numbers are real on the day it's switched on. */
+/** Counts it, and says no when that was one too many. */
+async function spend(userId: string, tier: Tier | "ugc", opts: GateOpts, now: number): Promise<Refusal | null> {
+  const subject = tier === "ugc" ? `ugc:${userId}` : `user:${userId}`;
+  const period = tier === "ugc" ? monthOf(now) : periodOf(tier, now), n = opts.cost ?? 1;
+  const used = await usageRepo().add(subject, period, n).catch(() => null);
+  if (used === null) return null;   // our database being down is not their problem
+  opts.counted?.push({ subject, period, n });
+  if (used <= AI_ACTIONS[tier] || (tier !== "ugc" && !holds(tier))) return null;
+  return tier === "free" ? REFUSE.limit() : tier === "trial" ? REFUSE.trial() : REFUSE.plan(tier, now);
+}
+
+/** An account's answer. Counted even where the limit doesn't hold yet, so the numbers are real on the day it does. */
 export async function checkAccount(userId: string, opts: GateOpts = {}, now: number = Date.now()): Promise<Refusal | null> {
-  const access = await accessForUser(userId, now);
-  if (access.allowed) return null;
-  if (opts.ugc && await ugcPlanFor(userId, now).then((p) => p.allowed, () => true)) return null;
+  const tier = await tierFor(userId, await accessForUser(userId, now));
+  const ugc = () => ugcPlanFor(userId, now).then((p) => p.allowed, () => true);
+
+  if (tier !== "free") {
+    const refused = await spend(userId, tier, opts, now);
+    // They may hold both plans, and have scripts left on the other one.
+    return refused && opts.ugc && await ugc() ? spend(userId, "ugc", opts, now) : refused;
+  }
+
+  if (opts.ugc && await ugc()) return spend(userId, "ugc", opts, now);
   const on = enforcing();
 
   if (opts.paidOnly) return on ? REFUSE.paid() : null;
@@ -93,8 +138,7 @@ export async function checkAccount(userId: string, opts: GateOpts = {}, now: num
     if (site && asked && asked !== site) return REFUSE.oneSite(site);
   }
 
-  const used = await usageRepo().add(`user:${userId}`, monthOf(now), opts.cost ?? 1).catch(() => 0);
-  return on && used > FREE_AI_ACTIONS ? REFUSE.limit() : null;
+  return spend(userId, "free", opts, now);
 }
 
 /** Who this browser is, for the no-account limit. A random id, tied to nothing else. */
@@ -132,10 +176,24 @@ export async function checkVisitor(headers: Headers, opts: GateOpts = {}, now: n
 export async function aiGate(req: { headers: Headers }, opts: GateOpts = {}): Promise<NextResponse | null> {
   if (!db()) return null;
   const session = await getSession();
-  const refused = session ? await checkAccount(session.userId, opts) : await checkVisitor(req.headers, opts);
-  if (!refused) return null;
+  const counted: Counted[] = [];
+  const refused = session ? await checkAccount(session.userId, { ...opts, counted }) : await checkVisitor(req.headers, opts);
+  if (!refused) { charged.set(req, counted); return null; }
   // `hint` is what the dashboard reads and `message` what the studio reads.
   return NextResponse.json({ error: refused.error, hint: refused.hint, message: refused.hint }, { status: refused.status });
+}
+
+const charged = new WeakMap<object, Counted[]>();
+
+/**
+ * For when nothing came of it. An action that failed on our side isn't one of theirs. One they
+ * walked away from still is: it had already been paid for by then.
+ */
+export async function giveBack(req: { headers: Headers; signal?: AbortSignal }): Promise<void> {
+  if (req.signal?.aborted) return;
+  const counted = charged.get(req) ?? [];
+  charged.delete(req);   // once, however many places notice the failure
+  await Promise.all(counted.map((c) => usageRepo().add(c.subject, c.period, -c.n).catch(() => 0)));
 }
 
 const accountOf = (workspace: string) => (workspace.startsWith("user:") ? workspace.slice("user:".length) : null);
@@ -167,28 +225,35 @@ export async function backgroundAllowed(workspace: string): Promise<boolean> {
 }
 
 export type PlanSnapshot = {
+  /** How it's paid for. `plan` says which one. */
   tier: "paid" | "trial" | "free";
+  plan: Tier;
   aiUsed: number;
   aiLimit: number;
   /** True only when refusals are real, so the screen never says no while the gate says yes. */
   exhausted: boolean;
+  /** When the count starts again, or for a trial, when it ends. */
   resetsAt: number;
   canSubscribe: boolean;
   canSubscribeYearly: boolean;
+  /** Pro is on sale and would be more than they have. */
+  canGetPro: boolean;
 };
 
 /** Where an account stands, for the screens that show it. They render this and decide nothing. */
 export async function planFor(userId: string, access: Access, now: number = Date.now()): Promise<PlanSnapshot> {
-  const billing = billingConfig();
-  const tier = !access.allowed ? "free" : access.reason === "trial" ? "trial" : "paid";
-  const used = tier === "free" ? await usageRepo().get(`user:${userId}`, monthOf(now)).catch(() => 0) : 0;
+  const plan = await tierFor(userId, access);
+  const limit = AI_ACTIONS[plan];
+  const used = await usageRepo().get(`user:${userId}`, periodOf(plan, now)).catch(() => 0);
   return {
-    tier,
-    aiUsed: Math.min(used, FREE_AI_ACTIONS),
-    aiLimit: FREE_AI_ACTIONS,
-    exhausted: tier === "free" && enforcing() && used >= FREE_AI_ACTIONS,
-    resetsAt: nextReset(now),
-    canSubscribe: billing.configured,
-    canSubscribeYearly: billing.configured && Boolean(billing.yearlyProductId),
+    tier: plan === "free" || plan === "trial" ? plan : "paid",
+    plan,
+    aiUsed: Math.min(used, limit),
+    aiLimit: limit,
+    exhausted: holds(plan) && used >= limit,
+    resetsAt: plan === "trial" && access.until ? access.until : nextReset(now),
+    canSubscribe: billingConfig().configured,
+    canSubscribeYearly: yearlyOffered(),
+    canGetPro: plan !== "pro" && proPlanOffered(),
   };
 }

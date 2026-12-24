@@ -457,7 +457,7 @@ export default function AppPage() {
         } catch (e) {
           lastErr = e;
           if ((e as AiError)?.code === "page_unreadable") { setAskWhat(true); throw e; }
-          if (["sign_in_required", "plan_required", "free_limit", "free_one_site"].includes((e as AiError)?.code ?? "")) throw e;
+          if (["sign_in_required", "plan_required", "free_limit", "free_one_site", "plan_limit"].includes((e as AiError)?.code ?? "")) throw e;
         }
       }
       for (let attempt = 0; attempt < 2 && !p; attempt++) {
@@ -866,23 +866,25 @@ export default function AppPage() {
           : "Your payment hasn't reached us yet. If you were charged, it should appear within a minute or two, so refresh to check."}
       </span>
     </div>
-  ) : authUser && plan?.tier === "free" && (plan.exhausted || !planStripHidden) ? (
+  ) : authUser && plan && (plan.exhausted || (plan.tier === "free" && !planStripHidden)) ? (
     <div className="plan-strip" role="status">
       <span>
         {plan.exhausted
-          ? `You've used this month's ${plan.aiLimit} free AI actions. They reset on ${new Date(plan.resetsAt).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}.`
+          ? plan.tier === "trial"
+            ? `You've used the ${plan.aiLimit} AI actions in your free trial.`
+            : `You've used this month's ${plan.aiLimit.toLocaleString("en-US")}${plan.tier === "free" ? " free" : ""} AI actions. They start again on ${new Date(plan.resetsAt).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}.`
           : `You're on the free plan: ${plan.aiLimit - plan.aiUsed} of ${plan.aiLimit} AI actions left this month.`}
       </span>
       <span className="plan-strip-acts">
         {/* Links, not fetches: the checkout route reads the session, builds the checkout on the
             server and redirects on to Polar. */}
-        {plan.canSubscribe ? (
+        {plan.canSubscribe && plan.tier !== "paid" ? (
           <>
             <a className="acct-btn pri" href="/api/billing/checkout">Subscribe — ${PRICE.monthly}/mo</a>
             {plan.canSubscribeYearly && <a className="acct-btn" href="/api/billing/checkout?plan=yearly">${PRICE.yearly}/yr</a>}
           </>
         ) : (
-          <a className="acct-btn" href="/account">Your plan</a>
+          <a className="acct-btn" href="/account">{plan.canGetPro ? "See Pro" : "Your plan"}</a>
         )}
         {!plan.exhausted && <button className="plan-strip-x" aria-label="Hide" onClick={() => setPlanStripHidden(true)}><Icon name="close" size={13} /></button>}
       </span>

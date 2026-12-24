@@ -46,6 +46,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const audit = await auditUrl(raw, { timeoutMs: 75_000 });
+    if (cache.size >= 100) cache.delete(cache.keys().next().value!);
     cache.set(raw, { at: Date.now(), data: audit });
     // Logged with the problems array so a partial audit is visible in production without
     // anyone having to reproduce it.
