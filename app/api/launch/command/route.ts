@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
 import { workspaceKey } from "@/lib/intel";
+import { noWorkspace } from "@/lib/workspace-access";
 import { socialEngine } from "@/lib/social/shared";
 import { marketPlatform } from "@/lib/market/shared";
 import { COMMAND_EXAMPLES, parseCommand, type ParsedCommand } from "@/lib/launch/command";
@@ -53,11 +54,13 @@ export async function POST(req: NextRequest) {
   const parsed: ParsedCommand = parseCommand(text);
   if (body.preview) return NextResponse.json({ ok: true, parsed, executed: false });
 
+  const tenant = await workspaceKey((body.wsid as string) ?? null);
+  if (!tenant) return noWorkspace();   // before aiGate, so a refusal isn't counted as an AI action
+
   const denied = await aiGate(req);
   if (denied) return denied;
   if (parsed.intent === "unknown") return NextResponse.json({ ok: true, parsed, executed: false, examples: COMMAND_EXAMPLES });
 
-  const tenant = (await workspaceKey((body.wsid as string) ?? null)) ?? "default";
   const plan = await resolvePlan(tenant, (body.launchId as string) ?? null);
   const repo = workspaceStateRepo();
   let state = await repo.get(tenant, plan.launchId);

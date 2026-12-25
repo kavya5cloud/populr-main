@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
 import { workspaceKey } from "@/lib/intel";
+import { noWorkspace, workspaceToRead } from "@/lib/workspace-access";
 import { buildCharacter, NeonCharacterStore, InMemoryCharacterStore } from "@/lib/creative-intelligence";
 import type { Persona } from "@/lib/creative-intelligence";
 
@@ -16,10 +17,11 @@ export async function GET(req: NextRequest) {
   const limit = rateLimit(requestKey(req.headers, session?.userId), session ? 40 : 15, 60_000);
   if (!limit.allowed) return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": String(limit.retryAfter) } });
 
-  const key = await workspaceKey(req.nextUrl.searchParams.get("wsid"));
+  const key = await workspaceToRead(req.nextUrl.searchParams.get("wsid"));
   const sql = db();
   const store = sql ? new NeonCharacterStore(sql) : memFallback;
-  const characters = await store.list(key ?? undefined);
+  // Always filtered. With no workspace this used to pass undefined, which means everyone's.
+  const characters = await store.list(key);
   return NextResponse.json({ ok: true, characters });
 }
 
@@ -35,13 +37,14 @@ export async function POST(req: NextRequest) {
   if (!name || !persona || !persona.audience) return NextResponse.json({ error: "missing_fields", hint: "name + persona.audience required" }, { status: 422 });
 
   const key = await workspaceKey((body.wsid as string) ?? null);
+  if (!key) return noWorkspace();
   const character = buildCharacter({
     name,
     persona: { name: persona.name || name, audience: persona.audience, motivations: persona.motivations || [], objections: persona.objections || [] },
     brandVoice: String(body.brandVoice || "confident, clear"),
     appearance: body.appearance as string | undefined,
     style: body.style as string | undefined,
-    workspaceKey: key ?? undefined,
+    workspaceKey: key,
   });
 
   const sql = db();

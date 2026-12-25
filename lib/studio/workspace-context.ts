@@ -20,7 +20,7 @@ let profilePromise: Promise<WorkspaceProfile | null> | null = null;
 
 /** Platforms with a connected account. Empty on any failure — never throws. */
 export function connectedPlatforms(): Promise<string[]> {
-  accountsPromise ??= fetch("/api/social/dashboard")
+  accountsPromise ??= fetch(`/api/social/dashboard?wsid=${encodeURIComponent(workspaceId())}`)
     .then((r) => r.json())
     .then((d) => {
       if (!d?.ok) return [];

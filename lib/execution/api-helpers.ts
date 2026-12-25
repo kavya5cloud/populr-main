@@ -1,4 +1,3 @@
-import { workspaceKey } from "@/lib/intel";
 import { resolvePlan, workspaceStateRepo } from "@/lib/launch/shared";
 import { campaignProgress, emptyState, type WorkspaceState } from "@/lib/launch/workspace";
 import { marketPlatform } from "@/lib/market/shared";
@@ -10,10 +9,6 @@ import type { LaunchPlan } from "@/lib/launch/types";
 // Shared assembly for the execution APIs: load everything the dashboard needs from the
 // engines that own it, in one place, so each route stays thin and the panels can never
 // disagree about what is true.
-
-export async function tenantOf(v: string | null): Promise<string> {
-  return (await workspaceKey(v)) ?? "default";
-}
 
 export type LiveContext = {
   tenant: string;

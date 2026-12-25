@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { workspaceId } from "@/lib/store";
 import type { DailyBrief } from "@/lib/brief/types";
 
 // The Daily Brief.
@@ -23,7 +24,7 @@ export default function Brief({ company }: { company?: string }) {
   const load = useCallback(async (refresh = false) => {
     setBusy(refresh);
     try {
-      const q = new URLSearchParams();
+      const q = new URLSearchParams({ wsid: workspaceId() });
       if (company) q.set("company", company);
       if (refresh) q.set("refresh", "1");
       const d = await fetch(`/api/brief?${q}`).then((r) => r.json());

@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
-import { loadContext, tenantOf } from "@/lib/execution/api-helpers";
+import { workspaceKey } from "@/lib/intel";
+import { noWorkspace } from "@/lib/workspace-access";
+import { loadContext } from "@/lib/execution/api-helpers";
 import { executionPlatform } from "@/lib/execution/shared";
 import {
   EXECUTION_MODES, STEP_ACTIONS, WORKFLOW_STEPS,
@@ -33,7 +35,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "invalid_op", hint: OPS.join(" | ") }, { status: 422 });
   }
 
-  const tenant = await tenantOf((body.wsid as string) ?? null);
+  const tenant = await workspaceKey((body.wsid as string) ?? null);
+  if (!tenant) return noWorkspace();
   const p = executionPlatform();
 
   try {

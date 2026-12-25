@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
 import { workspaceKey } from "@/lib/intel";
+import { noWorkspace } from "@/lib/workspace-access";
 import { connectorPlatform } from "@/lib/connectors/shared";
 import { CONNECTOR_IDS, type ConnectorId, type SyncMode } from "@/lib/connectors/types";
 
@@ -20,7 +21,8 @@ export async function POST(req: NextRequest) {
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return NextResponse.json({ error: "bad_request" }, { status: 400 }); }
 
-  const tenant = (await workspaceKey((body.wsid as string) ?? null)) ?? "default";
+  const tenant = await workspaceKey((body.wsid as string) ?? null);
+  if (!tenant) return noWorkspace();
   const mode = (MODES.includes(body.mode as SyncMode) ? body.mode : "incremental") as SyncMode;
   const { sync, bus } = connectorPlatform();
 

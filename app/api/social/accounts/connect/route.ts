@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
 import { workspaceKey } from "@/lib/intel";
+import { noWorkspace } from "@/lib/workspace-access";
 import { socialEngine } from "@/lib/social/shared";
 import { readPlatform } from "@/lib/social/api-helpers";
 
@@ -20,7 +21,8 @@ export async function POST(req: NextRequest) {
   const platform = readPlatform(body.platform);
   if (!platform) return NextResponse.json({ error: "invalid_platform" }, { status: 422 });
   const code = String(body.code || `code_${Date.now()}`);
-  const tenant = (await workspaceKey((body.wsid as string) ?? null)) ?? "default";
+  const tenant = await workspaceKey((body.wsid as string) ?? null);
+  if (!tenant) return noWorkspace();
 
   const account = await socialEngine().connectAccount(tenant, platform, code, body.handle as string | undefined);
   return NextResponse.json({ ok: true, account });

@@ -5,7 +5,7 @@ import { CONTENT_FORMATS, FORMAT_META, type ContentFormat } from "@/lib/content/
 import type { SocialPlatform } from "@/lib/social/types";
 import { humanError, humanThrow } from "@/lib/ui/errors";
 import { connectedPlatforms, workspaceProfile, resetWorkspaceContext } from "@/lib/studio/workspace-context";
-import { loadState, saveState } from "@/lib/store";
+import { loadState, saveState, workspaceId } from "@/lib/store";
 import type { WorkspaceProfile } from "@/lib/creative/studio-brief";
 
 // The Content Studio: brief → draft → ship.
@@ -178,7 +178,7 @@ export default function Composer({
     try {
       const r = await fetch("/api/content/compose", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt, format, audience, language, ...body }),
+        body: JSON.stringify({ wsid: workspaceId(), prompt, format, audience, language, ...body }),
       });
       const d = await r.json();
       if (!r.ok || d.error) { setErr(humanError(d, r.status)); return null; }

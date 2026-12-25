@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
 import { workspaceKey } from "@/lib/intel";
+import { noWorkspace, workspaceToRead } from "@/lib/workspace-access";
 import { analyzeLaunch } from "@/lib/launch/recommendations";
 import { resolvePlan, workspaceStateRepo } from "@/lib/launch/shared";
 import {
@@ -16,16 +17,12 @@ export const runtime = "nodejs";
 // plan. GET returns plan + execution state + derived progress; POST applies one action.
 // The plan is never re-planned here; the Launch Engine remains its only author.
 
-async function tenantOf(v: string | null) {
-  return (await workspaceKey(v)) ?? "default";
-}
-
 export async function GET(req: NextRequest) {
   const session = await getSession();
   const limit = rateLimit(requestKey(req.headers, session?.userId), session ? 60 : 20, 60_000);
   if (!limit.allowed) return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": String(limit.retryAfter) } });
 
-  const tenant = await tenantOf(req.nextUrl.searchParams.get("wsid"));
+  const tenant = await workspaceToRead(req.nextUrl.searchParams.get("wsid"));
   const launchId = req.nextUrl.searchParams.get("launchId");
   const plan = await resolvePlan(tenant, launchId);
 
@@ -56,7 +53,8 @@ export async function POST(req: NextRequest) {
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return NextResponse.json({ error: "bad_request" }, { status: 400 }); }
 
-  const tenant = await tenantOf((body.wsid as string) ?? null);
+  const tenant = await workspaceKey((body.wsid as string) ?? null);
+  if (!tenant) return noWorkspace();
   const plan = await resolvePlan(tenant, (body.launchId as string) ?? null);
   const repo = workspaceStateRepo();
   let state;

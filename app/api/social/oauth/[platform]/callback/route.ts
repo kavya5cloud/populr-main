@@ -58,7 +58,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ platform: s
   const exchanged = await exchangeCode(platform, code, saved.verifier ?? null, uri);
   if (!exchanged.ok) return clear(back(req, { connect: "error", reason: exchanged.error.slice(0, 160) }));
 
-  const tenant = (await workspaceKey(req.nextUrl.searchParams.get("wsid"))) ?? "default";
+  const tenant = await workspaceKey(req.nextUrl.searchParams.get("wsid"));
+  if (!tenant) return clear(back(req, { connect: "error", reason: "Your session expired. Sign in and try again." }));
   const account = await socialEngine().connectAccountWithToken(tenant, platform, exchanged.token);
 
   return clear(back(req, { connect: "ok", platform, handle: account.handle }));
