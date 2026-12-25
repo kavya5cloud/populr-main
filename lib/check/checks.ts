@@ -6,6 +6,8 @@
 // can always be explained. (This product argues against marketing tools that invent
 // numbers; this one must not.)
 
+import { ANSWER_CRAWLERS, parseRobots, verdictFor } from "@/lib/tools/robots";
+
 export type CheckGroup = "search" | "ai";
 
 export type Check = {
@@ -43,7 +45,16 @@ export type CheckResult = {
   checkedAt: number;
 };
 
-export const AI_CRAWLERS = ["GPTBot", "ClaudeBot", "PerplexityBot", "Google-Extended"] as const;
+/**
+ * Judged on the crawlers that find pages for answers. Keeping training crawlers (GPTBot,
+ * ClaudeBot, Google-Extended) out is a fair choice and costs nothing here, and neither does
+ * blocking one that may not follow robots.txt anyway.
+ */
+const JUDGED = ANSWER_CRAWLERS.filter((c) => !c.mayIgnore);
+/** What people call the assistant, where that isn't the company's name. */
+const ASSISTANT: Record<string, string> = { OpenAI: "ChatGPT", Anthropic: "Claude" };
+const assistants = (list: typeof JUDGED) => [...new Set(list.map((c) => ASSISTANT[c.owner] ?? c.owner))];
+const listed = (names: string[], word = "and") => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${word} ${names[names.length - 1]}`;
 
 // ── Reading the page ──────────────────────────────────────────────────────────────────
 
@@ -97,27 +108,13 @@ export function readHtml(html: string) {
 
 // ── robots.txt ────────────────────────────────────────────────────────────────────────
 
-/** Whether robots.txt blocks a user agent from the whole site (Disallow: / without Allow: /). */
+/**
+ * Whether robots.txt keeps a user agent out of the whole site. Asked of a page no rule would
+ * name, so "Disallow: /" and "Disallow: /*" both count, and letting in one folder, or only the
+ * home page, doesn't hide that the rest is shut.
+ */
 export function blocksWholeSite(robots: string | null, agent: string): boolean {
-  if (!robots) return false;
-  const groups: { agents: string[]; rules: [string, string][] }[] = [];
-  let current: { agents: string[]; rules: [string, string][] } | null = null;
-  for (const raw of robots.split(/\r?\n/)) {
-    const line = raw.replace(/#.*$/, "").trim();
-    const m = line.match(/^([\w-]+)\s*:\s*(.*)$/);
-    if (!m) continue;
-    const [field, value] = [m[1].toLowerCase(), m[2].trim()];
-    if (field === "user-agent") {
-      if (!current || current.rules.length) { current = { agents: [], rules: [] }; groups.push(current); }
-      current.agents.push(value.toLowerCase());
-    } else if (current && (field === "disallow" || field === "allow")) {
-      current.rules.push([field, value]);
-    }
-  }
-  const specific = groups.filter((g) => g.agents.includes(agent.toLowerCase()));
-  const applicable = specific.length ? specific : groups.filter((g) => g.agents.includes("*"));
-  const rules = applicable.flatMap((g) => g.rules);
-  return rules.some(([f, v]) => f === "disallow" && v === "/") && !rules.some(([f, v]) => f === "allow" && v === "/");
+  return !!robots && !verdictFor(parseRobots(robots), agent, "/~any-other-page").allowed;
 }
 
 const looksLikeHtml = (s: string) => /^\s*(<!doctype|<html|<head|<body)/i.test(s);
@@ -129,7 +126,7 @@ export function runChecks(f: Fetched): Check[] {
   const titleLen = p.title?.length ?? 0;
   const descLen = p.description?.length ?? 0;
   const blockedAll = blocksWholeSite(f.robots, "Googlebot");
-  const blockedAi = AI_CRAWLERS.filter((a) => blocksWholeSite(f.robots, a));
+  const blockedAi = JUDGED.filter((a) => blocksWholeSite(f.robots, a.agent));
   const llms = f.llms && !looksLikeHtml(f.llms) && f.llms.trim().length > 20;
   const sitemap = (f.sitemap && /<(urlset|sitemapindex)\b/i.test(f.sitemap)) || /^\s*sitemap\s*:/im.test(f.robots ?? "");
   const business = p.ldTypes.some((t) => /^(Organization|LocalBusiness|Corporation|Store|Restaurant|ProfessionalService|.*Business)$/.test(t));
@@ -174,8 +171,10 @@ export function runChecks(f: Fetched): Check[] {
       llms ? "Found" : "No /llms.txt",
       "Publish /llms.txt: a plain map of your site and business for AI assistants."),
     c("ai-crawlers", "ai", "AI crawlers allowed", 10, blockedAi.length === 0,
-      blockedAi.length ? `robots.txt blocks ${blockedAi.join(", ")}` : `${AI_CRAWLERS.join(", ")} can read the site`,
-      "Allow the AI crawlers in robots.txt if you want ChatGPT, Claude and Perplexity to know your business."),
+      blockedAi.length
+        ? `robots.txt blocks ${listed(blockedAi.map((a) => a.agent))}, so ${listed(assistants(blockedAi))} can't use your pages in answers`
+        : `robots.txt doesn't block ${listed(assistants(JUDGED), "or")}`,
+      "Let these crawlers in through robots.txt. You can still keep out the ones that only collect training data, like GPTBot."),
     c("lang", "ai", "Language declared", 5, !!p.lang,
       p.lang ? `lang="${p.lang}"` : "No lang attribute on <html>",
       "Add lang=\"en\" (or your language) to the <html> tag."),

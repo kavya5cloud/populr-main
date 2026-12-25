@@ -6,6 +6,7 @@ import { ideasPrompt, isSoftware, keepReal } from "@/lib/work/ideas";
 import { boardForChat, feedFromBoard, pickToday } from "@/lib/work/pick";
 import { allText, pageSaying, readSite, SiteUnreadable, visibleText, withoutSamples } from "@/lib/work/site";
 import type { Board, Job } from "@/lib/work/types";
+import { ANSWER_CRAWLERS, parseRobots, verdictFor } from "@/lib/tools/robots";
 
 // The agents used to be asked for ideas without being shown the site, so they wrote ideas that
 // fit anyone, for places the business doesn't belong. These are the rules that stop that.
@@ -122,6 +123,39 @@ describe("every failed check has something to paste", () => {
       expect((await fixJob(s, job({ agent: "seo", check }), { brand: `Asha's "Best" <Bakery>` }))?.paste, check).toBeTruthy();
     }
     expect((await fixJob(s, job({ agent: "seo", check: "og" }), { brand: "x" }))?.paste).toContain(`content="Asha's Bakery"`);
+  });
+});
+
+describe("letting AI assistants in", () => {
+  const read = (robots: string) => readSite("https://ashas.example/", { fetch: web({ "/": HOME, "/menu": MENU, "/robots.txt": robots }) as never });
+  const crawlerJob = (s: Awaited<ReturnType<typeof read>>) => fixJobs(s).find((j) => j.check === "ai-crawlers");
+  const PRIVATE = "User-agent: *\nDisallow: /admin\n";
+
+  it("passes the check once the fix is pasted under what was there", async () => {
+    for (const before of [`${PRIVATE}\nUser-agent: OAI-SearchBot\nDisallow: /\n`, "User-agent: OAI-SearchBot\nUser-agent: PerplexityBot\nDisallow: /", "User-agent: *\nDisallow: /"]) {
+      const s = await read(before), found = crawlerJob(s);
+      expect(found?.why, before).toContain("OAI-SearchBot");
+      const w = await fixJob(s, found!, { brand: "Asha's Bakery" });
+      const after = `${before}\n${w!.paste}`;
+      expect(crawlerJob(await read(after)), after).toBeUndefined();
+      // And in the crawler checker this fix links to: every one that finds pages for answers.
+      expect(ANSWER_CRAWLERS.filter((c) => !verdictFor(parseRobots(after), c.agent, "/").allowed)).toEqual([]);
+    }
+  });
+  it("leaves the choice about training alone", async () => {
+    expect(crawlerJob(await read("User-agent: GPTBot\nUser-agent: ClaudeBot\nDisallow: /"))).toBeUndefined();
+    const before = "User-agent: GPTBot\nDisallow: /\n\nUser-agent: OAI-SearchBot\nDisallow: /", s = await read(before);
+    const after = parseRobots(`${before}\n${(await fixJob(s, crawlerJob(s)!, { brand: "x" }))!.paste}`);
+    expect(verdictFor(after, "GPTBot").allowed).toBe(false);
+    expect(verdictFor(after, "OAI-SearchBot").allowed).toBe(true);
+  });
+  it("keeps private pages private if the owner copies those lines too, as the fix says", async () => {
+    const before = `${PRIVATE}\nUser-agent: OAI-SearchBot\nDisallow: /`, s = await read(before);
+    const w = (await fixJob(s, crawlerJob(s)!, { brand: "x" }))!;
+    expect(w.text).toContain("copy those lines");
+    const after = parseRobots(`${before}\n${w.paste}\nDisallow: /admin`);
+    expect(verdictFor(after, "OAI-SearchBot", "/admin").allowed).toBe(false);
+    expect(verdictFor(after, "OAI-SearchBot", "/menu").allowed).toBe(true);
   });
 });
 
