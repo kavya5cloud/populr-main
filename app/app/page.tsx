@@ -12,6 +12,7 @@ import AccountConnections from "@/app/components/AccountConnections";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadLocal, loadState, saveState, workspaceId, type Saved, type Profile, type Draft, type ChatMsg, type ChatAction, type FeedEntry, type ChatAgentStep, type ChatSource } from "@/lib/store";
 import { isResearchQuestion } from "@/lib/agents/live/intent";
+import { CANNOT_DO } from "@/lib/launch/command";
 import VoiceCall, { unlockedPlayer } from "./VoiceCall";
 import { CHANNEL_LABELS, formatWindowLabel, channelSchedule, type PublishChannel } from "@/lib/publish-times";
 import { matchGscSite, displaySite } from "@/lib/gsc-match";
@@ -624,7 +625,7 @@ export default function AppPage() {
         body: JSON.stringify({ text, preview: true, wsid: workspaceId() }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!d?.ok || !d.parsed || d.parsed.intent === "unknown") return undefined;
+      if (!d?.ok || !d.parsed || CANNOT_DO.includes(d.parsed.intent)) return undefined;
       return { intent: d.parsed.intent, summary: d.parsed.summary, text };
     } catch { return undefined; }
   }

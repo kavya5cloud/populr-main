@@ -33,3 +33,7 @@ export function readAssets(v: unknown): Asset[] {
     };
   });
 }
+
+/** No words and nothing attached. A picture on its own is a post; this isn't. */
+export const isEmptyPost = (content: PostContent, assets: Asset[]) => !content.text.trim() && !assets.length;
+export const EMPTY_POST = { error: "empty_post", hint: "Write something first. An empty post can't be sent." };

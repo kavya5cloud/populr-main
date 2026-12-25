@@ -52,6 +52,7 @@ class ReferenceSocialAdapter implements SocialAdapter {
   /** Validate a request against this platform's constraints (adapter owns platform rules). */
   private check(req: PublishRequest): string | null {
     const c = CONSTRAINTS[this.platform];
+    if (!req.content.text.trim() && req.assets.length === 0) return "nothing to post";
     if (req.content.text.length > c.maxText) return `text exceeds ${c.maxText} chars`;
     if (req.assets.length > c.maxAssets) return `too many assets (max ${c.maxAssets})`;
     if (c.requiresAsset && req.assets.length === 0) return "at least one media asset is required";

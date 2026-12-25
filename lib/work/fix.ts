@@ -2,6 +2,7 @@ import { generateText } from "@/lib/services/llm";
 import { extractJson } from "@/lib/llm-json";
 import { generateLlmsTxt } from "@/lib/tools/llms-txt";
 import { slopIn } from "@/lib/ugc/slop";
+import { withoutBackstage } from "./backstage";
 import { faultsIn, toConfirm, unfancy } from "./check";
 import { allText, forPrompt, type SiteRead } from "./site";
 import type { Job, Work } from "./types";
@@ -31,7 +32,7 @@ async function writeMeta(site: SiteRead, kind: keyof typeof FITS, brand: string,
   let options: string[] = [];
   try { options = (extractJson<{ options?: unknown[] }>(r.text).options ?? []).filter((o): o is string => typeof o === "string").map((o) => unfancy(o).replace(/\s+/g, " ").trim()); } catch { return null; }
   const told = `${allText(site)}\n${brand}`;
-  const good = options.filter((o) => o.length >= min && o.length <= max && !slopIn(o));
+  const good = options.filter((o) => o.length >= min && o.length <= max && !slopIn(o) && withoutBackstage(o, { brief: "", told }) === o);
   const best = good.find((o) => !toConfirm(faultsIn(o, "x", { site: told, brand })).length) ?? good[0];
   if (!best) return null;
   return {

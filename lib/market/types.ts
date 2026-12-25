@@ -223,6 +223,8 @@ export type ResearchBrief = {
   competitors: CompetitorProfile[];
   keywords: KeywordInsight[];
   risks: string[];
+  /** Where it looked, so nobody reads "nothing found" when nothing answered. */
+  sources: { answered: MarketSourceId[]; failed: MarketSourceId[] };
   /** Narrative written by the existing LLM service; null when unavailable (graceful degradation). */
   narrative: string | null;
 };

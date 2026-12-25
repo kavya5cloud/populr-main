@@ -5,7 +5,7 @@ import { rateLimit, requestKey } from "@/lib/throttle";
 import { workspaceKey } from "@/lib/intel";
 import { socialEngine } from "@/lib/social/shared";
 import { parseSchedule } from "@/lib/social/scheduler";
-import { readAssets, readContent, readPlatform } from "@/lib/social/api-helpers";
+import { EMPTY_POST, isEmptyPost, readAssets, readContent, readPlatform } from "@/lib/social/api-helpers";
 
 export const runtime = "nodejs";
 
@@ -29,13 +29,15 @@ export async function POST(req: NextRequest) {
   const accountId = String(body.accountId || "");
   const timezone = String(body.timezone || "UTC");
   if (!platform || !accountId) return NextResponse.json({ error: "missing_fields" }, { status: 422 });
+  const content = readContent(body.content), assets = readAssets(body.assets);
+  if (isEmptyPost(content, assets)) return NextResponse.json(EMPTY_POST, { status: 422 });
 
   const at = typeof body.at === "number" ? body.at : parseSchedule(String(body.at || ""), timezone);
   if (at == null || !Number.isFinite(at)) return NextResponse.json({ error: "invalid_time", hint: "at = epoch ms or 'YYYY-MM-DDTHH:mm' + timezone" }, { status: 422 });
 
   const tenant = (await workspaceKey((body.wsid as string) ?? null)) ?? "default";
   const job = await socialEngine().schedule({
-    tenant, accountId, platform, content: readContent(body.content), assets: readAssets(body.assets),
+    tenant, accountId, platform, content, assets,
     idempotencyKey: body.idempotencyKey as string | undefined,
   }, at, timezone);
   return NextResponse.json({ ok: true, job });

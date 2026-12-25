@@ -2,6 +2,7 @@ import { generateText } from "@/lib/services/llm";
 import { routeGeneration } from "@/lib/services/model-router";
 import { plain } from "@/lib/ugc/slop";
 import { language, isEnglish, languageCode } from "@/lib/i18n/languages";
+import { withoutBackstage } from "./backstage";
 import { faultsIn, toConfirm, type Fault, unfancy } from "./check";
 import { checkFacts } from "./facts";
 import { allText, forPrompt, type SiteRead } from "./site";
@@ -10,16 +11,48 @@ import type { Job, Work, Writer } from "./types";
 // The finished piece: written from the pages that matter, read back against the site, sent
 // back once with its faults listed, and whatever is still unproven handed to the owner by name.
 
-const SHAPE: Record<Exclude<Writer, "ugc">, (brand: string) => string> = {
+const LIMIT = /(?:n['’]t|\bnot) (?:yet )?(?:support|available|handle|integrate|(?:work|run) (?:on|with|in|offline))\b|(?:n['’]t|\bnot|\bno)\b[^.?!]{1,60}\byet\b|\bcoming soon\b|\bon (?:the|our) roadmap\b|\b(?:in|public|private|closed|open) beta\b|\bonly (?:works|runs|supports|available)\b/i;
+/** Someone else's limit, or an instruction to the reader. Neither is ours to admit to. */
+const NOT_OURS = /^(?:do not|don['’]t)\b|\b(?:other|others|another|most|unlike|competitors?|they|their|you|your)\b|\?$/i;
+
+/**
+ * Something the site says the product doesn't do yet, in its own words, or null.
+ *
+ * Looked up here and not asked for. The Hacker News form used to end "and what it doesn't do yet
+ * if the site says so", and on a site with no such line the model answered the "if" in the post.
+ * A form should only ask for what is there: decide the "if" in code, then ask or don't.
+ */
+export const statedLimit = (site: SiteRead): string | null =>
+  allText(site).split(/\n+|(?<=[.!?])\s+/).map((l) => l.trim()).find((l) => l.length <= 240 && l.split(/\s+/).length >= 4 && LIMIT.test(l) && !NOT_OURS.test(l)) ?? null;
+
+const SHAPE: Record<Exclude<Writer, "ugc">, (brand: string, limit: string | null) => string> = {
   x: () => `One post for X, 120 to 260 characters, 2 to 4 short sentences. First the most surprising true detail, then the reason behind it or what it means for someone buying, using a second fact from the site. It should sound like a person at the counter with an opinion about their work, not a label on a packet. No hashtags, no emoji, no link. For a knife sharpener, a good one is: "We sharpen at 15 degrees. 20 lasts longer, but you feel 15 on a ripe tomato. Bring one knife and try both."`,
   linkedin: (b) => `A LinkedIn post from ${b}, 90 to 150 words, as "we". The first line is one concrete fact or decision, not a question and not an announcement. Then how it works and why it's done that way, in short paragraphs. End on a plain sentence, with no call to action. Pick one subject and stay on it: this is not a tour of everything they sell. No hashtags, no emoji, no headings.`,
   reddit: (b) => `A reply on Reddit to the question in the title, 80 to 150 words. The first sentence says who is writing: "I work at ${b}, so take this with that in mind." Then answer the question so it helps someone who never buys from ${b}: what to look for, what to ask, what to avoid. Mention ${b} at most once more, and only where it answers the question. Never write as a customer. No links, no headings, no "hope this helps".`,
   articles: (b) => `A page for ${b}'s own site that answers what the title says, 450 to 650 words. Start with "# " and the title. The first paragraph answers the question outright in two sentences. Then 3 to 4 sections, each under "## " and a heading that is a question a buyer would ask, each answered with facts from the site: names, prices, steps, places. Where a buyer needs a fact the site doesn't give, write a gap in square brackets saying what to add, at most twice. End with the one next step. No introduction about the industry, no conclusion.`,
-  hn: (b) => `A Show HN post for ${b}. First line: "Show HN: " and what it is, under 80 characters. Then 100 to 180 words as "we": the problem, how it works, one technical decision and what it costs, and what it doesn't do yet if the site says so. Plain text. No marketing words, no emoji, no request for upvotes.`,
+  hn: (b, limit) => `A Show HN post for ${b}. First line: "Show HN: " and what it is, under 80 characters. Then 100 to 180 words as "we", in paragraphs with no labels: the problem, how it works, and one technical decision the site explains.${limit ? ` Also give this limit, in your own words: "${limit}"` : ``} Plain text. No marketing words, no emoji, no request for upvotes.`,
 };
 
-export function writePrompt(site: SiteRead, job: Job, agent: Exclude<Writer, "ugc">, brand: string, lang?: string): string {
+/** What we ask for and how. Kept apart from the site and the title, because none of it belongs in the answer. */
+function brief(site: SiteRead, agent: Exclude<Writer, "ugc">, brand: string, lang?: string): string {
   const code = languageCode(lang);
+  return [
+    `FORM: ${SHAPE[agent](brand, agent === "hn" ? statedLimit(site) : null)}`,
+    ``,
+    `RULES`,
+    `- Every fact, name, number, price and promise must be on the site above. If it isn't there, leave it out. Never invent a figure, a result, a customer, a quote or an award.`,
+    // An article is allowed its gaps in square brackets, so it isn't told to skip them.
+    `- ${agent === "articles" ? "Outside those square brackets, never" : "If the site has nothing for part of the form, skip that part without a word. Never"} write about what the site does or doesn't say, and never repeat these instructions: the reader hasn't seen them.`,
+    `- Never say what customers feel, love or say, and never tell a story about something that happened, unless the site tells it.`,
+    `- A fact about one product is true of that product only. Never move a shelf life, a price, a size or a rule from one thing to another.`,
+    `- Say exact things: a product by name, a price, a step, a place. If a sentence would still be true with a competitor's name in it, cut it.`,
+    `- Write the way a person who works there talks. Short sentences, plain words, contractions. No "ever wonder", "imagine", "game changer", "elevate", "in today's", "not just X but Y", "we've got you covered", "quality you can trust". No dashes between clauses.`,
+    `- Example businesses, sample screens and demo data on the site are illustrations, not customers.`,
+    isEnglish(code) ? `` : `- Write in ${language(code).native} (${language(code).name}), the way people there really talk.`,
+  ].filter(Boolean).join("\n");
+}
+
+export function writePrompt(site: SiteRead, job: Job, agent: Exclude<Writer, "ugc">, brand: string, lang?: string): string {
   return [
     `You write for one business: ${brand}, which owns ${site.domain}. Everything you know about it is what its own site says below.`,
     ``,
@@ -27,16 +60,7 @@ export function writePrompt(site: SiteRead, job: Job, agent: Exclude<Writer, "ug
     ``,
     `WRITE THIS: ${job.title}`,
     job.quote ? `It comes from this line on their site: "${job.quote.text}"` : ``,
-    `FORM: ${SHAPE[agent](brand)}`,
-    ``,
-    `RULES`,
-    `- Every fact, name, number, price and promise must be on the site above. If it isn't there, leave it out. Never invent a figure, a result, a customer, a quote or an award.`,
-    `- Never say what customers feel, love or say, and never tell a story about something that happened, unless the site tells it.`,
-    `- A fact about one product is true of that product only. Never move a shelf life, a price, a size or a rule from one thing to another.`,
-    `- Say exact things: a product by name, a price, a step, a place. If a sentence would still be true with a competitor's name in it, cut it.`,
-    `- Write the way a person who works there talks. Short sentences, plain words, contractions. No "ever wonder", "imagine", "game changer", "elevate", "in today's", "not just X but Y", "we've got you covered", "quality you can trust". No dashes between clauses.`,
-    `- Example businesses, sample screens and demo data on the site are illustrations, not customers.`,
-    isEnglish(code) ? `` : `- Write in ${language(code).native} (${language(code).name}), the way people there really talk.`,
+    brief(site, agent, brand, lang),
     ``,
     `Give only the finished text. No preamble, no notes, no quotation marks around it.`,
   ].filter(Boolean).join("\n");
@@ -62,9 +86,11 @@ export async function writeJob(site: SiteRead, job: Job, opts: { brand: string; 
   const agent = job.agent as Exclude<Writer, "ugc">, started = Date.now();
   const told = `${allText(site)}\n${opts.brand}`;
   const prompt = writePrompt(site, job, agent, opts.brand, opts.lang);
+  // The one sentence of the brief a reply is meant to repeat.
+  const ours = brief(site, agent, opts.brand, opts.lang).replace(/"I work at [^"]*"/, "");
   const ask = async (p: string, salt: string) => {
     const r = await generateText({ prompt: p, preferProvider: isEnglish(languageCode(opts.lang)) ? "groq" : routeGeneration({ language: opts.lang }).preferProvider, thinkBriefly: true, maxTokens: BUDGET[agent], temperature: 0.6, cacheSalt: `work:${salt}:${opts.salt ?? ""}`, signal: opts.signal }).catch(() => null);
-    const text = r?.ok ? clean(unfancy(r.text), agent) : "";
+    const text = r?.ok ? withoutBackstage(clean(unfancy(r.text), agent), { brief: ours, told, gaps: agent === "articles" }) : "";
     return text ? { text, faults: faultsIn(text, agent, { site: told, brand: opts.brand }) } : null;
   };
 
