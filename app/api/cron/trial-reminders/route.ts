@@ -12,7 +12,6 @@ export const maxDuration = 60;
 
 function authCron(req: NextRequest): boolean {
   const secret = process.env.CRON_SECRET;
-  if (req.headers.get("x-vercel-cron")) return true;
   if (!secret) return false;
   return (req.headers.get("authorization") ?? "") === `Bearer ${secret}`;
 }

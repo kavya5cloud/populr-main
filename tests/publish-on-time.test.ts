@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { PGlite } from "@electric-sql/pglite";
@@ -297,7 +297,10 @@ describe("the job that sends them", async () => {
 
   it("doesn't take a caller's word that it is Vercel", async () => {
     expect((await call({ "x-vercel-cron": "1" })).status).toBe(401);
-    expect((await (await import("@/app/api/cron/social-publish/route")).GET(new NextRequest("https://www.trypopulr.in/x", { headers: { "x-vercel-cron": "1" } }))).status).toBe(401);
+    for (const job of readdirSync("app/api/cron")) {
+      const { GET: start } = await import(`@/app/api/cron/${job}/route.ts`);
+      expect((await start(new NextRequest("https://www.trypopulr.in/x", { headers: { "x-vercel-cron": "1" } }))).status, job).toSatisfy((s: number) => s === 401 || s === 403);
+    }
   });
 
   it("is started by Vercel as often as the free plan allows", () => {
