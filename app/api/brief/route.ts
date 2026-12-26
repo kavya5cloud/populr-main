@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
-import { workspaceKey } from "@/lib/intel";
+import { NOBODY, workspaceToRead } from "@/lib/workspace-access";
 import { assembleBrief } from "@/lib/brief/assemble";
 import { deterministicSummary, writeSummary } from "@/lib/brief/summary";
 import { backgroundAllowed } from "@/lib/billing/meter";
@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
   const limit = rateLimit(requestKey(req.headers, session?.userId), session ? 60 : 20, 60_000);
   if (!limit.allowed) return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": String(limit.retryAfter) } });
 
-  const tenant = (await workspaceKey(req.nextUrl.searchParams.get("wsid"))) ?? "default";
+  const tenant = await workspaceToRead(req.nextUrl.searchParams.get("wsid"));
   const now = Date.now();
   const force = req.nextUrl.searchParams.get("refresh") === "1";
   if (force) invalidate(tenant);
@@ -30,6 +30,12 @@ export async function GET(req: NextRequest) {
       tenant, now,
       company: req.nextUrl.searchParams.get("company") ?? undefined,
     });
+
+    // Not cached, and no model call: the cache is one entry per workspace, and a summary
+    // carries the company name that visitor asked with.
+    if (tenant === NOBODY) {
+      return NextResponse.json({ ok: true, cached: false, brief: { ...brief, summary: deterministicSummary(brief), summarySource: "deterministic" } });
+    }
 
     const hit = readCache(tenant, now);
     if (!force && isFresh(hit, brief.signature, now)) {

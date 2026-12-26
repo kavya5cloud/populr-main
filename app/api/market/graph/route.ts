@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
-import { workspaceKey } from "@/lib/intel";
+import { workspaceToRead } from "@/lib/workspace-access";
 import { marketPlatform } from "@/lib/market/shared";
 import { readQuery } from "@/lib/market/api-helpers";
 import { MarketError } from "@/lib/market/types";
@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   if (!limit.allowed) return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": String(limit.retryAfter) } });
 
   const p = req.nextUrl.searchParams;
-  const tenant = (await workspaceKey(p.get("wsid"))) ?? "default";
+  const tenant = await workspaceToRead(p.get("wsid"));
   const brand = p.get("brand") || "Populr";
   const query = readQuery({ terms: p.get("terms"), competitors: p.get("competitors"), industry: p.get("industry"), audience: p.get("audience") }, tenant);
   if (!query.terms.length && !query.industry) {

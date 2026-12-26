@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { usePoll } from "@/app/components/usePoll";
 import { useEffect } from "react";
+import { workspaceId } from "@/lib/store";
 import { workspaceProfile } from "@/lib/studio/workspace-context";
 import { DEFAULT_LANGUAGE, localeLabel, type LanguageCode } from "@/lib/i18n/languages";
 
@@ -43,10 +44,11 @@ export default function SocialDashboard() {
   }, []);
 
   async function refresh() {
+    const ws = `wsid=${encodeURIComponent(workspaceId())}`;
     const [a, d, dr] = await Promise.all([
-      fetch("/api/social/accounts", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
-      fetch("/api/social/dashboard", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
-      fetch("/api/social/drafts", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
+      fetch(`/api/social/accounts?${ws}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
+      fetch(`/api/social/dashboard?${ws}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
+      fetch(`/api/social/drafts?${ws}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
     ]);
     if (a.platforms) setPlatforms(a.platforms);
     if (a.accounts) { setAccounts(a.accounts); if (a.accounts[0] && !account) setAccount(a.accounts[0].id); }
@@ -62,7 +64,7 @@ export default function SocialDashboard() {
     const acc = accounts.find((a) => a.id === account);
     await fetch("/api/social/drafts", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: text.slice(0, 40) || "Untitled", platforms: acc ? [acc.platform] : [], content: { text, assetIds: [] } }),
+      body: JSON.stringify({ wsid: workspaceId(), title: text.slice(0, 40) || "Untitled", platforms: acc ? [acc.platform] : [], content: { text, assetIds: [] } }),
     }).catch(() => {});
     await refresh();
   }
@@ -81,7 +83,7 @@ export default function SocialDashboard() {
     const acc = accounts.find((a) => a.id === account);
     if (!acc) return;
     setBusy(true);
-    const body: Record<string, unknown> = { accountId: acc.id, platform: acc.platform, content: { text, assetIds: [] } };
+    const body: Record<string, unknown> = { wsid: workspaceId(), accountId: acc.id, platform: acc.platform, content: { text, assetIds: [] } };
     if (schedule && when) { body.at = when.replace("T", "T"); body.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone; }
     await fetch(`/api/social/${schedule ? "schedule" : "publish"}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => {});
     await refresh(); setBusy(false);

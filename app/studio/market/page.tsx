@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { workspaceId } from "@/lib/store";
 import { humanError, humanThrow } from "@/lib/ui/errors";
 
 // Market Intelligence Dashboard — Opportunity Feed, Trend Explorer, Competitor Dashboard,
@@ -34,6 +35,7 @@ export default function MarketDashboard() {
       const r = await fetch("/api/market/research", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          wsid: workspaceId(),
           terms: terms.split(",").map((s) => s.trim()).filter(Boolean),
           competitors: competitors.split(",").map((s) => s.trim()).filter(Boolean),
           industry: "saas", audience: "founders",
@@ -42,7 +44,7 @@ export default function MarketDashboard() {
       const d = await r.json();
       if (d.brief) setBrief(d.brief); else setErr(humanError(d, r.status));
 
-      const q = new URLSearchParams({ terms, competitors, industry: "saas" });
+      const q = new URLSearchParams({ wsid: workspaceId(), terms, competitors, industry: "saas" });
       const g = await fetch(`/api/market/graph?${q}`).then((x) => x.json()).catch(() => null);
       if (g?.graph) setGraph(g.graph);
     } catch (e) { setErr(humanThrow(e)); }

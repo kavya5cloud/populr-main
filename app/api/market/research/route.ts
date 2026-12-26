@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
 import { workspaceKey } from "@/lib/intel";
+import { noWorkspace } from "@/lib/workspace-access";
 import { marketPlatform } from "@/lib/market/shared";
 import { remember } from "@/lib/market/memory";
 import { readQuery } from "@/lib/market/api-helpers";
@@ -19,13 +20,15 @@ export async function POST(req: NextRequest) {
   const limit = rateLimit(requestKey(req.headers, session?.userId), session ? 20 : 5, 60_000);
   if (!limit.allowed) return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": String(limit.retryAfter) } });
 
-  const denied = await aiGate(req);
-  if (denied) return denied;
-
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return NextResponse.json({ error: "bad_request" }, { status: 400 }); }
 
-  const tenant = (await workspaceKey((body.wsid as string) ?? null)) ?? "default";
+  const tenant = await workspaceKey((body.wsid as string) ?? null);
+  if (!tenant) return noWorkspace();   // before aiGate, so a refusal isn't counted as an AI action
+
+  const denied = await aiGate(req);
+  if (denied) return denied;
+
   const query = readQuery(body, tenant);
   if (!query.terms.length && !query.industry) {
     return NextResponse.json({ error: "invalid_query", hint: "provide terms[] or an industry" }, { status: 422 });

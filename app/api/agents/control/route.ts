@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
 import { workspaceKey } from "@/lib/intel";
+import { noWorkspace } from "@/lib/workspace-access";
 import { resolvePlan } from "@/lib/launch/shared";
 import { AGENT_PROFILES } from "@/lib/agents/registry";
 import { teamPlatform } from "@/lib/agents/shared";
@@ -41,7 +42,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "missing_taskId" }, { status: 422 });
   }
 
-  const tenant = (await workspaceKey((body.wsid as string) ?? null)) ?? "default";
+  const tenant = await workspaceKey((body.wsid as string) ?? null);
+  if (!tenant) return noWorkspace();
   try {
     const plan = await resolvePlan(tenant, (body.launchId as string) ?? null);
     const p = teamPlatform();

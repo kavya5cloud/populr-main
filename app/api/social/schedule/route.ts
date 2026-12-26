@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { requirePlan } from "@/lib/billing/gate";
 import { rateLimit, requestKey } from "@/lib/throttle";
 import { workspaceKey } from "@/lib/intel";
+import { noWorkspace } from "@/lib/workspace-access";
 import { socialEngine } from "@/lib/social/shared";
 import { parseSchedule } from "@/lib/social/scheduler";
 import { readAssets, readContent, readPlatform } from "@/lib/social/api-helpers";
@@ -33,7 +34,8 @@ export async function POST(req: NextRequest) {
   const at = typeof body.at === "number" ? body.at : parseSchedule(String(body.at || ""), timezone);
   if (at == null || !Number.isFinite(at)) return NextResponse.json({ error: "invalid_time", hint: "at = epoch ms or 'YYYY-MM-DDTHH:mm' + timezone" }, { status: 422 });
 
-  const tenant = (await workspaceKey((body.wsid as string) ?? null)) ?? "default";
+  const tenant = await workspaceKey((body.wsid as string) ?? null);
+  if (!tenant) return noWorkspace();
   const job = await socialEngine().schedule({
     tenant, accountId, platform, content: readContent(body.content), assets: readAssets(body.assets),
     idempotencyKey: body.idempotencyKey as string | undefined,

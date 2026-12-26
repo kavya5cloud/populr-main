@@ -116,7 +116,7 @@ export default function UgcStudio() {
       if (saved.url) setSite(saved.url);
     }).catch(() => setKnown(false));
     void loadRecent();
-    fetch("/api/social/dashboard").then((r) => r.json()).then((d) => {
+    fetch(`/api/social/dashboard?wsid=${encodeURIComponent(workspaceId())}`).then((r) => r.json()).then((d) => {
       if (d?.ok) setPlatforms([...new Set((d.accounts as { platform: string; status: string }[]).filter((a) => a.status === "connected").map((a) => a.platform))]);
     }).catch(() => {});
   }, [loadRecent]);

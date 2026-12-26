@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
 import { workspaceKey } from "@/lib/intel";
+import { noWorkspace } from "@/lib/workspace-access";
 import { normalizePerformanceEvent } from "@/lib/learning";
 import { learningEngine } from "@/lib/learning/shared";
 import { PLATFORMS, type PlatformId } from "@/lib/publishing/types";
@@ -40,7 +41,8 @@ export async function POST(req: NextRequest) {
 
   if (!events.length) return NextResponse.json({ error: "invalid_events", hint: "each event needs assetKey + valid platform" }, { status: 422 });
 
-  const key = (await workspaceKey((body.wsid as string) ?? null)) ?? "default";
+  const key = await workspaceKey((body.wsid as string) ?? null);
+  if (!key) return noWorkspace();
   const result = await learningEngine(db()).ingest(events, { workspaceKey: key });
   console.info(JSON.stringify({ event: "learning_ingest", events: events.length, patterns: result.patterns.length, brandVersion: result.brandVersion }));
   return NextResponse.json({ ok: true, result });

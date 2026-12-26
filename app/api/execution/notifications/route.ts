@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
-import { assembleSnapshot, loadContext, tenantOf } from "@/lib/execution/api-helpers";
+import { workspaceKey } from "@/lib/intel";
+import { noWorkspace, workspaceToRead } from "@/lib/workspace-access";
+import { assembleSnapshot, loadContext } from "@/lib/execution/api-helpers";
 import { executionPlatform } from "@/lib/execution/shared";
 
 export const runtime = "nodejs";
@@ -15,7 +17,7 @@ export async function GET(req: NextRequest) {
   const limit = rateLimit(requestKey(req.headers, session?.userId), session ? 120 : 40, 60_000);
   if (!limit.allowed) return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": String(limit.retryAfter) } });
 
-  const tenant = await tenantOf(req.nextUrl.searchParams.get("wsid"));
+  const tenant = await workspaceToRead(req.nextUrl.searchParams.get("wsid"));
   try {
     const ctx = await loadContext(tenant, req.nextUrl.searchParams.get("launchId"));
     const snapshot = await assembleSnapshot(ctx, Date.now());
@@ -36,7 +38,8 @@ export async function POST(req: NextRequest) {
   const id = String(body.id || "");
   if (!id) return NextResponse.json({ error: "missing_id" }, { status: 422 });
 
-  const tenant = await tenantOf((body.wsid as string) ?? null);
+  const tenant = await workspaceKey((body.wsid as string) ?? null);
+  if (!tenant) return noWorkspace();
   try {
     const ctx = await loadContext(tenant, (body.launchId as string) ?? null);
     await executionPlatform().dismissals.dismiss(tenant, ctx.plan.launchId, id, Date.now());

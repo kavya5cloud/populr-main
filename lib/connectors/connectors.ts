@@ -94,7 +94,7 @@ export class ReferenceConnector implements Connector {
   async health(): Promise<ConnectorHealth> { return { id: this.id, healthy: this._status.state !== "error", latencyMs: 20 + (hash(this.id) % 80) }; }
   status(): ConnectorStatus { return { ...this._status }; }
 
-  async poll(opts: { tenant: string; cursor?: number; historical?: boolean } = { tenant: "default" }): Promise<PollResult> {
+  async poll(opts: { tenant: string; cursor?: number; historical?: boolean }): Promise<PollResult> {
     const cursor = opts.cursor ?? this._status.cursor;
     const batches = opts.historical ? 3 : 1; // historical replays a few windows
     const events: BusinessEvent[] = [];

@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
   if (!key) return NextResponse.json({ error: "no_key" }, { status: 400 });
   const input: JobInput = {
     requestType: body.requestType as string | undefined,
-    workspaceKey: key ?? undefined,
+    workspaceKey: key,
     brief: (body.brief as Record<string, unknown>) ?? undefined,
     assetKind: body.assetKind as string | undefined,
     campaignId: (body.campaignId as string) ?? null,

@@ -96,7 +96,7 @@ export interface Connector {
   refresh(): Promise<ConnectorStatus>;          // refresh OAuth / re-auth
   health(): Promise<ConnectorHealth>;
   status(): ConnectorStatus;
-  poll(opts?: { tenant: string; cursor?: number; historical?: boolean }): Promise<PollResult>;
+  poll(opts: { tenant: string; cursor?: number; historical?: boolean }): Promise<PollResult>;
   handleWebhook(payload: Record<string, unknown>, tenant: string): BusinessEvent[];
   /** Turn a raw provider record into a normalized payload (pure). */
   normalize(type: BusinessEventType, raw: Record<string, unknown>): NormalizedPayload;

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
-import { assembleSnapshot, loadContext, tenantOf } from "@/lib/execution/api-helpers";
+import { workspaceToRead } from "@/lib/workspace-access";
+import { assembleSnapshot, loadContext } from "@/lib/execution/api-helpers";
 import { executionPlatform } from "@/lib/execution/shared";
 import { WORKFLOW_STEPS, STEP_LABEL } from "@/lib/execution/types";
 
@@ -15,7 +16,7 @@ export async function GET(req: NextRequest) {
   const limit = rateLimit(requestKey(req.headers, session?.userId), session ? 120 : 40, 60_000);
   if (!limit.allowed) return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": String(limit.retryAfter) } });
 
-  const tenant = await tenantOf(req.nextUrl.searchParams.get("wsid"));
+  const tenant = await workspaceToRead(req.nextUrl.searchParams.get("wsid"));
   const now = Date.now();
 
   try {

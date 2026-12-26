@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
 import { workspaceKey } from "@/lib/intel";
+import { noWorkspace } from "@/lib/workspace-access";
 import { db } from "@/lib/db";
 import { getWorkspaceTimezone } from "@/lib/i18n/regions";
 import { socialEngine } from "@/lib/social/shared";
@@ -26,11 +27,14 @@ export async function POST(req: NextRequest) {
   const limit = rateLimit(requestKey(req.headers, session?.userId), session ? 40 : 12, 60_000);
   if (!limit.allowed) return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": String(limit.retryAfter) } });
 
-  const denied = await aiGate(req);
-  if (denied) return denied;
-
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return NextResponse.json({ error: "bad_request" }, { status: 400 }); }
+
+  const tenant = await workspaceKey((body.wsid as string) ?? null);
+  if (!tenant) return noWorkspace();   // before aiGate, so a refusal isn't counted as an AI action
+
+  const denied = await aiGate(req);
+  if (denied) return denied;
 
   const prompt = String(body.prompt || "").trim();
   if (!prompt) return NextResponse.json({ error: "missing_prompt" }, { status: 422 });
@@ -44,7 +48,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "invalid_publish", hint: "draft | schedule | now" }, { status: 422 });
   }
 
-  const tenant = (await workspaceKey((body.wsid as string) ?? null)) ?? "default";
   const engine = socialEngine();
 
   try {

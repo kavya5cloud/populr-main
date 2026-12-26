@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { requirePlan } from "@/lib/billing/gate";
 import { rateLimit, requestKey } from "@/lib/throttle";
 import { workspaceKey } from "@/lib/intel";
+import { noWorkspace } from "@/lib/workspace-access";
 import { socialEngine } from "@/lib/social/shared";
 import { readAssets, readContent, readPlatform } from "@/lib/social/api-helpers";
 
@@ -26,7 +27,8 @@ export async function POST(req: NextRequest) {
   const platform = readPlatform(body.platform);
   const accountId = String(body.accountId || "");
   if (!platform || !accountId) return NextResponse.json({ error: "missing_fields", hint: "accountId + platform required" }, { status: 422 });
-  const tenant = (await workspaceKey((body.wsid as string) ?? null)) ?? "default";
+  const tenant = await workspaceKey((body.wsid as string) ?? null);
+  if (!tenant) return noWorkspace();
 
   const job = await socialEngine().publishNow({
     tenant, accountId, platform, content: readContent(body.content), assets: readAssets(body.assets),

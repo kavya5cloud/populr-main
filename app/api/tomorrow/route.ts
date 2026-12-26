@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { workspaceKey } from "@/lib/intel";
+import { noWorkspace, workspaceToRead } from "@/lib/workspace-access";
 import { rateLimit, requestKey } from "@/lib/throttle";
 import { automationRepo } from "@/lib/automation/shared";
 import { liveAdapterPlatforms } from "@/lib/social/registry";
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": String(limit.retryAfter) } });
   }
 
-  const tenant = (await workspaceKey(req.nextUrl.searchParams.get("wsid"))) ?? "default";
+  const tenant = await workspaceToRead(req.nextUrl.searchParams.get("wsid"));
   // The viewer's own day, not UTC. Sent by the browser because the server cannot know it.
   const tz = Number(req.nextUrl.searchParams.get("tz"));
   const tzOffset = Number.isFinite(tz) ? Math.max(-840, Math.min(840, tz)) : 0;
@@ -86,7 +87,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "invalid_action", hint: "approve | skip" }, { status: 422 });
   }
 
-  const tenant = (await workspaceKey((body.wsid as string) ?? null)) ?? "default";
+  const tenant = await workspaceKey((body.wsid as string) ?? null);
+  if (!tenant) return noWorkspace();
   const tz = Number(body.tz);
   const tzOffset = Number.isFinite(tz) ? Math.max(-840, Math.min(840, tz)) : 0;
   const { from, to } = tomorrowWindow(Date.now(), tzOffset);

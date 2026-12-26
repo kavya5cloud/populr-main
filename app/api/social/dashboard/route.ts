@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
-import { workspaceKey } from "@/lib/intel";
+import { workspaceToRead } from "@/lib/workspace-access";
 import { socialEngine } from "@/lib/social/shared";
 import { formatInZone } from "@/lib/social/scheduler";
 
@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   const limit = rateLimit(requestKey(req.headers, session?.userId), session ? 60 : 20, 60_000);
   if (!limit.allowed) return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": String(limit.retryAfter) } });
 
-  const tenant = (await workspaceKey(req.nextUrl.searchParams.get("wsid"))) ?? "default";
+  const tenant = await workspaceToRead(req.nextUrl.searchParams.get("wsid"));
   const tz = req.nextUrl.searchParams.get("tz") || "UTC";
   const engine = socialEngine();
 

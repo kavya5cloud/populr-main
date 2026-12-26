@@ -49,11 +49,15 @@ export const CHANNELS: Record<string, string> = {
   outreach: "Cold email",
 };
 
-/** Storage key: server-derived user id when signed in (unspoofable), else anonymous wsid. */
+/**
+ * Storage key: server-derived user id when signed in (unspoofable), else anonymous wsid.
+ * Null when nobody is signed in and the id is missing, blank, over 100 characters or not text.
+ * Never swap that null for a name: see lib/workspace-access.
+ */
 export async function workspaceKey(clientWsid: string | null | undefined): Promise<string | null> {
   const session = await getSession();
   if (session) return "user:" + session.userId;
-  const wsid = (clientWsid || "").trim();
+  const wsid = typeof clientWsid === "string" ? clientWsid.trim() : "";
   if (!wsid || wsid.length > 100) return null;
   return "anon:" + wsid;
 }

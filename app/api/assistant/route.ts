@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
 import { workspaceKey } from "@/lib/intel";
+import { noWorkspace, workspaceToRead } from "@/lib/workspace-access";
 import { automationRepo } from "@/lib/automation/shared";
 import { createAutomations, materialize } from "@/lib/automation/engine";
 import { latestResult } from "@/lib/results/headline";
@@ -47,7 +48,7 @@ export async function GET(req: NextRequest) {
   const limit = rateLimit(requestKey(req.headers, session?.userId), session ? 60 : 20, 60_000);
   if (!limit.allowed) return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": String(limit.retryAfter) } });
 
-  const tenant = (await workspaceKey(req.nextUrl.searchParams.get("wsid"))) ?? "default";
+  const tenant = await workspaceToRead(req.nextUrl.searchParams.get("wsid"));
   const saved = await assistantStore().get(tenant);
   const queue = await automationRepo().listQueue(tenant).catch(() => []);
 
@@ -87,7 +88,8 @@ export async function POST(req: NextRequest) {
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return NextResponse.json({ error: "bad_request" }, { status: 400 }); }
 
-  const tenant = (await workspaceKey((body.wsid as string) ?? null)) ?? "default";
+  const tenant = await workspaceKey((body.wsid as string) ?? null);
+  if (!tenant) return noWorkspace();
   const store = assistantStore();
   const op = String(body.op ?? "setup");
 

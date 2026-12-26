@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { usePoll } from "@/app/components/usePoll";
+import { workspaceId } from "@/lib/store";
 
 // The connector cockpit: data sources, their sync health, the event stream and run history.
 //
@@ -29,7 +30,7 @@ export default function ConnectorCockpit() {
   async function refresh() {
     const [c, e, h] = await Promise.all([
       fetch("/api/connectors", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
-      fetch("/api/connectors/events?limit=12", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
+      fetch(`/api/connectors/events?limit=12&wsid=${encodeURIComponent(workspaceId())}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
       fetch("/api/connectors/history", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
     ]);
     if (c.connectors) setRows(c.connectors);
@@ -49,7 +50,7 @@ export default function ConnectorCockpit() {
   async function connect(id: string, connected: boolean) {
     setBusy(id);
     await fetch(`/api/connectors/${connected ? "disconnect" : "connect"}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ connector: id }) }).catch(() => {});
-    if (!connected) await fetch("/api/connectors/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ connector: id }) }).catch(() => {});
+    if (!connected) await fetch("/api/connectors/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ wsid: workspaceId(), connector: id }) }).catch(() => {});
     await refresh(); setBusy(null);
   }
 
