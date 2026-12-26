@@ -1,7 +1,7 @@
 // robots.txt, read the way crawlers read it (RFC 9309, and Google's documented behaviour).
 //
-// The free check only asks "is the whole site blocked?". The AI crawler checker needs the
-// real answer for any path, so this follows the standard properly:
+// The free check asks "is the whole site blocked?" and the AI crawler checker asks about any
+// path. Both need the real answer, so this follows the standard properly:
 //
 //   - A crawler obeys the one group whose user-agent matches its product token (case
 //     doesn't matter). Groups naming the same agent are combined. No match: the "*" group.
@@ -65,16 +65,22 @@ export function verdictFor(groups: RobotsGroup[], agent: string, path = "/"): Ve
  * decide whether an assistant can find and quote a site; "training" ones only decide whether
  * the site's text is used to train models — blocking those is a choice, blocking the first
  * kind makes a business invisible to the assistant.
+ *
+ * `mayIgnore`: fetches a page because a person asked for it, and its owner says robots.txt may
+ * not stop it. OpenAI adds that ChatGPT-User plays no part in what ChatGPT search shows.
+ * Names and purposes were checked in December 2026 against each owner's own page:
+ * developers.openai.com/api/docs/bots, support.claude.com/en/articles/8896518,
+ * docs.perplexity.ai/guides/bots and duckduckgo.com/duckduckgo-help-pages/results/duckassistbot.
  */
-export type Crawler = { agent: string; owner: string; kind: "answers" | "training" | "search"; purpose: string };
+export type Crawler = { agent: string; owner: string; kind: "answers" | "training" | "search"; purpose: string; mayIgnore?: true };
 
 export const CRAWLERS: Crawler[] = [
   { agent: "OAI-SearchBot", owner: "OpenAI", kind: "answers", purpose: "Finds pages to show and link in ChatGPT search" },
-  { agent: "ChatGPT-User", owner: "OpenAI", kind: "answers", purpose: "Opens a page when someone asks ChatGPT to" },
+  { agent: "ChatGPT-User", owner: "OpenAI", kind: "answers", purpose: "Opens a page when someone asks ChatGPT to", mayIgnore: true },
   { agent: "Claude-SearchBot", owner: "Anthropic", kind: "answers", purpose: "Finds pages for Claude's search results" },
   { agent: "Claude-User", owner: "Anthropic", kind: "answers", purpose: "Opens a page when someone asks Claude to" },
   { agent: "PerplexityBot", owner: "Perplexity", kind: "answers", purpose: "Indexes pages Perplexity cites in its answers" },
-  { agent: "Perplexity-User", owner: "Perplexity", kind: "answers", purpose: "Opens a page when someone asks Perplexity to" },
+  { agent: "Perplexity-User", owner: "Perplexity", kind: "answers", purpose: "Opens a page when someone asks Perplexity to", mayIgnore: true },
   { agent: "DuckAssistBot", owner: "DuckDuckGo", kind: "answers", purpose: "Finds pages for DuckDuckGo's AI answers" },
   { agent: "GPTBot", owner: "OpenAI", kind: "training", purpose: "Collects pages to train OpenAI's models" },
   { agent: "ClaudeBot", owner: "Anthropic", kind: "training", purpose: "Collects pages to train Anthropic's models" },
@@ -86,6 +92,9 @@ export const CRAWLERS: Crawler[] = [
   { agent: "Googlebot", owner: "Google", kind: "search", purpose: "Google Search — and the pages Google's AI Overviews draw on" },
   { agent: "Bingbot", owner: "Microsoft", kind: "search", purpose: "Bing — which also feeds Microsoft Copilot's answers" },
 ];
+
+/** The ones to let in if you want AI assistants to find and quote you. The free check and its fix both read this. */
+export const ANSWER_CRAWLERS = CRAWLERS.filter((c) => c.kind === "answers");
 
 export type CrawlerReport = Crawler & Verdict;
 

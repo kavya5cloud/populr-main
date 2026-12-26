@@ -1,6 +1,7 @@
 import { generateText } from "@/lib/services/llm";
 import { extractJson } from "@/lib/llm-json";
 import { generateLlmsTxt } from "@/lib/tools/llms-txt";
+import { ANSWER_CRAWLERS } from "@/lib/tools/robots";
 import { slopIn } from "@/lib/ugc/slop";
 import { faultsIn, toConfirm, unfancy } from "./check";
 import { allText, forPrompt, type SiteRead } from "./site";
@@ -73,7 +74,7 @@ export async function fixJob(site: SiteRead, job: Job, opts: { brand: string; si
     case "h1": return done([`Your home page should have one <h1>, saying what you sell. Make the others <h2>.`], [`<h1>${esc(home.title.split(/\s[|–—-]\s/)[0] || opts.brand)}</h1>`]);
     case "sitemap": return done([`Google uses this file to find every page. Save it so it opens at ${origin}/sitemap.xml. These are the pages we found; add the rest.`, ``, `Then add this line to ${origin}/robots.txt:`, `Sitemap: ${origin}/sitemap.xml`], [`<?xml version="1.0" encoding="UTF-8"?>`, `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`, ...site.pages.map((p) => `  <url><loc>${esc(p.url)}</loc></url>`), `</urlset>`]);
     case "crawlable": return done([`Your robots.txt tells every search engine to stay out. Open ${origin}/robots.txt and remove the line "Disallow: /" under "User-agent: *". It should read:`], [`User-agent: *`, `Allow: /`]);
-    case "ai-crawlers": return { ...done([`Add this to ${origin}/robots.txt, and remove any "Disallow: /" under these names.`], ["GPTBot", "ClaudeBot", "PerplexityBot", "Google-Extended"].map((a) => `User-agent: ${a}\nAllow: /\n`)), link: { href: "/tools", label: "Test your robots.txt" } };
+    case "ai-crawlers": return { ...done([`Add this to the end of ${origin}/robots.txt, and remove any "Disallow: /" or "Disallow: /*" under these names. They find the pages ChatGPT, Claude, Perplexity and DuckDuckGo use in answers.`, ``, `If you keep pages private with lines like "Disallow: /admin", copy those lines under "Allow: /" too. A crawler that is named follows only the lines under its own name.`, ``, `Crawlers that only collect text to train AI, like GPTBot, are not in this list. Blocking those is your choice.`], [...ANSWER_CRAWLERS.map((c) => `User-agent: ${c.agent}`), `Allow: /`]), link: { href: "/tools", label: "Test your robots.txt" } };
     case "https": return done([`Ask your web host to turn on a free SSL certificate, then send http:// visitors to https://. Most hosts have one switch for both.`]);
     default: return null;
   }

@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import { blocksWholeSite, readHtml, runChecks, scoreChecks, siteFrom, type Fetched } from "@/lib/check/checks";
 import { checkSite, CheckFetchError } from "@/lib/check/run";
 import { InMemoryCheckStore } from "@/lib/check/store";
+import { CRAWLERS } from "@/lib/tools/robots";
 
 // The free SEO & AI-readiness check: every point is a measured check, the score is their
 // total, and the public endpoint can't be turned against anyone's site.
@@ -81,12 +82,36 @@ describe("robots.txt", () => {
     expect(blocksWholeSite("User-agent: *\nDisallow: /\n\nUser-agent: PerplexityBot\nAllow: /", "PerplexityBot")).toBe(false);
     expect(blocksWholeSite("# comment\nUser-agent: ClaudeBot # inline\nUser-agent: GPTBot\nDisallow: / # all", "ClaudeBot")).toBe(true);
     expect(blocksWholeSite(null, "GPTBot")).toBe(false);
+    // The other ways of writing it, and rules that only look like it.
+    expect(blocksWholeSite("User-agent: OAI-SearchBot\nDisallow: /*", "OAI-SearchBot")).toBe(true);
+    expect(blocksWholeSite("User-agent: *\nDisallow: /\nAllow: /$\nAllow: /blog/", "OAI-SearchBot")).toBe(true);
+    for (const some of ["/*?", "/*.pdf$", "/admin", "/$", ""]) expect(blocksWholeSite(`User-agent: *\nDisallow: ${some}`, "OAI-SearchBot"), some).toBe(false);
   });
 
-  it("marks the AI crawlers check failed, naming who is blocked", () => {
-    const c = runChecks({ ...good, robots: "User-agent: GPTBot\nDisallow: /\nUser-agent: ClaudeBot\nDisallow: /" }).find((x) => x.id === "ai-crawlers")!;
-    expect(c.passed).toBe(false);
-    expect(c.detail).toContain("GPTBot, ClaudeBot");
+  const ai = (robots: string | null) => runChecks({ ...good, robots }).find((x) => x.id === "ai-crawlers")!;
+  const block = (...agents: string[]) => agents.map((a) => `User-agent: ${a}\nDisallow: /\n`).join("\n");
+
+  it("fails a site that keeps out only ChatGPT's search crawler, and says so", () => {
+    for (const robots of [block("OAI-SearchBot"), "User-agent: oai-searchbot\nDisallow: /*", "User-agent: *\nAllow: /\n\nUser-agent: OAI-SearchBot\nDisallow: /"]) {
+      expect(ai(robots), robots).toMatchObject({ passed: false, detail: "robots.txt blocks OAI-SearchBot, so ChatGPT can't use your pages in answers" });
+    }
+  });
+
+  it("fails on each crawler that finds pages for answers, and names every one that's blocked", () => {
+    for (const a of ["OAI-SearchBot", "Claude-SearchBot", "Claude-User", "PerplexityBot", "DuckAssistBot"]) expect(ai(block(a)), a).toMatchObject({ passed: false, detail: expect.stringContaining(a) });
+    expect(ai(block("OAI-SearchBot", "Claude-SearchBot", "Claude-User")).detail).toBe("robots.txt blocks OAI-SearchBot, Claude-SearchBot and Claude-User, so ChatGPT and Claude can't use your pages in answers");
+    expect(ai("User-agent: *\nDisallow: /").passed).toBe(false);
+  });
+
+  it("doesn't call it a mistake to keep training crawlers out", () => {
+    const training = CRAWLERS.filter((c) => c.kind === "training").map((c) => c.agent);
+    expect(training).toEqual(expect.arrayContaining(["GPTBot", "ClaudeBot", "Google-Extended"]));
+    expect(ai(block(...training))).toMatchObject({ passed: true, detail: "robots.txt doesn't block ChatGPT, Claude, Perplexity or DuckDuckGo" });
+    expect(ai(null).passed).toBe(true);
+  });
+
+  it("doesn't fail a site over a crawler that may not follow robots.txt", () => {
+    expect(ai(block("ChatGPT-User", "Perplexity-User")).passed).toBe(true);
   });
 });
 

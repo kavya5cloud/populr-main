@@ -27,7 +27,7 @@ const COST: Record<string, string> = {
   title: "This is the blue line people click in Google.",
   description: "This is the text under your link in Google.",
   crawlable: "Nothing else matters until this is fixed: Google can't show your site at all.",
-  "ai-crawlers": "ChatGPT, Claude and Perplexity can't recommend a site they can't open.",
+  "ai-crawlers": "An assistant can't recommend a site it can't read.",
   og: "WhatsApp, LinkedIn and X show this when someone sends your link.",
   jsonld: "Without it they have to guess what you sell and where you are.",
   business: "Without it they have to guess what you sell and where you are.",
