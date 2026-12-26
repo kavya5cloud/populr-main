@@ -3,8 +3,10 @@ import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
 import {
-  memoryEntry, searchMemory, MEMORY_SEED, NeonCreativeMemoryStore, InMemoryCreativeMemoryStore, MEMORY_KINDS,
+  memoryEntry, NeonCreativeMemoryStore, InMemoryCreativeMemoryStore, MEMORY_KINDS,
 } from "@/lib/creative-intelligence";
+import { workspaceKey } from "@/lib/intel";
+import { noWorkspace, workspaceToRead } from "@/lib/workspace-access";
 import type { MemoryKind, MemoryQuery } from "@/lib/creative-intelligence";
 import type { CreativeChannel } from "@/lib/creative/taxonomy";
 
@@ -23,18 +25,15 @@ export async function GET(req: NextRequest) {
   const p = req.nextUrl.searchParams;
   const kind = p.get("kind");
   const q: MemoryQuery = {
+    workspace: await workspaceToRead(p.get("wsid")),
     kind: kind && (MEMORY_KINDS as readonly string[]).includes(kind) ? (kind as MemoryKind) : undefined,
     channel: (p.get("channel") as CreativeChannel) || undefined,
     text: p.get("q") || undefined,
     audience: p.get("audience") || undefined,
   };
   const sql = db();
-  if (sql) {
-    const results = await new NeonCreativeMemoryStore(sql).search(q, Math.min(20, Number(p.get("limit")) || 8));
-    return NextResponse.json({ ok: true, kinds: MEMORY_KINDS, results });
-  }
-  // No DB: search the deterministic seed so the endpoint is always useful.
-  return NextResponse.json({ ok: true, kinds: MEMORY_KINDS, results: searchMemory(MEMORY_SEED, q, Math.min(20, Number(p.get("limit")) || 8)) });
+  const results = await (sql ? new NeonCreativeMemoryStore(sql) : memFallback).search(q, Math.min(20, Number(p.get("limit")) || 8));
+  return NextResponse.json({ ok: true, kinds: MEMORY_KINDS, results });
 }
 
 export async function POST(req: NextRequest) {
@@ -50,10 +49,13 @@ export async function POST(req: NextRequest) {
   const value = String(body.value || "").trim();
   if (!label || !value) return NextResponse.json({ error: "missing_fields", hint: "label + value required" }, { status: 422 });
 
+  const workspace = await workspaceKey(typeof body.wsid === "string" ? body.wsid : null);
+  if (!workspace) return noWorkspace();
   const entry = memoryEntry(kind as MemoryKind, label, value, Number(body.performance) || 0.5, {
     channels: Array.isArray(body.channels) ? (body.channels as CreativeChannel[]) : [],
     audiences: Array.isArray(body.audiences) ? (body.audiences as string[]) : [],
     tags: Array.isArray(body.tags) ? (body.tags as string[]) : [],
+    workspace,
   });
   const sql = db();
   const store = sql ? new NeonCreativeMemoryStore(sql) : memFallback;

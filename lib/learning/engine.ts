@@ -80,7 +80,7 @@ export class LearningEngine {
         `${a.kind} · ${a.platform}`,
         a.assetKey,
         a.score,
-        { audiences: a.audience ? [a.audience] : [], tags: [winning ? "winning" : "underperforming", "learned"] },
+        { audiences: a.audience ? [a.audience] : [], tags: [winning ? "winning" : "underperforming", "learned"], workspace: ctx.workspaceKey },
       ));
       memoryUpdates++;
     }

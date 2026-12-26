@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
 import { workspaceKey } from "@/lib/intel";
+import { workspaceToRead } from "@/lib/workspace-access";
+import { ownsJob } from "@/lib/jobs/access";
 import { jobEngine } from "@/lib/jobs/shared";
 import { JOB_TYPES, type JobInput, type JobPriority, type JobType } from "@/lib/jobs/types";
 
@@ -49,5 +51,7 @@ export async function GET(req: NextRequest) {
   const session = await getSession();
   const limit = rateLimit(requestKey(req.headers, session?.userId), session ? 60 : 20, 60_000);
   if (!limit.allowed) return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": String(limit.retryAfter) } });
-  return NextResponse.json({ ok: true, jobs: jobEngine().listJobs().slice(0, 100) });
+  // This workspace's own. It used to be everyone's, prompts and finished work included.
+  const key = await workspaceToRead(req.nextUrl.searchParams.get("wsid"));
+  return NextResponse.json({ ok: true, jobs: jobEngine().listJobs().filter((j) => ownsJob(j, key)).slice(0, 100) });
 }

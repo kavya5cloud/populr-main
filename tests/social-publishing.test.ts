@@ -144,7 +144,7 @@ describe("Publishing engine", () => {
     const engine = new SocialPublishingEngine({ now: clock() });
     const acc = await connected(engine);
     const job = await engine.schedule(req(acc.id), 99_999_999_999, "UTC");
-    expect(await engine.cancel(job.id)).toBe(true);
+    expect(await engine.cancel("t1", job.id)).toBe(true);
     expect((await engine.getJob(job.id))!.state).toBe("cancelled");
   });
 
@@ -158,7 +158,7 @@ describe("Publishing engine", () => {
     expect(job.state).toBe("dead_letter");
     expect(engine.metrics("t1").deadLetter).toBe(1);
     // manual retry re-queues (still fails, but the control works)
-    const r = await engine.retry(job.id);
+    const r = await engine.retry("t1", job.id);
     expect(r).not.toBeNull();
   });
 
@@ -167,9 +167,9 @@ describe("Publishing engine", () => {
     const assets: Asset[] = [SocialPublishingEngine.asset("image", "populr://media/a", "image/png"), SocialPublishingEngine.asset("image", "populr://media/b", "image/png")];
     const d = await engine.createDraft("t1", "Launch post", ["linkedin", "x"], { text: "hi", assetIds: assets.map((a) => a.id) });
     expect((await engine.listDrafts("t1")).length).toBe(1);
-    const upd = await engine.updateDraft(d.id, { title: "Launch post v2" });
+    const upd = await engine.updateDraft("t1", d.id, { title: "Launch post v2" });
     expect(upd!.title).toBe("Launch post v2");
-    await engine.deleteDraft(d.id);
+    await engine.deleteDraft("t1", d.id);
     expect((await engine.listDrafts("t1")).length).toBe(0);
 
     const acc = await connected(engine, "facebook_pages");

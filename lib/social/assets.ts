@@ -14,6 +14,8 @@ const MIME_KIND: Record<string, AssetKindMedia> = {
 };
 
 export type AssetInput = {
+  /** The workspace it belongs to. */
+  owner?: string;
   uri: string;
   mime: string;
   altText?: string;
@@ -33,7 +35,8 @@ function hash(s: string): string {
 export function createAsset(input: AssetInput): Asset {
   const kind = MIME_KIND[input.mime.toLowerCase()] ?? "document";
   return {
-    id: `ast_${hash(input.uri + input.mime)}`,
+    // With the owner in it, so two workspaces using one picture each have their own copy.
+    id: `ast_${hash((input.owner ?? "") + input.uri + input.mime)}`,
     kind,
     uri: input.uri,
     mime: input.mime,
@@ -72,7 +75,8 @@ export interface AssetStore {
   save(tenant: string, a: Asset): Promise<void>;
   get(id: string): Promise<Asset | null>;
   list(tenant: string): Promise<Asset[]>;
-  remove(id: string): Promise<void>;
+  /** Only its owner can. Anyone else changes nothing. */
+  remove(tenant: string, id: string): Promise<void>;
 }
 
 export class InMemoryAssetStore implements AssetStore {
@@ -80,7 +84,7 @@ export class InMemoryAssetStore implements AssetStore {
   async save(tenant: string, a: Asset) { this.m.set(a.id, { tenant, asset: a }); }
   async get(id: string) { return this.m.get(id)?.asset ?? null; }
   async list(tenant: string) { return [...this.m.values()].filter((x) => x.tenant === tenant).map((x) => x.asset); }
-  async remove(id: string) { this.m.delete(id); }
+  async remove(tenant: string, id: string) { if (this.m.get(id)?.tenant === tenant) this.m.delete(id); }
 }
 
 let ready = false;
@@ -108,7 +112,8 @@ export class NeonAssetStore implements AssetStore {
     await ensureTable(this.sql);
     await this.sql`INSERT INTO social_assets (id, tenant, kind, uri, mime, alt_text, width, height)
       VALUES (${a.id}, ${tenant}, ${a.kind}, ${a.uri}, ${a.mime}, ${a.altText ?? null}, ${a.width ?? null}, ${a.height ?? null})
-      ON CONFLICT (id) DO UPDATE SET alt_text = EXCLUDED.alt_text, width = EXCLUDED.width, height = EXCLUDED.height`;
+      ON CONFLICT (id) DO UPDATE SET alt_text = EXCLUDED.alt_text, width = EXCLUDED.width, height = EXCLUDED.height
+      WHERE social_assets.tenant = EXCLUDED.tenant`;
   }
   async get(id: string) {
     await ensureTable(this.sql);
@@ -120,7 +125,7 @@ export class NeonAssetStore implements AssetStore {
     const r = (await this.sql`SELECT * FROM social_assets WHERE tenant = ${tenant} ORDER BY created_at DESC LIMIT 200`) as Record<string, unknown>[];
     return r.map(rowToAsset);
   }
-  async remove(id: string) { await ensureTable(this.sql); await this.sql`DELETE FROM social_assets WHERE id = ${id}`; }
+  async remove(tenant: string, id: string) { await ensureTable(this.sql); await this.sql`DELETE FROM social_assets WHERE id = ${id} AND tenant = ${tenant}`; }
 }
 
 function rowToAsset(r: Record<string, unknown>): Asset {

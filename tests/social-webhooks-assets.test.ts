@@ -119,7 +119,9 @@ describe("Asset Service", () => {
     await store.save("t2", createAsset({ uri: "populr://m/e", mime: "image/png", altText: "y" }));
     expect((await store.list("t1")).length).toBe(1);
     expect(await store.get(a.id)).not.toBeNull();
-    await store.remove(a.id);
+    await store.remove("t2", a.id); // not theirs to remove
+    expect(await store.get(a.id)).not.toBeNull();
+    await store.remove("t1", a.id);
     expect(await store.get(a.id)).toBeNull();
   });
 });

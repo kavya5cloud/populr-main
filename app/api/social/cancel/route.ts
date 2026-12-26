@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
+import { workspaceKey } from "@/lib/intel";
 import { socialEngine } from "@/lib/social/shared";
 
 export const runtime = "nodejs";
@@ -16,6 +17,7 @@ export async function POST(req: NextRequest) {
   const jobId = String(body.jobId || "");
   if (!jobId) return NextResponse.json({ error: "missing_job" }, { status: 422 });
   const engine = socialEngine();
-  const ok = await engine.cancel(jobId);
+  const tenant = await workspaceKey((body.wsid as string) ?? null);
+  const ok = !!tenant && await engine.cancel(tenant, jobId);
   return NextResponse.json({ ok, job: ok ? await engine.getJob(jobId) : null }, { status: ok ? 200 : 409 });
 }

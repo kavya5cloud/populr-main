@@ -151,7 +151,7 @@ export default function AccountConnections({ variant = "compact" }: { variant?: 
     try {
       await fetch("/api/social/accounts/disconnect", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accountId }),
+        body: JSON.stringify({ accountId, wsid: workspaceId() }),
       });
       load();
     } catch { setErr("Couldn't disconnect. Try again."); }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { jobEngine } from "@/lib/jobs/shared";
+import { callerWorkspace, ownsJob } from "@/lib/jobs/access";
 import { TERMINAL_STATES } from "@/lib/jobs/types";
 
 export const runtime = "nodejs";
@@ -10,7 +11,7 @@ export const runtime = "nodejs";
 export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   const engine = jobEngine();
-  if (!engine.getJob(id)) return NextResponse.json({ error: "not_found" }, { status: 404 });
+  if (!ownsJob(engine.getJob(id), await callerWorkspace(req))) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
   if (req.nextUrl.searchParams.get("poll")) {
     return NextResponse.json({ ok: true, events: engine.events(id) });

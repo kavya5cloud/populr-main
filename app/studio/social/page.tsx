@@ -73,7 +73,7 @@ export default function SocialDashboard() {
   }
   async function loadDraft(d: Draft) { setText(d.content.text); }
   async function deleteDraft(id: string) {
-    await fetch(`/api/social/drafts/${id}`, { method: "DELETE" }).catch(() => {});
+    await fetch(`/api/social/drafts/${id}?wsid=${encodeURIComponent(workspaceId())}`, { method: "DELETE" }).catch(() => {});
     await refresh();
   }
 

@@ -63,6 +63,7 @@ const WRITES: [path: string, body: Record<string, unknown>][] = [
   ["market/research", { terms: [SECRET], industry: "saas" }],
   ["connectors/sync", { connector: "stripe" }],
   ["characters", { name: SECRET, persona: { audience: SECRET } }],
+  ["creative-memory", { kind: "hook", label: SECRET, value: `${SECRET} hook`, performance: 1 }],
 ];
 
 /** Every read that answers for a workspace. */
@@ -73,6 +74,7 @@ const READS: [path: string, query?: string][] = [
   ["market/memory"], ["market/trends", "terms=x"], ["market/keywords", "terms=x"], ["market/competitors", "terms=x"],
   ["market/opportunities", "terms=x"], ["market/graph", "terms=x"],
   ["connectors/events", "limit=200"], ["characters"], ["assistant"], ["tomorrow"], ["intelligence"], ["brief"],
+  ["learning/memory"], ["creative-memory"], ["jobs"],
 ];
 
 // What a browser can send when it has no usable id.

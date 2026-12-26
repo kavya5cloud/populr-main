@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
+import { workspaceToRead } from "@/lib/workspace-access";
 import { learningEngine } from "@/lib/learning/shared";
 import { MEMORY_KINDS, type MemoryKind } from "@/lib/creative-intelligence/types";
 import type { CreativeChannel } from "@/lib/creative/taxonomy";
@@ -18,6 +19,7 @@ export async function GET(req: NextRequest) {
   const p = req.nextUrl.searchParams;
   const kind = p.get("kind");
   const results = await learningEngine(db()).memory.search({
+    workspace: await workspaceToRead(p.get("wsid")),
     kind: kind && (MEMORY_KINDS as readonly string[]).includes(kind) ? (kind as MemoryKind) : undefined,
     channel: (p.get("channel") as CreativeChannel) || undefined,
     text: p.get("q") || undefined,

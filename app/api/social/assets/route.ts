@@ -41,15 +41,15 @@ export async function POST(req: NextRequest) {
   if (!uri || !mime) return NextResponse.json({ error: "missing_fields", hint: "uri + mime required" }, { status: 422 });
   if (!isSupportedMime(mime)) return NextResponse.json({ error: "unsupported_media_type", mime }, { status: 415 });
 
+  const tenant = await workspaceKey((body.wsid as string) ?? null);
+  if (!tenant) return noWorkspace();
   const asset = createAsset({
-    uri, mime,
+    uri, mime, owner: tenant,
     altText: body.altText as string | undefined,
     width: typeof body.width === "number" ? body.width : undefined,
     height: typeof body.height === "number" ? body.height : undefined,
   });
 
-  const tenant = await workspaceKey((body.wsid as string) ?? null);
-  if (!tenant) return noWorkspace();
   await store().save(tenant, asset);
 
   // Optional pre-flight check against a platform's rules.
@@ -61,6 +61,8 @@ export async function POST(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const id = req.nextUrl.searchParams.get("id");
   if (!id) return NextResponse.json({ error: "missing_id" }, { status: 422 });
-  await store().remove(id);
+  const tenant = await workspaceKey(req.nextUrl.searchParams.get("wsid"));
+  if (!tenant) return NextResponse.json({ error: "not_found" }, { status: 404 });
+  await store().remove(tenant, id);
   return NextResponse.json({ ok: true });
 }

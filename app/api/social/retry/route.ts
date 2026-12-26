@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { requirePlan } from "@/lib/billing/gate";
 import { rateLimit, requestKey } from "@/lib/throttle";
+import { workspaceKey } from "@/lib/intel";
 import { socialEngine } from "@/lib/social/shared";
 
 export const runtime = "nodejs";
@@ -20,6 +21,7 @@ export async function POST(req: NextRequest) {
   try { body = await req.json(); } catch { return NextResponse.json({ error: "bad_request" }, { status: 400 }); }
   const jobId = String(body.jobId || "");
   if (!jobId) return NextResponse.json({ error: "missing_job" }, { status: 422 });
-  const out = await socialEngine().retry(jobId);
-  return NextResponse.json({ ok: !!out, job: out ?? null });
+  const tenant = await workspaceKey((body.wsid as string) ?? null);
+  const out = tenant ? await socialEngine().retry(tenant, jobId) : null;
+  return NextResponse.json({ ok: !!out, job: out });
 }

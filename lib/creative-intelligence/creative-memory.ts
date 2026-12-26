@@ -13,16 +13,17 @@ export function memoryEntry(
   label: string,
   value: string,
   performance: number,
-  opts: { channels?: CreativeChannel[]; audiences?: string[]; tags?: string[] } = {},
+  opts: { channels?: CreativeChannel[]; audiences?: string[]; tags?: string[]; workspace?: string } = {},
 ): CreativeMemoryEntry {
   return {
-    id: idFrom("mem", kind, label, value),
+    id: opts.workspace ? idFrom("mem", kind, label, value, opts.workspace) : idFrom("mem", kind, label, value),
     kind, label, value,
     performance: clamp01(performance),
     channels: opts.channels ?? [],
     audiences: opts.audiences ?? [],
     tags: opts.tags ?? [],
     version: 1,
+    ...(opts.workspace ? { workspace: opts.workspace } : {}),
   };
 }
 
@@ -36,7 +37,11 @@ export const MEMORY_SEED: CreativeMemoryEntry[] = [
   memoryEntry("opening", "direct-address open", "Most founders drown in marketing busywork.", 0.75, { channels: ["video", "linkedin"] }),
 ];
 
-export type MemoryQuery = { kind?: MemoryKind; channel?: CreativeChannel; text?: string; audience?: string };
+export type MemoryQuery = {
+  kind?: MemoryKind; channel?: CreativeChannel; text?: string; audience?: string;
+  /** Whose library to look in. The starting patterns are in everyone's. */
+  workspace?: string;
+};
 
 function score(e: CreativeMemoryEntry, q: MemoryQuery): number {
   let s = e.performance;
@@ -55,7 +60,7 @@ function score(e: CreativeMemoryEntry, q: MemoryQuery): number {
 /** Deterministic search over memory entries, best-first (ties break by id). */
 export function searchMemory(entries: CreativeMemoryEntry[], q: MemoryQuery = {}, limit = 8): CreativeMemoryEntry[] {
   return [...entries]
-    .filter((e) => !q.kind || e.kind === q.kind)
+    .filter((e) => (!e.workspace || e.workspace === q.workspace) && (!q.kind || e.kind === q.kind))
     .map((e) => ({ e, s: score(e, q) }))
     .sort((a, b) => b.s - a.s || a.e.id.localeCompare(b.e.id))
     .slice(0, limit)
@@ -117,8 +122,9 @@ export class NeonCreativeMemoryStore implements CreativeMemoryStore {
   }
   async search(q: MemoryQuery = {}, limit = 8) {
     await ensureMemoryTable(this.sql);
-    const rows = (await this.sql`SELECT data FROM ci_creative_memory ORDER BY performance DESC LIMIT 500`) as { data: CreativeMemoryEntry }[];
-    return searchMemory(rows.map((r) => r.data), q, limit);
+    // Rows from before an entry had an owner are nobody's to show.
+    const rows = q.workspace ? (await this.sql`SELECT data FROM ci_creative_memory WHERE data->>'workspace' = ${q.workspace} ORDER BY performance DESC LIMIT 500`) as { data: CreativeMemoryEntry }[] : [];
+    return searchMemory([...MEMORY_SEED, ...rows.map((r) => r.data)], q, limit);
   }
   async list() {
     await ensureMemoryTable(this.sql);

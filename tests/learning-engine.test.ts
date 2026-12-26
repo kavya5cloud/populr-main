@@ -23,8 +23,11 @@ describe("Learning Engine (orchestration)", () => {
     expect(result.insights.length).toBeGreaterThan(0);
 
     // Creative Memory (the existing M8 store) received winning + underperforming entries
-    const winning = await engine.memory.search({}, 20);
+    const winning = await engine.memory.search({ workspace: "ws1" }, 20);
     expect(winning.length).toBeGreaterThan(0);
+    // Another business, and a caller that names nobody, find none of it.
+    expect(await engine.memory.search({ workspace: "ws2" }, 20)).toEqual([]);
+    expect(await engine.memory.search({}, 20)).toEqual([]);
   });
 
   it("feeds the Pattern Library and Brand DNA stores", async () => {

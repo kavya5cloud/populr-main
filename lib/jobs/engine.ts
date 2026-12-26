@@ -57,8 +57,10 @@ export class JobEngine {
   // ---- creation ----
 
   createJob(type: JobType, input: JobInput = {}, opts: { priority?: JobPriority; idempotencyKey?: string; maxRetries?: number } = {}): Job {
-    if (opts.idempotencyKey && this.idem.has(opts.idempotencyKey)) {
-      return this.jobs.get(this.idem.get(opts.idempotencyKey)!)!;
+    // The same key from two workspaces is two requests, not one: the answer is the whole job.
+    const key = opts.idempotencyKey ? JSON.stringify([input.workspaceKey ?? null, opts.idempotencyKey]) : null;
+    if (key && this.idem.has(key)) {
+      return this.jobs.get(this.idem.get(key)!)!;
     }
     const id = `job_${(this.now()).toString(36)}_${(seq++).toString(36)}`;
     const stages = stagesFor(type, { publish: !!input.publish });
@@ -71,7 +73,7 @@ export class JobEngine {
       estimatedCompletion: t + stages.length * this.avgStageMs, stages, cursor: 0, // cursor 0 = "queued" done
     };
     this.jobs.set(id, job);
-    if (opts.idempotencyKey) this.idem.set(opts.idempotencyKey, id);
+    if (key) this.idem.set(key, id);
     this.emit(job, "created");
     const accepted = this.queue.enqueue({ id, type, priority: job.priority, createdAt: t });
     if (!accepted) { job.state = "waiting_for_resources"; this.log(job, "warn", "High demand — waiting for resources"); }

@@ -172,6 +172,8 @@ export type CreativeMemoryEntry = {
   tags: string[];
   version: number;
   updatedAt?: string;
+  /** Whose it is. Only the patterns everyone starts with have none. */
+  workspace?: string;
 };
 
 // ---------------------------------------------------------------------------

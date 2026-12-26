@@ -21,7 +21,7 @@ const scheduled = vi.spyOn(engine, "schedule").mockResolvedValue({ state: "sched
 let n = 0;
 const send = (route: typeof publish, content: object, extra: object = {}) => route(new NextRequest("http://localhost/api/social", {
   method: "POST", headers: { "x-forwarded-for": `10.2.0.${n++}` },
-  body: JSON.stringify({ accountId: "a", platform: "x", at: "2030-01-01T09:00", timezone: "UTC", content, ...extra }),
+  body: JSON.stringify({ wsid: "55555555-5555-4555-8555-555555555555", accountId: "a", platform: "x", at: "2030-01-01T09:00", timezone: "UTC", content, ...extra }),
 }));
 beforeEach(() => { publishNow.mockClear(); scheduled.mockClear(); });
 

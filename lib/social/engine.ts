@@ -1,5 +1,6 @@
 import { NOT_LIVE } from "./adapters";
 import { AdapterRegistry, createAdapterRegistry } from "./registry";
+import { createHash } from "node:crypto";
 import {
   OAuthService, InMemoryCredentialStore, sealToken, openToken, type CredentialStore,
 } from "./oauth";
@@ -18,6 +19,10 @@ import {
 // OAuth, drafts, publishing, scheduling, retry (exponential backoff), the dead-letter queue
 // and idempotency. Execution always goes THROUGH adapters (worker.ts); no platform logic
 // lives here. Structured logging + monitoring throughout.
+//
+// Ids are not secrets: an account's is built from its public number on the platform, and a
+// draft's or a post's from a counter and the time. So everything that takes an id also takes
+// the workspace asking, and someone else's thing gets the same answer as one that isn't there.
 
 let seq = 0;
 
@@ -73,7 +78,10 @@ export class SocialPublishingEngine {
   }
 
   private async saveConnection(tenant: string, platform: SocialPlatform, token: OAuthToken): Promise<ConnectedAccount> {
-    const id = `acc_${platform}_${token.externalId}`;
+    // Two workspaces can both hold the keys to one page. Each keeps its own connection: the
+    // second used to overwrite the first one's token and never see the account in its list.
+    const base = `acc_${platform}_${token.externalId}`, held = await this.accounts.get(base);
+    const id = held && held.tenant !== tenant ? `${base}_${createHash("sha256").update(tenant).digest("hex").slice(0, 10)}` : base;
     const account: ConnectedAccount = {
       id, tenant, platform, handle: token.handle, externalId: token.externalId,
       status: "connected", scopes: token.scopes, connectedAt: this.now(), tokenExpiresAt: token.expiresAt,
@@ -84,9 +92,9 @@ export class SocialPublishingEngine {
     return account;
   }
 
-  async disconnectAccount(id: string): Promise<boolean> {
+  async disconnectAccount(tenant: string, id: string): Promise<boolean> {
     const account = await this.accounts.get(id);
-    if (!account) return false;
+    if (!account || account.tenant !== tenant) return false;
     await this.accounts.save({ ...account, status: "disconnected" });
     await this.credentials.remove(id);
     return true;
@@ -113,13 +121,18 @@ export class SocialPublishingEngine {
     const d: Draft = { id: `draft_${(seq++).toString(36)}_${this.now().toString(36)}`, tenant, title, platforms, content, createdAt: this.now(), updatedAt: this.now() };
     await this.drafts.save(d); return d;
   }
-  async updateDraft(id: string, patch: Partial<Pick<Draft, "title" | "platforms" | "content">>): Promise<Draft | null> {
-    const d = await this.drafts.get(id); if (!d) return null;
+  async updateDraft(tenant: string, id: string, patch: Partial<Pick<Draft, "title" | "platforms" | "content">>): Promise<Draft | null> {
+    const d = await this.getDraft(tenant, id); if (!d) return null;
     const next = { ...d, ...patch, updatedAt: this.now() }; await this.drafts.save(next); return next;
   }
-  getDraft(id: string) { return this.drafts.get(id); }
+  async getDraft(tenant: string, id: string): Promise<Draft | null> {
+    const d = await this.drafts.get(id); return d?.tenant === tenant ? d : null;
+  }
   listDrafts(tenant: string) { return this.drafts.list(tenant); }
-  deleteDraft(id: string) { return this.drafts.remove(id); }
+  async deleteDraft(tenant: string, id: string): Promise<boolean> {
+    if (!(await this.getDraft(tenant, id))) return false;
+    await this.drafts.remove(id); return true;
+  }
 
   // ---- Publishing ----
 
@@ -140,11 +153,15 @@ export class SocialPublishingEngine {
     console.info(JSON.stringify({ event: "social_job", jobId: job.id, platform: job.platform, level, message }));
   }
 
+  /** A key is only ever the same key within one workspace, or a stranger's would hand back your post. */
+  private sameRequest(req: PublishRequest): string | null { return req.idempotencyKey ? JSON.stringify([req.tenant, req.idempotencyKey]) : null; }
+
   /** Publish immediately. Idempotent on idempotencyKey. */
   async publishNow(req: PublishRequest): Promise<PublishJob> {
-    if (req.idempotencyKey && this.idem.has(req.idempotencyKey)) return this.jobMem.get(this.idem.get(req.idempotencyKey)!)!;
+    const key = this.sameRequest(req);
+    if (key && this.idem.has(key)) return this.jobMem.get(this.idem.get(key)!)!;
     const job = this.newJob(req, null, null);
-    if (req.idempotencyKey) this.idem.set(req.idempotencyKey, job.id);
+    if (key) this.idem.set(key, job.id);
     await this.persist(job);
     await this.runJob(job.id);
     return this.jobMem.get(job.id)!;
@@ -152,9 +169,10 @@ export class SocialPublishingEngine {
 
   /** Schedule for a UTC epoch (compute it from a timezone via lib/social/scheduler). */
   async schedule(req: PublishRequest, at: number, timezone: string): Promise<PublishJob> {
-    if (req.idempotencyKey && this.idem.has(req.idempotencyKey)) return this.jobMem.get(this.idem.get(req.idempotencyKey)!)!;
+    const key = this.sameRequest(req);
+    if (key && this.idem.has(key)) return this.jobMem.get(this.idem.get(key)!)!;
     const job = this.newJob(req, at, timezone);
-    if (req.idempotencyKey) this.idem.set(req.idempotencyKey, job.id);
+    if (key) this.idem.set(key, job.id);
     this.log(job, "info", `Scheduled for ${new Date(at).toISOString()} (${timezone})`);
     await this.persist(job);
     return job;
@@ -168,7 +186,8 @@ export class SocialPublishingEngine {
 
     const account = await this.accounts.get(job.accountId);
     const token = await this.token(job.accountId);
-    if (!account || account.status !== "connected" || !token) {
+    // Checked here, where every post passes, so no route and no saved post can go around it.
+    if (!account || account.tenant !== job.tenant || account.status !== "connected" || !token) {
       job.state = "failed"; job.error = "account_not_connected"; this.log(job, "error", "Account not connected");
       job.attempts += 1; await this.finalizeFailure(job); return job;
     }
@@ -251,17 +270,18 @@ export class SocialPublishingEngine {
     return out;
   }
 
-  async retry(id: string): Promise<PublishJob | null> {
+  async retry(tenant: string, id: string): Promise<PublishJob | null> {
     const job = this.jobMem.get(id) ?? (await this.jobs.get(id));
-    if (!job || (job.state !== "failed" && job.state !== "dead_letter")) return job ?? null;
+    if (job?.tenant !== tenant) return null;
+    if (job.state !== "failed" && job.state !== "dead_letter") return job;
     job.state = "queued"; job.error = null; job.nextAttemptAt = null; job.attempts = 0;
     this.log(job, "info", "Manual retry"); await this.persist(job);
     return this.runJob(id);
   }
 
-  async cancel(id: string): Promise<boolean> {
+  async cancel(tenant: string, id: string): Promise<boolean> {
     const job = this.jobMem.get(id) ?? (await this.jobs.get(id));
-    if (!job || job.state === "published" || job.state === "cancelled") return false;
+    if (!job || job.tenant !== tenant || job.state === "published" || job.state === "cancelled") return false;
     job.state = "cancelled"; job.updatedAt = this.now(); this.log(job, "info", "Cancelled"); await this.persist(job);
     return true;
   }

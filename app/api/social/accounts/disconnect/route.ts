@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
+import { workspaceKey } from "@/lib/intel";
 import { socialEngine } from "@/lib/social/shared";
 
 export const runtime = "nodejs";
@@ -15,6 +16,7 @@ export async function POST(req: NextRequest) {
   try { body = await req.json(); } catch { return NextResponse.json({ error: "bad_request" }, { status: 400 }); }
   const accountId = String(body.accountId || "");
   if (!accountId) return NextResponse.json({ error: "missing_account" }, { status: 422 });
-  const ok = await socialEngine().disconnectAccount(accountId);
+  const tenant = await workspaceKey((body.wsid as string) ?? null);
+  const ok = !!tenant && await socialEngine().disconnectAccount(tenant, accountId);
   return NextResponse.json({ ok }, { status: ok ? 200 : 404 });
 }

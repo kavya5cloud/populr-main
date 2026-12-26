@@ -71,7 +71,7 @@ export class NeonAccountStore implements AccountStore {
     await ensureTables(this.sql);
     await this.sql`INSERT INTO social_accounts (id, tenant, platform, handle, external_id, status, token_expires_at, data, connected_at)
       VALUES (${a.id}, ${a.tenant}, ${a.platform}, ${a.handle}, ${a.externalId}, ${a.status}, ${a.tokenExpiresAt}, ${JSON.stringify(a)}::jsonb, ${a.connectedAt})
-      ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status, token_expires_at = EXCLUDED.token_expires_at, data = EXCLUDED.data`;
+      ON CONFLICT (id) DO UPDATE SET tenant = EXCLUDED.tenant, status = EXCLUDED.status, token_expires_at = EXCLUDED.token_expires_at, data = EXCLUDED.data`;
   }
   async get(id: string) { await ensureTables(this.sql); const r = (await this.sql`SELECT data FROM social_accounts WHERE id = ${id}`) as { data: ConnectedAccount }[]; return r[0]?.data ?? null; }
   async list(tenant: string) { await ensureTables(this.sql); const r = (await this.sql`SELECT data FROM social_accounts WHERE tenant = ${tenant} ORDER BY connected_at DESC`) as { data: ConnectedAccount }[]; return r.map((x) => x.data); }

@@ -27,10 +27,10 @@ export async function POST(req: NextRequest) {
   const platform = readPlatform(body.platform);
   const accountId = String(body.accountId || "");
   if (!platform || !accountId) return NextResponse.json({ error: "missing_fields", hint: "accountId + platform required" }, { status: 422 });
-  const tenant = await workspaceKey((body.wsid as string) ?? null);
-  if (!tenant) return noWorkspace();
   const content = readContent(body.content), assets = readAssets(body.assets);
   if (isEmptyPost(content, assets)) return NextResponse.json(EMPTY_POST, { status: 422 });
+  const tenant = await workspaceKey((body.wsid as string) ?? null);
+  if (!tenant) return noWorkspace();
 
   const job = await socialEngine().publishNow({
     tenant, accountId, platform, content, assets,
