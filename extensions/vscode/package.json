@@ -2,7 +2,7 @@
   "name": "populr-seo",
   "displayName": "Populr SEO",
   "description": "Find and fix your site's SEO in the editor. Reads your pages the way Google and AI assistants do, shows the file behind each problem, and has your editor's AI fix it. Free, no account.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "license": "MIT",
   "publisher": "populr",
   "pricing": "Free",
@@ -104,6 +104,17 @@
         "icon": "$(copy)"
       },
       {
+        "command": "populr.openPullRequest",
+        "title": "Open a pull request",
+        "category": "Populr",
+        "icon": "$(git-pull-request)"
+      },
+      {
+        "command": "populr.checkPullRequests",
+        "title": "Check every pull request",
+        "category": "Populr"
+      },
+      {
         "command": "populr.ignoreRule",
         "title": "Stop checking this",
         "category": "Populr"
@@ -172,6 +183,14 @@
         {
           "command": "populr.ignoreRule",
           "when": "false"
+        },
+        {
+          "command": "populr.openPullRequest",
+          "when": "workspaceFolderCount > 0"
+        },
+        {
+          "command": "populr.checkPullRequests",
+          "when": "workspaceFolderCount > 0"
         }
       ],
       "view/title": [
@@ -199,6 +218,16 @@
           "command": "populr.createLlmsTxt",
           "when": "view == populr.site && workspaceFolderCount > 0",
           "group": "2_more@2"
+        },
+        {
+          "command": "populr.openPullRequest",
+          "when": "view == populr.site && populr.checked && workspaceFolderCount > 0",
+          "group": "2_more@3"
+        },
+        {
+          "command": "populr.checkPullRequests",
+          "when": "view == populr.site && workspaceFolderCount > 0",
+          "group": "2_more@4"
         }
       ],
       "view/item/context": [

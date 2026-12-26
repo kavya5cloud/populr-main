@@ -16,6 +16,8 @@ export type PanelInput = {
   cspSource: string;
   /** Keeping it fixed is offered once there's nothing serious left. */
   offerKeep: boolean;
+  /** Problems fixed since the first check: enough to be worth a pull request. */
+  fixed?: number;
   /** Turns a picture's address into one the report can load, for a site read from its files. */
   asset?: (url: URL) => string | null;
 };
@@ -46,7 +48,7 @@ function shareImage(report: Report, page: PageFacts, asset: PanelInput["asset"])
   } catch { return null; }
 }
 
-export function panelHtml({ report, path, where, nonce, cspSource, offerKeep, asset }: PanelInput): string {
+export function panelHtml({ report, path, where, nonce, cspSource, offerKeep, fixed = 0, asset }: PanelInput): string {
   const page = report.pages.find((p) => p.path === path) ?? report.pages[0];
   const { page: own, site } = problemsFor(report, page.path);
   const g = googlePreview(page);
@@ -138,7 +140,8 @@ export function panelHtml({ report, path, where, nonce, cspSource, offerKeep, as
   <p class="dim">${report.pages.length} page${report.pages.length === 1 ? "" : "s"} read from ${esc(new URL(report.origin).host)}${report.unread ? `, ${report.unread} more not read` : ""}</p></div>
   <div class="do">
   ${report.pages.length > 1 ? `<select id="page" aria-label="Page">${report.pages.map((p) => `<option value="${esc(p.path)}"${p.path === page.path ? " selected" : ""}>${esc(p.path)}${count(p) ? ` (${count(p)})` : ""}</option>`).join("")}</select>` : ""}
-  ${report.problems.length ? `<button data-do="fixAll">Fix everything with AI</button>` : ""}
+  ${fixed ? `<button data-do="pull">Open a pull request (${fixed} fixed)</button>` : ""}
+  ${report.problems.length ? `<button${fixed ? ` class="quiet"` : ""} data-do="fixAll">Fix everything with AI</button>` : ""}
   <button class="quiet" data-do="recheck">Check again</button>
   </div>
 </header>

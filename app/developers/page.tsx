@@ -122,7 +122,7 @@ export default function Developers() {
         <section className="hm-part hm-wide dv-split">
           <div>
             <h2>Check your site for free</h2>
-            <p className="dv-lead">The Populr extension reads your site as Google and AI assistants do, shows the file behind each problem, and has your editor&apos;s own AI fix it. No account needed. Connect Populr later if you want new pages kept fixed too.</p>
+            <p className="dv-lead">The Populr extension reads your site as Google and AI assistants do, shows the file behind each problem, and has your editor&apos;s own AI fix it. Then it opens the pull request, and can check every one after that. No account needed. Connect Populr later if you want new pages kept fixed too.</p>
             <div className="dv-ext-cta">
               <a href={EXTENSION.cursor} target="_blank" rel="noopener" className="hm-btn">Get it for Cursor</a>
               <a href={EXTENSION.vscode} target="_blank" rel="noopener" className="hm-btn hm-btn-quiet">Get it for VS Code</a>

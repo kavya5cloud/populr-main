@@ -5,8 +5,11 @@ import {
   byRule, countOf, judge, readOne, readSite, RULES, SiteCheckError,
   type Getter, type PageFacts, type Problem, type Report, type Severity,
 } from "../../../lib/seo/site-check";
+import { compare } from "../../../lib/seo/compare";
+import { address, fileGetter, webGetter } from "../../../lib/seo/get-page";
 import { fixPrompt, llmsTxtFor } from "./fix";
 import { panelHtml } from "./panel";
+import { registerPull } from "./pull";
 import {
   fileFor, isWebProject, likelyPorts, locate, ownPorts, routesOf, SOURCE_EXCLUDE, SOURCE_GLOB, startCommand, wrappersOf,
   type Pkg, type Route,
@@ -19,7 +22,7 @@ import {
 // hands fixes to the editor's own AI. All of it happens on this machine: the only requests
 // made are to the site being checked.
 
-const UA = "PopulrSEO/1.2 (+https://www.trypopulr.in/developers)";
+const UA = "PopulrSEO/1.3 (+https://www.trypopulr.in/developers)";
 const FILES = "your HTML files";
 const SEVERITY: Record<Severity, { icon: string; color: string; title: string }> = {
   error: { icon: "error", color: "charts.red", title: "Fix first" },
@@ -28,7 +31,7 @@ const SEVERITY: Record<Severity, { icon: string; color: string; title: string }>
 };
 
 type Node =
-  | { kind: "summary" } | { kind: "clean" } | { kind: "keep" } | { kind: "pages" }
+  | { kind: "summary" } | { kind: "pull" } | { kind: "clean" } | { kind: "keep" } | { kind: "pages" }
   | { kind: "severity"; severity: Severity }
   | { kind: "rule"; severity: Severity; items: Problem[] }
   | { kind: "problem"; problem: Problem; alone: boolean }
@@ -54,6 +57,10 @@ export function registerSite(context: vscode.ExtensionContext, deps: SiteDeps) {
   let mapped = false;
   let places = new Map<Problem, Place>();
   let running = false;
+  // What the site was like before the fixes, and which files changed since: the pull request says both.
+  let before: Report | null = null;
+  const edited = new Set<string>();
+  const fixed = () => (before && report && report !== before ? compare(before, report).fixed.length : 0);
 
   const refresh = new vscode.EventEmitter<void>();
   const diagnostics = vscode.languages.createDiagnosticCollection("populr");
@@ -67,19 +74,7 @@ export function registerSite(context: vscode.ExtensionContext, deps: SiteDeps) {
 
   // ── Where the site is ──────────────────────────────────────────────────────────────
 
-  const fetcher = (timeoutMs: number): Getter => async (url) => {
-    // Node may try only one of localhost's two addresses; dev servers often listen on the other.
-    const tries = [url, ...(url.startsWith("http://localhost") ? [url.replace("//localhost", "//127.0.0.1")] : [])];
-    for (const u of tries) {
-      try {
-        const r = await fetch(u, { headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml,*/*;q=0.8" }, signal: AbortSignal.timeout(timeoutMs) });
-        const type = r.headers.get("content-type") ?? "";
-        if (Number(r.headers.get("content-length") ?? 0) > 8_000_000 || /^(image|video|audio|font)\//i.test(type)) { await r.body?.cancel(); return { url: r.url, status: r.status, text: "", type }; }
-        return { url: r.url, status: r.status, text: (await r.text()).slice(0, 4_000_000), type, robotsTag: r.headers.get("x-robots-tag") ?? "" };
-      } catch { /* try the next address */ }
-    }
-    return null;
-  };
+  const fetcher = (timeoutMs: number) => webGetter({ timeoutMs, agent: UA });
 
   const listening = (port: number) => new Promise<boolean>((done) => {
     let left = 2;
@@ -91,19 +86,6 @@ export function registerSite(context: vscode.ExtensionContext, deps: SiteDeps) {
       s.once("error", () => { s.destroy(); end(false); });
     }
   });
-
-  /** A project of plain HTML files needs no server: they are what's served. */
-  const fromFiles = (base: string): Getter => async (url) => {
-    const path = decodeURIComponent(new URL(url).pathname);
-    const clean = path.replace(/^\/+|\/+$/g, "");
-    if (clean.split("/").includes("..")) return null;
-    const tries = /\.[a-z0-9]+$/i.test(clean) ? [clean] : [clean ? `${clean}/index.html` : "index.html", ...(clean ? [`${clean}.html`] : [])];
-    for (const t of tries) {
-      const text = await readFile(base + t);
-      if (text !== null) return { url, status: 200, text, type: /\.html?$/i.test(t) ? "text/html" : "text/plain" };
-    }
-    return { url, status: 404, text: "", type: "text/html" };
-  };
 
   const loadProject = async (): Promise<Pkg[]> => {
     root = vscode.workspace.workspaceFolders?.[0]?.uri ?? null;
@@ -136,7 +118,7 @@ export function registerSite(context: vscode.ExtensionContext, deps: SiteDeps) {
     const web = pkgs.filter(isWebProject);
     if (!web.length) {
       const index = htmlHome();
-      if (index) return { get: fromFiles(index.replace(/index\.html$/, "")), start: "http://localhost/", local: true, label: FILES };
+      if (index) return { get: fileGetter(index.replace(/index\.html$/, ""), readFile), start: "http://localhost/", local: true, label: FILES };
     }
     const ports = likelyPorts(web.length ? web : pkgs);
     const open = (await Promise.all(ports.map(async (p) => ((await listening(p)) ? p : null)))).filter((p): p is number => p !== null);
@@ -246,6 +228,7 @@ export function registerSite(context: vscode.ExtensionContext, deps: SiteDeps) {
       mapped = !!root && (from.local ? !stranger : site.pages.length > 2 && known / site.pages.length >= 0.5);
       if (stranger) void vscode.window.showWarningMessage(`The pages on ${from.label} don't match this project's files. Is another site running there?`, "Check again").then((a) => a && vscode.commands.executeCommand("populr.checkSite"));
       const next = judge(site, { ignore: ignored() });
+      if (!before || before.origin !== next.origin || !edited.size) { before = next; edited.clear(); }
       shown = opts.path ?? worst(next);
       await settle(next);
       if (opts.reveal !== false) void vscode.commands.executeCommand("populr.site.focus").then(undefined, () => undefined);
@@ -303,7 +286,7 @@ export function registerSite(context: vscode.ExtensionContext, deps: SiteDeps) {
         const r = report;
         if (!n) {
           const groups = (["error", "warning", "tip"] as const).filter((s) => countOf(r, s)).map((severity): Node => ({ kind: "severity", severity }));
-          return [{ kind: "summary" }, ...(groups.length ? groups : [{ kind: "clean" } as Node]), { kind: "pages" }, ...(mapped ? [{ kind: "keep" } as Node] : [])];
+          return [{ kind: "summary" }, ...(mapped && fixed() ? [{ kind: "pull" } as Node] : []), ...(groups.length ? groups : [{ kind: "clean" } as Node]), { kind: "pages" }, ...(mapped ? [{ kind: "keep" } as Node] : [])];
         }
         if (n.kind === "severity") {
           return byRule(r.problems.filter((p) => p.severity === n.severity)).map((g): Node => (g.items.length === 1 ? { kind: "problem", problem: g.items[0], alone: true } : { kind: "rule", severity: g.severity, items: g.items }));
@@ -323,6 +306,15 @@ export function registerSite(context: vscode.ExtensionContext, deps: SiteDeps) {
             t.iconPath = new vscode.ThemeIcon("globe");
             t.command = { command: "populr.openReport", title: "Open the report" };
             t.tooltip = "Open the report";
+            return t;
+          }
+          case "pull": {
+            const n = fixed();
+            const t = make(`${n} fixed`);
+            t.description = "Open a pull request";
+            t.iconPath = new vscode.ThemeIcon("git-pull-request", new vscode.ThemeColor("charts.green"));
+            t.command = { command: "populr.openPullRequest", title: "Open a pull request" };
+            t.tooltip = "Puts the fixes on a branch, with a summary of what changed. You pick the files first.";
             return t;
           }
           case "clean": { const t = make("Nothing to fix"); t.iconPath = new vscode.ThemeIcon("pass", new vscode.ThemeColor("charts.green")); return t; }
@@ -393,7 +385,7 @@ export function registerSite(context: vscode.ExtensionContext, deps: SiteDeps) {
       const f = [base, decodeURIComponent(u.pathname).replace(/^\/+/, "")].filter(Boolean).join("/");
       return f.split("/").includes("..") ? null : view.asWebviewUri(uriOf(f)).toString();
     };
-    view.html = panelHtml({ report, path: shown, where, nonce, cspSource: view.cspSource, offerKeep: mapped && !countOf(report, "error"), asset });
+    view.html = panelHtml({ report, path: shown, where, nonce, cspSource: view.cspSource, offerKeep: mapped && !countOf(report, "error"), fixed: mapped ? fixed() : 0, asset });
   };
   const open = (path?: string) => {
     if (!report) return;
@@ -409,6 +401,7 @@ export function registerSite(context: vscode.ExtensionContext, deps: SiteDeps) {
       else if (m.do === "open" && p) void goTo(p);
       else if (m.do === "fixAll") void fix(report?.problems ?? []);
       else if (m.do === "recheck") void vscode.commands.executeCommand("populr.recheck");
+      else if (m.do === "pull") void vscode.commands.executeCommand("populr.openPullRequest");
       else if (m.do === "keep") void vscode.commands.executeCommand("populr.turnOn");
     }, null, context.subscriptions);
     draw();
@@ -442,6 +435,12 @@ export function registerSite(context: vscode.ExtensionContext, deps: SiteDeps) {
       await settle(judge({ origin: r.origin, local: r.local, unread: r.unread, files: { ...r.files, robots, llms: llms !== null }, pages: r.pages.map((p) => fresh.get(p.path) ?? p) }, { ignore: ignored() }));
     } finally { running = false; if (touched.size) schedule(); }
   };
+  /** Reads whatever was saved a moment ago, so a pull request describes the site as it is now. */
+  const settled = async () => {
+    await new Promise((r) => setTimeout(r, 500)); // the file watcher is a beat behind a save
+    for (let i = 0; running && i < 300; i++) await new Promise((r) => setTimeout(r, 100));
+    if (touched.size) { clearTimeout(timer); await again(); }
+  };
   const schedule = () => { clearTimeout(timer); timer = setTimeout(() => void again(), 900); };
   const watcher = vscode.workspace.createFileSystemWatcher("**/*.{tsx,jsx,ts,js,mdx,md,astro,svelte,vue,html,txt}");
   const note = (u: vscode.Uri) => {
@@ -452,6 +451,7 @@ export function registerSite(context: vscode.ExtensionContext, deps: SiteDeps) {
     if (/(^|\/)(node_modules|\.next|\.nuxt|\.output|\.svelte-kit|\.astro|\.git|dist|build|out|coverage|tests?|__tests__)\//.test(f) || /next-env\.d\.ts$|\.(test|spec)\./.test(f)) return;
     if (!files.includes(f)) { files.push(f); routes = routesOf(files, roots); }
     touched.add(f);
+    edited.add(f);
     schedule();
   };
   context.subscriptions.push(watcher, watcher.onDidChange(note), watcher.onDidCreate(note), { dispose: () => clearTimeout(timer) });
@@ -534,6 +534,16 @@ export function registerSite(context: vscode.ExtensionContext, deps: SiteDeps) {
     void vscode.window.showInformationMessage(`Populr won't check this again: ${RULES[rule as keyof typeof RULES]?.label ?? rule}. It's in the setting “populr.ignore”.`);
   });
 
+  registerPull(context, {
+    progress: async () => {
+      if (!report || !mapped) return null;
+      await settled();
+      return before && report && root ? { before, after: report, edited, root } : null;
+    },
+    opened: () => { before = report; edited.clear(); refresh.fire(); draw(); },
+    project: async () => { const pkgs = await loadProject(); return root ? { root, pkgs, files } : null; },
+  });
+
   return {
     report: () => report,
     servedFrom,
@@ -551,15 +561,4 @@ export function registerSite(context: vscode.ExtensionContext, deps: SiteDeps) {
       return { text: llmsTxtFor(r, origin), missing: r.pages.filter((p) => p.status < 400 && !p.description && !p.noindex && !p.redirectedTo).length };
     },
   };
-}
-
-/** "example.com/about" → "https://example.com/about". Null if it isn't an address. */
-export function address(raw: string): string | null {
-  const s = raw.trim();
-  if (!s || /\s/.test(s)) return null;
-  const local = /^(https?:\/\/)?(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(s);
-  try {
-    const u = new URL(/^https?:\/\//i.test(s) ? s : `${local ? "http" : "https"}://${s}`);
-    return local || /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(u.hostname) ? u.toString() : null;
-  } catch { return null; }
 }

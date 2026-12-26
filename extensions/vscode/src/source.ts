@@ -14,6 +14,8 @@ export type Route = { file: string; pattern: RegExp; dynamic: number; example: s
 
 /** Files worth asking the editor for: anything that could be a page, a layout or a head. */
 export const SOURCE_GLOB = "**/*.{tsx,jsx,ts,js,mdx,md,astro,svelte,vue,html}";
+/** Files a site is made of, for telling its changes from other work. */
+export const SOURCE_FILE = /\.(tsx|jsx|ts|js|mdx?|astro|svelte|vue|html|txt|xml)$/;
 export const SOURCE_EXCLUDE = "**/{node_modules,.next,.nuxt,.output,.svelte-kit,.astro,.git,dist,build,out,coverage,vendor,.vercel,.netlify}/**";
 
 const esc = (s: string) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
@@ -243,7 +245,7 @@ export async function locate(p: Problem, routes: Route[], files: string[], read:
 
 // ── The site on this machine ──────────────────────────────────────────────────────────
 
-export type Pkg = { scripts?: Record<string, string>; dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
+export type Pkg = { packageManager?: string; devEngines?: { packageManager?: unknown }; scripts?: Record<string, string>; dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
 
 const DEFAULT_PORT: [RegExp, number][] = [
   [/^next$/, 3000], [/^nuxt$/, 3000], [/^astro$/, 4321], [/^gatsby$/, 8000], [/^@11ty\/eleventy$/, 8080],

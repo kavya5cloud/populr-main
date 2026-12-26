@@ -107,7 +107,7 @@ export function activate(context: vscode.ExtensionContext) {
     provideMcpServerDefinitions: async () => {
       const [url, key] = [serverUrl(), await getKey()];
       if (!url || !HttpDefinition) return [];
-      return [new HttpDefinition(LABEL, vscode.Uri.parse(url), key ? { Authorization: `Bearer ${key}` } : {}, key ? "1.2.0-key" : "1.2.0-signin")];
+      return [new HttpDefinition(LABEL, vscode.Uri.parse(url), key ? { Authorization: `Bearer ${key}` } : {}, key ? "1.3.0-key" : "1.3.0-signin")];
     },
     // Read the key again when VS Code starts the server, so a replaced (or removed) key counts.
     resolveMcpServerDefinition: async (server) => {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- **Open a pull request** with your fixes. Pick the files, and Populr makes the branch and writes the summary: what was fixed, what's new, and every title and description before and after. Works with GitHub and GitLab. Unfinished work and files with secrets stay out of it.
+- **Check every pull request** adds a free check to your GitHub project. It compares each pull request with the live site and comments when a change would hurt your SEO.
+- The side bar and the report show how much has been fixed since the first check.
+
 ## 1.2.0
 
 - **Check your whole site from the side bar, with no account.** Populr reads the pages your own server sends, the way Google and AI assistants do, and shows what to fix, most serious first. It checks any live website too, and plain HTML sites without a server.

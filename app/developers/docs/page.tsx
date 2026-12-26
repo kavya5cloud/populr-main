@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 };
 
 const SECTIONS = [
-  ["overview", "Overview"], ["quickstart", "Quickstart"], ["connect", "Connect your editor"], ["vscode", "VS Code & Cursor extension"],
+  ["overview", "Overview"], ["quickstart", "Quickstart"], ["connect", "Connect your editor"], ["vscode", "VS Code & Cursor extension"], ["pull-requests", "Pull requests"],
   ["workflow", "The workflow"], ["tools", "Tools reference"], ["keys", "Access keys & security"], ["limits", "Limits"],
   ["troubleshooting", "Troubleshooting"], ["protocol", "Protocol details"],
 ] as const;
@@ -95,6 +95,7 @@ export default function Docs() {
               <li><b>Populr: Check one page</b> — a single page, with how it looks on Google and when it&apos;s shared.</li>
               <li><b>Populr: Open the report</b> and <b>Populr: Check again</b> — the last check, page by page, and a fresh one.</li>
               <li><b>Populr: Fix with AI</b> — hands the problems to your editor&apos;s agent. <b>Populr: Copy fix instructions</b> does the same for any other agent.</li>
+              <li><b>Populr: Open a pull request</b> and <b>Populr: Check every pull request</b> — see <a href="#pull-requests">Pull requests</a>. No account.</li>
               <li><b>Populr: Stop checking this</b> — on a problem you don&apos;t mind. It&apos;s kept in the project&apos;s <code>populr.ignore</code> setting.</li>
               <li><b>Populr: Turn on</b> — your agent sets the site up in code, and Populr keeps it fixed after you deploy. Needs an account.</li>
               <li><b>Populr: Show SEO status</b> — what&apos;s approved and waiting.</li>
@@ -102,6 +103,27 @@ export default function Docs() {
               <li><b>Populr: Create llms.txt</b> — writes it from your pages&apos; own titles and descriptions to your site&apos;s <code>public/</code> folder (or <code>static/</code>, for SvelteKit and Hugo). No account.</li>
               <li><b>Populr: Disconnect</b> — forgets the key. A sign-in belongs to the editor: end it by disconnecting the app on <a href="/app/keys">the keys page</a>.</li>
             </ul>
+          </section>
+
+          <section id="pull-requests">
+            <h2>Pull requests</h2>
+            <p>Both parts are free and need no account.</p>
+            <h3>Open one with your fixes</h3>
+            <ol>
+              <li>Check your site in the extension and fix something, with AI or by hand.</li>
+              <li>Choose <b>Open a pull request</b> at the top of the list. The files you changed are ticked. Anything else you were working on is listed, not ticked, and files that usually hold secrets are never offered.</li>
+              <li>Look it over in the browser first, or have it created straight away. The summary lists what was fixed and each title and description, before and after.</li>
+            </ol>
+            <p>It uses the Git sign-in your editor already has. It works with GitHub and GitLab. Anywhere else, it pushes the branch for you.</p>
+            <h3>Check every pull request</h3>
+            <p>Run <b>Populr: Check every pull request</b>. It adds one file, <code>.github/workflows/populr-seo.yml</code>, to your project. After that, each pull request&apos;s version of the site is read the way Google and AI assistants read it and compared with your live site. If the change would hurt your SEO, a comment says what, on which page and in which file. There&apos;s one comment, kept up to date.</p>
+            <ul>
+              <li><b>On Vercel or Netlify</b> — it reads the preview once it&apos;s up. The file has to be on your main branch first.</li>
+              <li><b>Anywhere else</b> — it builds and starts your site on GitHub, or reads your HTML files.</li>
+              <li><b>Your previews ask for a password on Vercel</b> — turn on Protection Bypass for Automation there, save its secret in GitHub as <code>VERCEL_AUTOMATION_BYPASS_SECRET</code>, and uncomment the two lines in the file.</li>
+              <li><b>You want it to block merging</b> — add <code>fail-on: error</code>, or <code>fail-on: warning</code> to be stricter. By default it only comments.</li>
+            </ul>
+            <p>It runs in your own GitHub Actions. Nothing is sent to Populr.</p>
           </section>
 
           <section id="workflow">

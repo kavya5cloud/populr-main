@@ -14,6 +14,14 @@ See your site the way Google and AI assistants see it, and fix what's wrong with
 
 Problems clear by themselves as the files are saved.
 
+## From fixed to merged
+
+When something's fixed, **Open a pull request** appears at the top of the list. Pick the files, and Populr puts them on a new branch and opens the pull request, with a summary of what was fixed and each title and description before and after. Other work you haven't finished stays out of it. You can look it over in the browser before it's created.
+
+It works with GitHub and GitLab, and uses the Git sign-in your editor already has.
+
+**Check every pull request** adds a free check to your GitHub project. It reads each pull request's version of the site, compares it with the live one, and comments when a change would hurt your SEO, naming the file. It runs in your own GitHub Actions and needs no account or key.
+
 ## Why it's different
 
 Most SEO linters read one source file and guess. A title built from a layout, a template or a CMS isn't in the source, so they miss real problems and flag pages that are fine.
@@ -48,6 +56,8 @@ It runs in VS Code, Cursor and other editors based on VS Code. **Fix with AI** u
 | **Populr: Open the report** | The last check, page by page |
 | **Populr: Fix with AI** | Hands the problems to your editor's agent |
 | **Populr: Copy fix instructions** | The same instructions, for any other agent |
+| **Populr: Open a pull request** | The fixes on a branch, with a summary of what changed |
+| **Populr: Check every pull request** | Adds the check to your GitHub project |
 | **Populr: Create llms.txt** | A map of your site for AI assistants, in your pages' own words |
 
 Settings: `populr.maxPages` (40), `populr.recheckOnSave` (on), and `populr.ignore` for checks you don't want.
@@ -66,6 +76,8 @@ It also connects Populr's tools to your agent. There's no key to copy and no `mc
 ## Privacy and security
 
 - The check makes no requests to Populr and sends no usage data.
+- Nothing is committed or pushed until you've picked the files and chosen how to open the pull request. Files that usually hold secrets, like `.env`, are never offered.
+- If you choose **Create it now**, your editor asks you to sign in to GitHub. That sign-in is only ever sent to GitHub.
 - A terminal command runs only if you choose **Start it**, and never in a folder you haven't trusted.
 - A key is kept in the editor's secret storage and sent only to Populr, over HTTPS. A project's settings can't change where it goes.
 - Signing in uses standard MCP authorization (OAuth 2.1 with PKCE). End it any time on [the keys page](https://www.trypopulr.in/app/keys).

@@ -1,0 +1,46 @@
+name: Populr SEO check
+description: Reads each pull request's version of your site the way Google and AI assistants do, and comments when a change would hurt its SEO. No account or key.
+author: Populr
+branding:
+  icon: search
+  color: green
+
+inputs:
+  url:
+    description: The address to read. Found by itself when Vercel or Netlify says a preview is up.
+  live:
+    description: The live site to compare with. Found by itself from the pages' canonical addresses. "none" turns comparing off.
+  start:
+    description: A command that starts the built site, such as "npm start". Use with url.
+  folder:
+    description: For a site of plain HTML files, the folder they're in. Nothing needs to run.
+  max-pages:
+    description: The most pages to read.
+    default: "30"
+  ignore:
+    description: Checks to leave out, separated by commas, such as "llms-missing, h1-many".
+  fail-on:
+    description: When to fail the check. "never", "error" for new serious problems, or "warning" for any new problem that isn't a small improvement.
+    default: never
+  comment:
+    description: Leave a comment on the pull request.
+    default: "true"
+  vercel-bypass:
+    description: Vercel's Protection Bypass for Automation secret, if previews ask for a password.
+  token:
+    description: The token that leaves the comment.
+    default: ${{ github.token }}
+
+outputs:
+  added:
+    description: How many new problems the change adds, not counting small improvements.
+  fixed:
+    description: How many problems the change fixes.
+  passed:
+    description: How many checks pass.
+  run:
+    description: How many checks were run.
+
+runs:
+  using: node24
+  main: dist/index.js
