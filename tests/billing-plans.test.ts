@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { AI_ACTIONS, ANON_AI_ACTIONS, ANON_IP_PER_DAY, FREE_AI_ACTIONS, PRICE, trialDaysFor, TRIAL_CUTOVER, TRIAL_DAYS, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
+import { AI_ACTIONS, ANON_AI_ACTIONS, ANON_IP_PER_DAY, VISITOR_SAMPLES_PER_NETWORK, FREE_AI_ACTIONS, PRICE, trialDaysFor, TRIAL_CUTOVER, TRIAL_DAYS, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
 import { NeonUsageRepo } from "@/lib/billing/usage-store";
 import { noticeDue, noticeEmail } from "@/lib/billing/notices";
 import { autoFixNewPage } from "@/lib/seo/autopilot-auto";
@@ -50,7 +50,7 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
-const { aiGate, giveBack, backgroundAllowed, checkAccount, checkTool, checkVisitor, monthOf, nextReset, planFor } = await import("@/lib/billing/meter");
+const { aiGate, giveBack, backgroundAllowed, checkAccount, checkTool, checkSample, checkVisitor, monthOf, nextReset, planFor } = await import("@/lib/billing/meter");
 
 const NOW = Date.UTC(2026, 10, 20);
 const USER = "u1";
@@ -228,6 +228,34 @@ describe("a visitor with no account", () => {
 
   it("gets nothing that costs real money", async () => {
     expect(await checkVisitor(headers(), { paidOnly: true }, NOW)).toMatchObject({ error: "sign_in_required" });
+  });
+});
+
+describe("the one thing written for someone with no account", () => {
+  // Whether paid limits are on or not: the door this leads to is a free account, and it opens.
+  it.each(["on", ""])("is one, then the account (BILLING_ENFORCE=%j)", async (on) => {
+    vi.stubEnv("BILLING_ENFORCE", on);
+    expect(await checkSample(headers(), {}, NOW)).toBeNull();
+    const no = await checkSample(headers(), {}, NOW);
+    expect(no).toMatchObject({ status: 401, error: "sign_in_required" });
+    expect(no!.hint).toMatch(/free account/);
+  });
+  it("is given back when nothing came of it", async () => {
+    const counted: { subject: string; period: string; n: number }[] = [];
+    await checkSample(headers(), { counted }, NOW);
+    for (const c of counted) state.usage.set(`${c.subject}|${c.period}`, 0);
+    expect(counted).toHaveLength(2);
+    expect(await checkSample(headers(), {}, NOW)).toBeNull();
+  });
+  it("isn't used up for a whole network by one person pressing the button", async () => {
+    for (let i = 0; i < VISITOR_SAMPLES_PER_NETWORK * 2; i++) await checkSample(headers(), {}, NOW);
+    state.cookies.clear();
+    expect(await checkSample(headers(), {}, NOW)).toBeNull();
+  });
+  it("can't be had forever by clearing cookies", async () => {
+    let no = null;
+    for (let i = 0; i <= VISITOR_SAMPLES_PER_NETWORK; i++) { state.cookies.clear(); no = await checkSample(headers(), {}, NOW); }
+    expect(no).toMatchObject({ error: "sign_in_required" });
   });
 });
 

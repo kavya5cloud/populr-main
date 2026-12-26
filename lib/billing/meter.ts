@@ -7,7 +7,7 @@ import { requestKey } from "@/lib/throttle";
 import type { Access } from "./access";
 import { accessForUser } from "./gate";
 import { billingConfig, tierOf, yearlyOffered } from "./polar";
-import { AI_ACTIONS, ANON_AI_ACTIONS, ANON_IP_PER_DAY, FREE_AI_ACTIONS, PRICE, PRO_PLAN } from "./plans";
+import { AI_ACTIONS, ANON_AI_ACTIONS, ANON_IP_PER_DAY, FREE_AI_ACTIONS, PRICE, PRO_PLAN, VISITOR_SAMPLES, VISITOR_SAMPLES_PER_NETWORK } from "./plans";
 import { subscriptionRepo } from "./store";
 import { packFor, proPlanOffered, ugcPlanFor } from "./ugc";
 import { usageRepo } from "./usage-store";
@@ -22,7 +22,8 @@ import { usageRepo } from "./usage-store";
 //
 //   Refuse someone who hasn't paid while BILLING_ENFORCE is off. It stays off until a real
 //   payment has gone through production, because a limit whose Subscribe button is broken is a
-//   locked door. Someone on a paid plan got through that door, so their limit always holds.
+//   locked door. Someone on a paid plan got through that door, so their limit always holds. So
+//   does the one sample a visitor gets: the door it leads to is a free account, and that opens.
 //
 //   Fail closed. Same rule as lib/billing/gate.ts: if the database is unreachable we cannot
 //   prove anyone is over a limit, and our outage should not be the customer's.
@@ -56,6 +57,8 @@ export type GateOpts = {
   ugc?: boolean;
   /** The site this action reads, on routes that name one. The free plan covers one site. */
   siteUrl?: string | null;
+  /** Something a visitor may have once, to see what an account would give them. */
+  sample?: boolean;
   /** Filled in with what was counted, so it can be given back. */
   counted?: Counted[];
 };
@@ -85,6 +88,7 @@ const subscribe = () => `Subscribe for $${PRICE.monthly} a month${yearlyOffered(
 
 const REFUSE = {
   signIn: (): Refusal => ({ status: 401, error: "sign_in_required", hint: "Create a free account to keep going. Your analysis carries over." }),
+  sample: (): Refusal => ({ status: 401, error: "sign_in_required", hint: "That was your free one. Create a free account and Populr writes the rest." }),
   paid: (): Refusal => ({ status: 402, error: "plan_required", hint: `This isn't part of the free plan. ${subscribe()}` }),
   limit: (): Refusal => ({ status: 402, error: "free_limit", hint: `You've used this month's ${FREE_AI_ACTIONS} free AI actions. ${subscribe()}` }),
   trial: (): Refusal => ({ status: 402, error: "free_limit", hint: `You've used the ${AI_ACTIONS.trial} AI actions in your free trial. ${subscribe()}` }),
@@ -178,6 +182,19 @@ export async function checkVisitor(headers: Headers, opts: GateOpts = {}, now: n
 }
 
 /**
+ * A visitor's one sample. The browser is asked first, so somebody pressing the button again and
+ * again uses up their own turn and not the turns of everyone behind the same address.
+ */
+export async function checkSample(headers: Headers, opts: GateOpts = {}, now: number = Date.now()): Promise<Refusal | null> {
+  try {
+    if (!await counts(`try:${hashed(await browserId())}`, monthOf(now), VISITOR_SAMPLES, opts)) return REFUSE.sample();
+    return await counts(`tryip:${hashed(requestKey(headers))}`, dayOf(now), VISITOR_SAMPLES_PER_NETWORK, opts) ? null : REFUSE.sample();
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The gate, in the shape an API route needs. Null means carry on.
  *
  * With no database there are no accounts and nothing to count against: the local demo stands.
@@ -186,7 +203,8 @@ export async function aiGate(req: { headers: Headers }, opts: GateOpts = {}): Pr
   if (!db()) return null;
   const session = await getSession();
   const counted: Counted[] = [];
-  const refused = session ? await checkAccount(session.userId, { ...opts, counted }) : await checkVisitor(req.headers, opts);
+  const refused = session ? await checkAccount(session.userId, { ...opts, counted })
+    : opts.sample ? await checkSample(req.headers, { ...opts, counted }) : await checkVisitor(req.headers, opts);
   if (!refused) { charged.set(req, counted); return null; }
   // `hint` is what the dashboard reads and `message` what the studio reads.
   return NextResponse.json({ error: refused.error, hint: refused.hint, message: refused.hint }, { status: refused.status });

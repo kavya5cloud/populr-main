@@ -5,6 +5,7 @@ import { classify, serializeTouch, SOURCE_COOKIE, SOURCE_MAX_AGE } from "@/lib/g
 
 // Notes, once, the channel that brought a visitor — a utm_source or the referring site, and
 // the kind of page they landed on. First touch only: a cookie already set is left alone.
+// The visit is then counted, as one more for that channel.
 // No identifier goes in it (see lib/growth/attribution.ts).
 
 export default function Attribution() {
@@ -21,6 +22,7 @@ export default function Attribution() {
       });
       if (!touch) return;
       document.cookie = `${SOURCE_COOKIE}=${serializeTouch(touch)}; Path=/; Max-Age=${SOURCE_MAX_AGE}; SameSite=Lax${u.protocol === "https:" ? "; Secure" : ""}`;
+      fetch("/api/growth/visit", { method: "POST", keepalive: true }).catch(() => {});
     } catch { /* cookies blocked: the signup still counts, as "unknown" */ }
   }, []);
   return null;

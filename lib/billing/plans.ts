@@ -99,3 +99,11 @@ export const ANON_AI_ACTIONS = 8;
  * the per-browser limit because Indian mobile networks put many people behind one address.
  */
 export const ANON_IP_PER_DAY = 40;
+
+/**
+ * What a visitor may have written before making an account. One: enough to see that the writing
+ * is good, and the moment there is something worth keeping.
+ */
+export const VISITOR_SAMPLES = 1;
+/** The same, per network per day. Roomy, for the reason above. */
+export const VISITOR_SAMPLES_PER_NETWORK = 30;

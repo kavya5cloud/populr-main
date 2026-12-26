@@ -7,11 +7,12 @@ import { FREE_TOOLS, toolPath } from "@/lib/tools/catalog";
 // Read top to bottom: where we are, the pace, then what's working. Every post gets its own
 // tagged link from the builder at the bottom, so its signups show up under its name.
 
-type Row = { signups: number; checks: number };
+type Row = { visits: number; checks: number; drafts: number; signups: number };
 type Data = {
   days: number; goal: number; real: number;
   accounts: { total: number; testLike: number; last7: number; last14: number; daily: { day: string; n: number }[] } | null;
   pace: { perDay: number; daysToGoal: number | null };
+  steps: Row;
   bySource: (Row & { source: string })[];
   byCampaign: (Row & { source: string; campaign: string })[];
   byLanding: (Row & { landing: string })[];
@@ -27,7 +28,9 @@ const PAGES: [string, string][] = [
   ["/developers", "For developers (editor extension)"],
 ];
 const slug = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
-const rate = (r: Row) => (r.checks ? `${Math.round((r.signups / r.checks) * 100)}%` : "—");
+const STEPS: [keyof Row, string][] = [["visits", "Visited"], ["checks", "Gave their site"], ["drafts", "Had something written"], ["signups", "Signed up"]];
+const Heads = () => <>{STEPS.map(([k, l]) => <th key={k}>{l}</th>)}</>;
+const Cells = ({ r }: { r: Row }) => <>{STEPS.map(([k]) => <td key={k}>{r[k]}</td>)}</>;
 
 export default function Growth() {
   const [days, setDays] = useState(30);
@@ -106,13 +109,22 @@ export default function Growth() {
               )}
             </section>
 
+            <section className="mu-card">
+              <h2>Where people stop</h2>
+              <div className="gr-scroll"><table className="mu-table">
+                <thead><tr><Heads /></tr></thead>
+                <tbody><tr><Cells r={data.steps} /></tr></tbody>
+              </table></div>
+              <p className="mu-foot">Visits, and things written before signing up, are counted from 26 December 2026.</p>
+            </section>
+
             <div className="mu-two">
               <section className="mu-card">
                 <h2>Channels</h2>
                 {data.bySource.length === 0 ? <p className="mu-empty">Nothing counted yet. Signups, and people who tried their site, show here from now on.</p> : (
                   <div className="gr-scroll"><table className="mu-table">
-                    <thead><tr><th>Channel</th><th>Signups</th><th>Tried their site</th><th>Tried → signup</th></tr></thead>
-                    <tbody>{data.bySource.map((r) => <tr key={r.source}><td><code>{r.source}</code></td><td>{r.signups}</td><td>{r.checks}</td><td>{rate(r)}</td></tr>)}</tbody>
+                    <thead><tr><th>Channel</th><Heads /></tr></thead>
+                    <tbody>{data.bySource.map((r) => <tr key={r.source}><td><code>{r.source}</code></td><Cells r={r} /></tr>)}</tbody>
                   </table></div>
                 )}
               </section>
@@ -120,8 +132,8 @@ export default function Growth() {
                 <h2>Landing pages</h2>
                 {data.byLanding.length === 0 ? <p className="mu-empty">Nothing counted yet.</p> : (
                   <div className="gr-scroll"><table className="mu-table">
-                    <thead><tr><th>First page</th><th>Signups</th><th>Tried their site</th></tr></thead>
-                    <tbody>{data.byLanding.map((r) => <tr key={r.landing}><td><code>{r.landing}</code></td><td>{r.signups}</td><td>{r.checks}</td></tr>)}</tbody>
+                    <thead><tr><th>First page</th><Heads /></tr></thead>
+                    <tbody>{data.byLanding.map((r) => <tr key={r.landing}><td><code>{r.landing}</code></td><Cells r={r} /></tr>)}</tbody>
                   </table></div>
                 )}
               </section>
@@ -131,8 +143,8 @@ export default function Growth() {
               <h2>Posts</h2>
               {data.byCampaign.length === 0 ? <p className="mu-empty">No tagged links used yet. Make one below for each post.</p> : (
                 <div className="gr-scroll"><table className="mu-table">
-                  <thead><tr><th>Post</th><th>Channel</th><th>Signups</th><th>Tried their site</th><th>Tried → signup</th></tr></thead>
-                  <tbody>{data.byCampaign.map((r) => <tr key={`${r.source}/${r.campaign}`}><td><code>{r.campaign}</code></td><td>{r.source}</td><td>{r.signups}</td><td>{r.checks}</td><td>{rate(r)}</td></tr>)}</tbody>
+                  <thead><tr><th>Post</th><th>Channel</th><Heads /></tr></thead>
+                  <tbody>{data.byCampaign.map((r) => <tr key={`${r.source}/${r.campaign}`}><td><code>{r.campaign}</code></td><td>{r.source}</td><Cells r={r} /></tr>)}</tbody>
                 </table></div>
               )}
             </section>

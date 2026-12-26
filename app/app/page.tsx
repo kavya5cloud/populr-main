@@ -23,6 +23,7 @@ import { AIProcessing } from "@/app/components/ai-processing";
 import { extractJson, LlmJsonError } from "@/lib/llm-json";
 import { isContentEnginePath, SHOW_CONTENT_ENGINE } from "@/lib/flags";
 import Icon from "@/app/components/Icon";
+import FirstLook from "./_components/FirstLook";
 import Today, { SiteScore } from "./_components/Today";
 import Prose from "./_components/Prose";
 import ReadBack from "./_components/ReadBack";
@@ -37,7 +38,7 @@ import { SOURCES, SOURCE_LABEL, canonicalSource, type SourceType } from "./_lib/
 import { arrivalFor } from "./_lib/arrival";
 import { logRecBatch, logRecEvent } from "./_lib/telemetry";
 import { trialSnapshot } from "./_lib/trial";
-import { PRICE } from "@/lib/billing/plans";
+import { PRICE, TRIAL_DAYS } from "@/lib/billing/plans";
 import type { PlanSnapshot } from "@/lib/billing/meter";
 import { AGENTS, DOCS, normalizeProfile, realCompetitors } from "./_lib/catalog";
 import { Chart } from "./_components/Chart";
@@ -49,6 +50,14 @@ import { DEFAULT_NEXT, safeNext } from "@/lib/auth-next";
 /* ---------- component ---------- */
 /** Where the user was heading before we asked them to sign in / paste their site. */
 const NEXT_KEY = "populr:next";
+/** The job a visitor pressed when they were asked for an account. It is written once they have one. */
+const JOB_KEY = "populr:job";
+/** By title too: ids repeat from one business to the next, and they may log in to another one. */
+const jobKey = (j: Job) => `${j.id}|${j.title}`;
+/** Set while this browser has a plan and no account, so coming back doesn't flash the dashboard. */
+const LOOK_KEY = "populr:look";
+/** They have had their free one. The server decides; this only saves them a wait to be told. */
+const TRIED_KEY = "populr:tried";
 
 /**
  * Only internal product paths. A `next` value arrives from the URL, so it is untrusted:
@@ -123,6 +132,8 @@ export default function AppPage() {
   const [payment, setPayment] = useState<"waiting" | "late" | "done" | null>(null);
   const [planStripHidden, setPlanStripHidden] = useState(false);
   const [authReady, setAuthReady] = useState(false);
+  const [wasLooking, setWasLooking] = useState(false);
+  const [tried, setTried] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [mtab, setMtab] = useState<"company" | "analytics" | "agents" | "chat">("agents");
   const [gsc, setGsc] = useState<{ configured: boolean; connected: boolean; sites: string[] }>({ configured: false, connected: false, sites: [] });
@@ -206,6 +217,7 @@ export default function AppPage() {
     };
 
     const local = loadLocal();
+    try { setWasLooking(localStorage.getItem(LOOK_KEY) === "1"); setTried(localStorage.getItem(TRIED_KEY) === "1"); } catch { /* private mode */ }
     if (local?.profile) apply(local);
     // Someone sent here by the home page sees their dashboard taking shape, not a second form
     // asking for the address they just typed.
@@ -288,7 +300,7 @@ export default function AppPage() {
   // date. A visitor who has had their free look is asked to sign up, not shown an error.
   useEffect(() => {
     const onRefused = (e: Event) => {
-      if ((e as CustomEvent<string>).detail === "sign_in_required") setAuthOpen(true);
+      if ((e as CustomEvent<string>).detail === "sign_in_required") { setAuthStart({ mode: "signup" }); setAuthOpen(true); }
       loadMe().catch(() => {});
     };
     window.addEventListener(PLAN_REFUSED, onRefused);
@@ -333,8 +345,12 @@ export default function AppPage() {
     location.reload();
   }
 
-  // Sign-in is required to use the app once accounts are enabled.
-  const mustSignIn = authReady && accountsEnabled && !authUser && entered;
+  // Their plan is made and they have no account. They see all of it, and get one thing written.
+  const looking = authReady && accountsEnabled && !authUser && entered;
+  useEffect(() => {
+    if (!authReady) return;
+    try { if (looking) localStorage.setItem(LOOK_KEY, "1"); else localStorage.removeItem(LOOK_KEY); } catch { /* private mode */ }
+  }, [authReady, looking]);
 
   // Once the workspace is genuinely usable — signed in where required, and a profile
   // exists — resume whatever the user originally clicked. Nothing is lost to the detour.
@@ -580,6 +596,7 @@ export default function AppPage() {
   async function doJob(job: Job) {
     // The studio makes the video: words on a page are not what that job asked for.
     if (job.agent === "ugc" && SHOW_CONTENT_ENGINE) { window.location.href = `/studio/ugc?idea=${encodeURIComponent(job.title)}`; return; }
+    if (looking && tried) { join(job); return; }
     setBusyItem(job.id);
     setDoc({ title: job.title, body: "", loading: true });
     try {
@@ -588,13 +605,34 @@ export default function AppPage() {
       setDemo(false);
       const fix = job.agent === "seo" || job.agent === "geo";
       const recId = recIds[`${job.agent}:${(board?.jobs ?? []).filter((j) => j.agent === job.agent).findIndex((j) => j.id === job.id)}`];
+      if (looking) { setTried(true); try { localStorage.setItem(TRIED_KEY, "1"); } catch { /* private mode */ } }
       if (!fix) setDrafts((d) => [...d, { id: `${job.id}:${Date.now()}`, jobId: job.id, title: job.title, channel: job.agent, body: work.text, approved: false, recId, confirm: work.confirm }]);
       logRecEvent(recId, "drafted", { title: job.title, body: work.text, channel: job.agent });
     } catch (e) {
-      showToast(aiErrorText(e).slice(0, 160));
       setDoc(null);   // the panel opened optimistically; take it away rather than leave it spinning
+      if ((e as AiError)?.code === "sign_in_required") { setTried(true); join(job); }
+      else showToast(aiErrorText(e).slice(0, 160));
     } finally { setBusyItem(""); }
   }
+
+  /** Ask for an account, and remember what they wanted done so it can be done when they have one. */
+  function join(job?: Job) {
+    if (job) { try { sessionStorage.setItem(JOB_KEY, jobKey(job)); } catch { /* private mode */ } }
+    setDoc(null);
+    openAuth("signup");
+  }
+
+  // They have the account now. Do the thing they asked for, once.
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current || !settled || !authUser || !board) return;
+    resumed.current = true;
+    let key: string | null = null;
+    try { key = sessionStorage.getItem(JOB_KEY); sessionStorage.removeItem(JOB_KEY); } catch { /* private mode */ }
+    const job = key ? board.jobs.find((j) => jobKey(j) === key) : undefined;
+    if (job) void doJob(job);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settled, authUser, board]);
 
   /* ---- docs ---- */
   async function openDoc(id: string, name: string) {
@@ -997,6 +1035,75 @@ export default function AppPage() {
     );
   }
 
+  /** Drafts are saved. A fix is something to paste, and isn't. */
+  const kept = Boolean(doc && drafts.some((d) => d.title === doc.title));
+  /** What was just written, read or fixed. The same panel with an account or without one. */
+  const docPanel = doc && (
+    <div className="docwrap" onClick={(e) => { if (e.target === e.currentTarget) setDoc(null); }}>
+      <div className="docpanel" role="dialog" aria-modal="true" aria-label={doc.title}>
+        <div className="doc-head">
+          <span className="dt">{doc.title}</span>
+          {!doc.loading && (
+            <button onClick={() => { navigator.clipboard?.writeText(doc.paste ?? doc.body).then(() => showToast("Copied")); }}><Icon name="doc" size={13} /> Copy</button>
+          )}
+          <button aria-label="Close" onClick={() => setDoc(null)}><Icon name="close" size={15} /></button>
+        </div>
+        {doc.loading
+          ? <div className="doc-body"><DocSkeleton /></div>
+          : (
+            <>
+              {doc.checked && <ReadBack work={doc.checked} text={doc.body} domain={hostOf(url)} fix={Boolean(doc.paste)} />}
+              <div className="doc-body">
+                <Prose text={doc.body} />
+                {doc.paste && <pre className="doc-paste" tabIndex={0} aria-label="What to paste">{doc.paste}</pre>}
+              </div>
+              {looking ? (
+                <div className="doc-foot">
+                  <button className="td-go" onClick={() => join()}>{kept ? "Save this and get the rest" : "Get the rest"}</button>
+                  {doc.checked?.link && <a className="td-do" href={doc.checked.link.href} target={/^(?:\/|mailto:)/.test(doc.checked.link.href) ? undefined : "_blank"} rel="noopener noreferrer">{doc.checked.link.label}</a>}
+                  <p>{kept ? "A free account keeps it. " : ""}{TRIAL_DAYS} days of everything, no card.</p>
+                </div>
+              ) : doc.checked?.link && (
+                <div className="doc-foot">
+                  {doc.checked.find && <a className="td-go" href={doc.checked.find.href} onClick={() => carryColdEmail(doc.title, doc.checked?.find?.search ?? "", doc.body)}>{doc.checked.find.label}</a>}
+                  <a className={doc.checked.find ? "td-do" : "td-go"} href={doc.checked.link.href} target={/^(?:\/|mailto:)/.test(doc.checked.link.href) ? undefined : "_blank"} rel="noopener noreferrer">{doc.checked.link.label}</a>
+                  {doc.checked.find && <p>Populr writes a line about each business from its own site. You press send, from your own mailbox.</p>}
+                </div>
+              )}
+            </>
+          )}
+      </div>
+    </div>
+  );
+
+  /** A different site typed on the home page. Nothing is cleared until they say so. */
+  const switchPanel = switchTo && (
+    <div className="authwrap" role="dialog" aria-modal="true" aria-labelledby="switch-h">
+      <div className="authcard">
+        <h3 id="switch-h">You already have a workspace here</h3>
+        <div className="authsub">It&apos;s for <strong>{profile?.name || hostOf(url)}</strong>. Starting with <strong>{hostOf(switchTo)}</strong> clears its chat, drafts and documents.</div>
+        <button className="submit" autoFocus onClick={() => setSwitchTo(null)}>Keep {profile?.name || hostOf(url)}</button>
+        <div className="toggle"><button onClick={() => { const next = switchTo; setSwitchTo(null); clearWorkspace(); setInputUrl(next); void analyze(next); }}>Start over with {hostOf(switchTo)}</button></div>
+      </div>
+    </div>
+  );
+
+  const modal = authOpen && <AuthModal start={authStart.mode} next={authStart.next} carries={entered} onClose={() => { setAuthOpen(false); try { sessionStorage.removeItem(JOB_KEY); } catch { /* private mode */ } }} />;
+
+  // Known to have had no account last time, and not yet known whether that changed.
+  if (wasLooking && !authReady) return <div className="appui" />;
+
+  if (looking) {
+    return (
+      <FirstLook board={board} name={profile?.name || hostOf(url)} busy={busyItem} error={boardError} reading={reading} tried={tried} done={done} written={drafts} onOpen={openDraft} onWork={doJob} onRefresh={() => void readAgain()} onJoin={openAuth} onOther={reset}>
+        {docPanel}
+        {switchPanel}
+        {modal}
+        {toast && <div className="toast">{toast}</div>}
+      </FirstLook>
+    );
+  }
+
   /* ================= DASHBOARD ================= */
   return (
     <div className="appui dash2">
@@ -1055,23 +1162,27 @@ export default function AppPage() {
             <>
               <div className="tb-scrim" onClick={() => setNavOpen(false)} />
               <div className="tb-drop" role="menu">
-                <a href="/tomorrow" role="menuitem">Tomorrow</a>
                 {SHOW_CONTENT_ENGINE && <a href="/studio/ugc" role="menuitem">UGC studio</a>}
                 {SHOW_CONTENT_ENGINE && <a href="/studio/creators" role="menuitem">Creators</a>}
                 <a href="/studio/social" role="menuitem">Publishing</a>
-                <a href="/studio/launch" role="menuitem">Launch</a>
                 <a href="/studio/outreach" role="menuitem">Cold email</a>
                 <a href="/worked" role="menuitem">Results</a>
-                <a href="/app/campaigns" role="menuitem">Missions</a>
-                <a href="/app/team" role="menuitem">Team</a>
                 <a href="/studio/integrations" role="menuitem">Settings</a>
                 <a href="/account" role="menuitem">Billing</a>
-                <button role="menuitem" onClick={() => { setNavOpen(false); setPlanOpen(true); }}>Today&apos;s posting plan</button>
-                {authUser && pushStatus?.configured && (
-                  <button role="menuitem" onClick={() => { togglePush(); }} disabled={pushBusy}>
-                    Publish reminders: {pushStatus.subscribed ? "on" : "off"}
-                  </button>
-                )}
+                <details className="tb-more">
+                  <summary>More</summary>
+                  <a href="/tomorrow" role="menuitem">Tomorrow</a>
+                  <a href="/studio/launch" role="menuitem">Launch</a>
+                  <a href="/app/campaigns" role="menuitem">Missions</a>
+                  <a href="/app/team" role="menuitem">Team</a>
+                  <a href="/studio/preferences" role="menuitem">Preferences</a>
+                  <button role="menuitem" onClick={() => { setNavOpen(false); setPlanOpen(true); }}>Today&apos;s posting plan</button>
+                  {authUser && pushStatus?.configured && (
+                    <button role="menuitem" onClick={() => { togglePush(); }} disabled={pushBusy}>
+                      Publish reminders: {pushStatus.subscribed ? "on" : "off"}
+                    </button>
+                  )}
+                </details>
                 <span className="tb-drop-status">{cloud ? "Saved to your account" : "Saved in this browser"}{plan?.tier === "trial" && liveTrial ? `. ${liveTrial.daysLeft} days of trial left` : ""}</span>
                 {authUser ? (
                   <button role="menuitem" onClick={() => { setNavOpen(false); logout(); }}>Log out</button>
@@ -1447,58 +1558,8 @@ export default function AppPage() {
         </div>
       </div>
 
-      {doc && (
-        <div className="docwrap" onClick={(e) => { if (e.target === e.currentTarget) setDoc(null); }}>
-          <div className="docpanel" role="dialog" aria-modal="true" aria-label={doc.title}>
-            <div className="doc-head">
-              <span className="dt">{doc.title}</span>
-              {!doc.loading && (
-                <button onClick={() => { navigator.clipboard?.writeText(doc.paste ?? doc.body).then(() => showToast("Copied")); }}><Icon name="doc" size={13} /> Copy</button>
-              )}
-              <button aria-label="Close" onClick={() => setDoc(null)}><Icon name="close" size={15} /></button>
-            </div>
-            {doc.loading
-              ? <div className="doc-body"><DocSkeleton /></div>
-              : (
-                <>
-                  {doc.checked && <ReadBack work={doc.checked} text={doc.body} domain={hostOf(url)} fix={Boolean(doc.paste)} />}
-                  <div className="doc-body">
-                    <Prose text={doc.body} />
-                    {doc.paste && <pre className="doc-paste" tabIndex={0} aria-label="What to paste">{doc.paste}</pre>}
-                  </div>
-                  {doc.checked?.link && (
-                    <div className="doc-foot">
-                      {doc.checked.find && <a className="td-go" href={doc.checked.find.href} onClick={() => carryColdEmail(doc.title, doc.checked?.find?.search ?? "", doc.body)}>{doc.checked.find.label}</a>}
-                      <a className={doc.checked.find ? "td-do" : "td-go"} href={doc.checked.link.href} target={/^(?:\/|mailto:)/.test(doc.checked.link.href) ? undefined : "_blank"} rel="noopener noreferrer">{doc.checked.link.label}</a>
-                      {doc.checked.find && <p>Populr writes a line about each business from its own site. You press send, from your own mailbox.</p>}
-                    </div>
-                  )}
-                </>
-              )}
-          </div>
-        </div>
-      )}
-      {mustSignIn && !authOpen && (
-        <div className="trial-lock">
-          <div className="trial-lock-card">
-            <Logo large />
-            <h2>Your plan is ready</h2>
-            <p>{board?.jobs.length ? `We read ${board.domain} and found ${board.jobs.length} things worth doing. ` : ""}Create a free account to open it. What we found carries over.</p>
-            <button className="acct-btn pri" style={{ marginTop: 18 }} onClick={() => openAuth("signup")}>Create a free account</button>
-            <p className="trial-lock-foot">Already have one? <button onClick={() => openAuth("login")}>Log in</button></p>
-          </div>
-        </div>
-      )}
-      {switchTo && (
-        <div className="authwrap" role="dialog" aria-modal="true" aria-labelledby="switch-h">
-          <div className="authcard">
-            <h3 id="switch-h">You already have a workspace here</h3>
-            <div className="authsub">It&apos;s for <strong>{profile?.name || hostOf(url)}</strong>. Starting with <strong>{hostOf(switchTo)}</strong> clears its chat, drafts and documents.</div>
-            <button className="submit" autoFocus onClick={() => setSwitchTo(null)}>Keep {profile?.name || hostOf(url)}</button>
-            <div className="toggle"><button onClick={() => { const next = switchTo; setSwitchTo(null); clearWorkspace(); setInputUrl(next); void analyze(next); }}>Start over with {hostOf(switchTo)}</button></div>
-          </div>
-        </div>
-      )}
+      {docPanel}
+      {switchPanel}
       {verifyPopup && (
         <div className="authwrap" onClick={(e) => { if (e.target === e.currentTarget) setVerifyPopup(false); }}>
           <div className="authcard">
@@ -1563,7 +1624,7 @@ export default function AppPage() {
           <span>Brand understood — opening {resuming.includes("launch") ? "Launch Workspace" : resuming.includes("ugc") ? "UGC" : resuming.includes("social") ? "Publishing" : "Content"}…</span>
         </div>
       )}
-      {authOpen && <AuthModal start={authStart.mode} next={authStart.next} onClose={() => { if (!mustSignIn) setAuthOpen(false); }} forced={mustSignIn} />}
+      {modal}
       {planStrip}
       {toast && <div className="toast">{toast}</div>}
     </div>

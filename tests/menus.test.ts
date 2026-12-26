@@ -12,6 +12,11 @@ describe("menus", () => {
   it.each([["home", home, "/creators"], ["studio", studio, "/studio/creators"], ["dashboard", dash, "/studio/creators"]])("%s links to UGC, creators and billing", (_n, src, creators) => {
     for (const href of ["/studio/ugc", creators, "/account"]) expect(src).toContain(`"${href}"`);
   });
+  it("keep what a new customer came for in view, and the rest one press away", () => {
+    const more = studio.slice(studio.indexOf("const MORE"), studio.indexOf("const GROUPS"));
+    for (const href of ["/tomorrow", "/studio/launch", "/studio/intelligence", "/app/team", "/studio/preferences"]) expect(more).toContain(`href: "${href}"`);
+    for (const href of ["/studio/ugc", "/studio/creators", "/studio/social", "/studio/outreach", "/account"]) expect(more).not.toContain(`href: "${href}"`);
+  });
   it("offer logging in and signing up", () => {
     for (const src of [home, studio]) { expect(src).toContain("/app?signin=1"); expect(src).toContain("/app?signup=1"); }
     expect(dash).toContain('openAuth("login")'); expect(dash).toContain('openAuth("signup")');

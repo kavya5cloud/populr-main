@@ -28,6 +28,9 @@ browser prompt assembly. Generation, when it lands, must enter through
 
 ## Part 1 — Early Access
 
+> The banner was removed on 26 December 2026: it announced videos that are now on sale. The
+> application page (`/early-access`) and its intake are still there.
+
 - **Rotating banner** (`app/components/EarlyAccessBanner.tsx`), mounted globally in the
   root layout. Four slides rotate every ~5.5s (paused on hover / when the modal is open),
   each with an **Apply for Early Access** button.

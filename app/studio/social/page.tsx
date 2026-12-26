@@ -118,7 +118,7 @@ export default function SocialDashboard() {
       <section className="lw-block">
         <h2 className="lw-h2">Compose</h2>
         <div className="lw-card" style={{ maxWidth: 640 }}>
-          <textarea className="eam-field" aria-label="Your post" placeholder="Write your post here. One thing you made, fixed or learned this week is a good start." style={{ width: "100%", minHeight: 80, background: "var(--bg)", border: "1px solid var(--line)", borderRadius: 9, color: "var(--fg)", padding: 11, fontFamily: "inherit" }} value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea aria-label="Your post" placeholder="Write your post here. One thing you made, fixed or learned this week is a good start." style={{ width: "100%", minHeight: 80, background: "var(--bg)", border: "1px solid var(--line)", borderRadius: 9, color: "var(--fg)", padding: 11, fontFamily: "inherit" }} value={text} onChange={(e) => setText(e.target.value)} />
           <div className="lw-chips" style={{ marginTop: 10 }}>
             <select className="job-select" value={account} onChange={(e) => setAccount(e.target.value)} style={{ background: "var(--bg)", border: "1px solid var(--line)", borderRadius: 8, color: "var(--fg)", padding: "8px 10px" }}>
               {accounts.filter((a) => a.status === "connected").map((a) => <option key={a.id} value={a.id}>{LABEL[a.platform] ?? a.platform} · {a.handle}</option>)}

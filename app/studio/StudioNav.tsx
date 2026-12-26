@@ -12,7 +12,9 @@ import { loadLocal } from "@/lib/store";
 // the reader translate before they could choose.
 //
 // Grouped by the order the work happens in: make it, publish it, see how it did. What you set
-// once sits at the bottom, out of the way of what you do every day.
+// once sits at the bottom, out of the way of what you do every day. What most people don't need
+// in their first week is under "More", which opens by itself when you are on one of its pages:
+// fourteen places at once is a map, and a new customer came for one thing.
 
 const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
 const svg = (children: ReactNode) => (
@@ -23,14 +25,14 @@ type Item = { href: string; label: string; icon: ReactNode; match?: (p: string) 
 
 const DAY: Item[] = [
   {
-    // First, and deliberately outside /studio: the whole point is that a founder can read
-    // this and stop, without entering the workspace at all.
-    href: "/tomorrow", label: "Tomorrow",
-    icon: svg(<><rect x="3" y="4.5" width="18" height="16" rx="2.5" /><path d="M3 9.5h18" /><path d="M12 13v4M10 15h4" /></>),
-  },
-  {
     href: "/app", label: "Home",
     icon: svg(<><path d="M4 11l8-6 8 6" /><path d="M6 10v9h12v-9" /></>),
+  },
+  {
+    href: "/studio/learning", label: "Results",
+    icon: svg(<><path d="M4 19V5M4 19h16" /><path d="M8 16l4-6 3 3 5-7" /></>),
+    // Opportunities and performance are both "how is it going", so they live together.
+    match: (p) => p === "/studio/learning" || p === "/studio/market" || p === "/worked",
   },
 ];
 
@@ -60,30 +62,39 @@ const PUBLISH: Item[] = [
     match: (p) => p === "/studio/social" || p === "/studio/publishing",
   },
   {
-    // A launch plan and the agents' work on it, step by step.
-    href: "/studio/launch", label: "Launch",
-    icon: svg(<><path d="M5 19c1-4 3-7 7-11l4-4 4 4-4 4c-4 4-7 6-11 7z" /><path d="M9 15l-2 2" /></>),
-  },
-  {
     href: "/studio/outreach", label: "Cold email",
     icon: svg(<><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M4 7.4l8 5.8 8-5.8" /></>),
   },
 ];
 
-const MEASURE: Item[] = [
+const SET_UP: Item[] = [
   {
-    href: "/studio/learning", label: "Results",
-    icon: svg(<><path d="M4 19V5M4 19h16" /><path d="M8 16l4-6 3 3 5-7" /></>),
-    // Opportunities and performance are both "how is it going", so they live together.
-    match: (p) => p === "/studio/learning" || p === "/studio/market" || p === "/worked",
+    href: "/studio/integrations", label: "Settings",
+    icon: svg(<><circle cx="12" cy="12" r="3.2" /><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.7 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1.03z" /></>),
+    match: (p) => p === "/studio/integrations" || p === "/studio/jobs",
+  },
+  {
+    href: "/account", label: "Billing",
+    icon: svg(<><rect x="3" y="5.5" width="18" height="13" rx="2.5" /><path d="M3 10h18M7 15h3" /></>),
+  },
+];
+
+const MORE: Item[] = [
+  {
+    // First, and deliberately outside /studio: the whole point is that a founder can read
+    // this and stop, without entering the workspace at all.
+    href: "/tomorrow", label: "Tomorrow",
+    icon: svg(<><rect x="3" y="4.5" width="18" height="16" rx="2.5" /><path d="M3 9.5h18" /><path d="M12 13v4M10 15h4" /></>),
+  },
+  {
+    // A launch plan and the agents' work on it, step by step.
+    href: "/studio/launch", label: "Launch",
+    icon: svg(<><path d="M5 19c1-4 3-7 7-11l4-4 4 4-4 4c-4 4-7 6-11 7z" /><path d="M9 15l-2 2" /></>),
   },
   {
     href: "/studio/intelligence", label: "Intelligence",
     icon: svg(<><path d="M12 3a6 6 0 0 0-3.6 10.8V17h7.2v-3.2A6 6 0 0 0 12 3z" /><path d="M9.6 20h4.8" /></>),
   },
-];
-
-const SET_UP: Item[] = [
   {
     // The nine agents and what they each did today, across the workspace. "Team" used to
     // open the launch workspace below, while the dashboard's "team" link opened this — two
@@ -98,21 +109,12 @@ const SET_UP: Item[] = [
     href: "/studio/preferences", label: "Preferences",
     icon: svg(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18" /><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18z" /></>),
   },
-  {
-    href: "/studio/integrations", label: "Settings",
-    icon: svg(<><circle cx="12" cy="12" r="3.2" /><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.7 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1.03z" /></>),
-    match: (p) => p === "/studio/integrations" || p === "/studio/jobs",
-  },
-  {
-    href: "/account", label: "Billing",
-    icon: svg(<><rect x="3" y="5.5" width="18" height="13" rx="2.5" /><path d="M3 10h18M7 15h3" /></>),
-  },
 ];
 
 const GROUPS = [
-  { label: null, items: DAY }, { label: "Make", items: MAKE }, { label: "Publish", items: PUBLISH }, { label: "Measure", items: MEASURE }, { label: null, items: SET_UP },
+  { label: null, items: DAY }, { label: "Make", items: MAKE }, { label: "Publish", items: PUBLISH }, { label: null, items: SET_UP },
 ].filter((g) => g.items.length);
-const NAV = GROUPS.flatMap((g) => g.items);
+const NAV = [...GROUPS.flatMap((g) => g.items), ...MORE];
 
 /** Whose marketing this is. Read after the page loads: the server doesn't know. */
 function Workspace() {
@@ -179,7 +181,8 @@ export default function StudioNav() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  const current = NAV.find((i) => (i.match ? i.match(path) : path === i.href));
+  const here = (i: Item) => (i.match ? i.match(path) : path === i.href);
+  const current = NAV.find(here), inMore = MORE.some(here);
 
   return (
     <nav className={"st-nav" + (open ? " open" : "")} aria-label="Populr">
@@ -206,6 +209,12 @@ export default function StudioNav() {
         {GROUPS.map((g, n) => (
           <div key={g.label ?? n} className="st-group" role="group" aria-label={g.label ?? undefined}>
             {g.label && <p aria-hidden="true">{g.label}</p>}
+            {g.items === SET_UP && (
+              <details className="st-more" key={String(inMore)} open={inMore}>
+                <summary className="st-link"><span className="st-link-ic">{svg(<path d="M7 10l5 5 5-5" />)}</span><span className="st-link-label">More</span></summary>
+                {MORE.map((i) => <NavLink key={i.href} item={i} path={path} />)}
+              </details>
+            )}
             {g.items.map((i) => <NavLink key={i.href} item={i} path={path} />)}
             {g.items === SET_UP && <You path={path} />}
           </div>

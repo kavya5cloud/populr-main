@@ -2,7 +2,7 @@
    Warm paper, one plain grotesque, and drifting light. The palette is globals.css's :root; the
    light comes from scripts/silk.mjs, and the home page's moves (LightField.tsx). */
 
-html:has(.hm){scroll-padding-top:calc(var(--eab-h,0px) + 80px)}
+html:has(.hm){scroll-padding-top:80px}
 .hm{--ink:var(--fg);--mute:var(--dim);--rule:var(--line);--gut:max(20px,calc((100vw - 1200px)/2));
   background:var(--bg);color:var(--ink);font-size:16px;line-height:1.5;overflow-x:clip}
 :where(.hm) a{color:inherit;text-decoration:none}
@@ -32,7 +32,7 @@ html:has(.hm){scroll-padding-top:calc(var(--eab-h,0px) + 80px)}
 [data-silk="sky"]{--wash:#929292;background-image:url(/home/sky.webp)}
 
 /* ── The bar ─────────────────────────────────────────────────────────────── */
-.hm-nav{position:fixed;inset:var(--eab-h,0px) 0 auto;z-index:50;transition:background .3s,color .3s}
+.hm-nav{position:fixed;inset:0 0 auto;z-index:50;transition:background .3s,color .3s}
 .hm-nav-in{display:flex;align-items:center;gap:24px;height:64px;padding:0 var(--gut)}
 .hm-logo{display:inline-flex;align-items:center;gap:8px;font-size:20px;font-weight:500;letter-spacing:-.03em;transition:opacity .3s}
 .hm-logo svg{width:20px;height:20px}
@@ -64,7 +64,7 @@ html:has(.hm){scroll-padding-top:calc(var(--eab-h,0px) + 80px)}
 }
 
 /* ── Hero ────────────────────────────────────────────────────────────────── */
-.hm-hero{--dim:64% 60%;position:relative;isolation:isolate;min-height:calc(100svh - var(--eab-h,0px));display:grid;place-items:center;padding:104px 20px 96px;color:#fff;text-align:center;overflow:hidden;background:#1d4a3a url(/home/hero.webp) center/cover}
+.hm-hero{--dim:64% 60%;position:relative;isolation:isolate;min-height:100svh;display:grid;place-items:center;padding:104px 20px 96px;color:#fff;text-align:center;overflow:hidden;background:#1d4a3a url(/home/hero.webp) center/cover}
 .hm-light{position:absolute;inset:0;z-index:-2;width:100%;height:100%;opacity:0;transition:opacity 1.2s}
 .hm-light[data-on]{opacity:1}
 /* Dots that catch the light in patches. Then the words' shade: a green the light is multiplied
@@ -124,7 +124,7 @@ html:has(.hm){scroll-padding-top:calc(var(--eab-h,0px) + 80px)}
 @media(max-width:1140px){.hm-end{margin-inline:20px}}
 
 /* ── A door: one card on the light ───────────────────────────────────────── */
-.hm-door{position:relative;isolation:isolate;min-height:calc(100svh - var(--eab-h,0px));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:56px 20px;background-color:#1d4a3a}
+.hm-door{position:relative;isolation:isolate;min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:56px 20px;background-color:#1d4a3a}
 .hm-door::before{content:"";position:absolute;inset:0;z-index:-1;mix-blend-mode:multiply;background:radial-gradient(420px 90% at 50% 40%,var(--wash) 50%,#fff)}
 .hm-door>.hm-brand{color:#fff;font-size:30px}
 .hm-door-card{width:min(460px,100%);padding:clamp(24px,5vw,36px);border-radius:18px;background:#fff;color:var(--ink);box-shadow:0 40px 90px -40px rgba(4,20,14,.7)}

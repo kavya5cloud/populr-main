@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/react";
-import EarlyAccessBanner from "./components/EarlyAccessBanner";
 import Attribution from "./components/Attribution";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/seo";
 import JsonLd from "./components/JsonLd";
@@ -83,7 +82,6 @@ export default function RootLayout({
       </head>
       <body>
         <JsonLd />
-        <EarlyAccessBanner />
         {children}
         <Analytics />
         <Attribution />

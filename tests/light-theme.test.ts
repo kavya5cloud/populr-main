@@ -111,13 +111,9 @@ describe("the signed-in pages outside /app belong to the app", () => {
     });
   }
 
-  it("the early-access banner stays off the signed-in surfaces", () => {
-    // It is a marketing bar. Showing it to someone already inside their own account reads
-    // as an ad; /app was already excluded and these two were missed for the same reason
-    // they missed `.appui` — they do not live under /app.
-    const src = readFileSync(new URL("../app/components/EarlyAccessBanner.tsx", import.meta.url), "utf8");
-    for (const route of ["/app", "/worked", "/account"]) {
-      expect(src, `${route} still shows the banner`).toContain(`startsWith("${route}")`);
-    }
+  it("no bar sits above the site asking people to apply for what they can already use", () => {
+    // It said videos were coming, on a page that sells them, and it was the first button on a
+    // phone: above the box where someone types their site.
+    expect(readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8")).not.toMatch(/banner/i);
   });
 });

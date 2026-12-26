@@ -1,12 +1,17 @@
 import { db, RUNTIME_DDL, type Sql } from "@/lib/db";
 import { parseTouch, type Touch } from "./attribution";
 
-// Signups and checks per day, per channel — counted, not logged.
+// The steps from arriving to signing up, per day and per channel — counted, not logged.
+//
+//   visit   a browser's first page here (once every 30 days)
+//   check   gave us their site
+//   draft   had something written, before having an account
+//   signup  made an account
 //
 // One row per day × event × source × campaign × landing page, holding a count. No user, no
 // email, no address: a signup adds one to its channel's count and nothing else is kept.
 
-export type GrowthEventName = "signup" | "check";
+export type GrowthEventName = "visit" | "check" | "draft" | "signup";
 export type GrowthRow = Touch & { day: string; event: GrowthEventName; count: number };
 
 export interface GrowthStore {
@@ -72,25 +77,34 @@ export async function recordGrowth(event: GrowthEventName, cookie: string | null
   await s.record(event, parseTouch(cookie), at).catch(() => undefined);
 }
 
+export type GrowthSteps = { visits: number; checks: number; drafts: number; signups: number };
 export type GrowthSummary = {
-  bySource: { source: string; signups: number; checks: number }[];
-  byCampaign: { source: string; campaign: string; signups: number; checks: number }[];
-  byLanding: { landing: string; signups: number; checks: number }[];
+  steps: GrowthSteps;
+  bySource: (GrowthSteps & { source: string })[];
+  byCampaign: (GrowthSteps & { source: string; campaign: string })[];
+  byLanding: (GrowthSteps & { landing: string })[];
 };
+
+const STEP = { visit: "visits", check: "checks", draft: "drafts", signup: "signups" } as const;
+const none = (): GrowthSteps => ({ visits: 0, checks: 0, drafts: 0, signups: 0 });
 
 /** Totals per channel, campaign and landing page, most signups first. */
 export function summarizeGrowth(rows: GrowthRow[]): GrowthSummary {
+  const add = (to: GrowthSteps, r: GrowthRow) => { to[STEP[r.event]] += r.count; };
   const tally = <K extends string>(key: (r: GrowthRow) => string, fields: (r: GrowthRow) => Record<K, string>) => {
-    const m = new Map<string, Record<K, string> & { signups: number; checks: number }>();
+    const m = new Map<string, Record<K, string> & GrowthSteps>();
     for (const r of rows) {
       const k = key(r);
-      const cur = m.get(k) ?? { ...fields(r), signups: 0, checks: 0 };
-      if (r.event === "signup") cur.signups += r.count; else cur.checks += r.count;
+      const cur: Record<K, string> & GrowthSteps = m.get(k) ?? { ...fields(r), ...none() };
+      add(cur, r);
       m.set(k, cur);
     }
-    return [...m.values()].sort((a, b) => b.signups - a.signups || b.checks - a.checks);
+    return [...m.values()].sort((a, b) => b.signups - a.signups || b.checks - a.checks || b.visits - a.visits);
   };
+  const steps = none();
+  for (const r of rows) add(steps, r);
   return {
+    steps,
     bySource: tally((r) => r.source, (r) => ({ source: r.source })),
     byCampaign: tally((r) => `${r.source}\u0000${r.campaign}`, (r) => ({ source: r.source, campaign: r.campaign })).filter((c) => c.campaign),
     byLanding: tally((r) => r.landing, (r) => ({ landing: r.landing })),

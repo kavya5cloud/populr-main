@@ -80,8 +80,27 @@ describe("counting", () => {
     for (const r of rows) expect(Object.keys(r).sort()).toEqual(["campaign", "count", "day", "event", "landing", "source"]);
 
     const sum = summarizeGrowth(rows);
-    expect(sum.bySource).toEqual([{ source: "linkedin", signups: 1, checks: 2 }, { source: "unknown", signups: 1, checks: 0 }]);
-    expect(sum.byCampaign).toEqual([{ source: "linkedin", campaign: "p1", signups: 1, checks: 2 }]);
+    expect(sum.bySource).toEqual([{ source: "linkedin", visits: 0, checks: 2, drafts: 0, signups: 1 }, { source: "unknown", visits: 0, checks: 0, drafts: 0, signups: 1 }]);
+    expect(sum.byCampaign).toEqual([{ source: "linkedin", campaign: "p1", visits: 0, checks: 2, drafts: 0, signups: 1 }]);
+  });
+
+  it("shows where people stop, from arriving to signing up", async () => {
+    const s = new InMemoryGrowthStore(), at = Date.UTC(2026, 11, 26, 9), from = (source: string) => serializeTouch({ source, campaign: "", landing: "/" });
+    for (const [event, source, n] of [["visit", "x", 9], ["visit", "linkedin", 4], ["check", "linkedin", 2], ["draft", "linkedin", 1]] as const) for (let i = 0; i < n; i++) await recordGrowth(event, from(source), at, s);
+    const sum = summarizeGrowth(await s.rows("2026-12-01"));
+    expect(sum.steps).toEqual({ visits: 13, checks: 2, drafts: 1, signups: 0 });
+    // A crowd that all left comes below a few who tried it.
+    expect(sum.bySource.map((r) => r.source)).toEqual(["linkedin", "x"]);
+  });
+
+  it("counts a visit from a browser that has a channel, and not from a robot", async () => {
+    const { POST } = await import("@/app/api/growth/visit/route");
+    const { growthStore } = await import("@/lib/growth/store");
+    const send = (ua: string, cookie?: string) => POST(new NextRequest("http://x/api/growth/visit", { method: "POST", headers: { "user-agent": ua, ...(cookie ? { cookie: `pop_src=${cookie}` } : {}) } }));
+    const touch = serializeTouch({ source: "reddit", campaign: "", landing: "/" }), phone = "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Safari/604.1";
+    expect((await send(phone, touch)).status).toBe(204);
+    await send("Mozilla/5.0 (compatible; Googlebot/2.1)", touch); await send(phone);
+    expect((await growthStore().rows("2026-01-01")).filter((r) => r.event === "visit").map((r) => [r.source, r.count])).toEqual([["reddit", 1]]);
   });
 
   it("never fails the request it's counting for", async () => {

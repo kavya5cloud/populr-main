@@ -45,6 +45,7 @@ const FAQ = [
   { q: "How do the SEO fixes reach my site?", a: "Through one line you paste into your site, with steps for WordPress, Shopify, Wix, Squarespace and Webflow. If you have a developer, Populr can work from their code editor instead." },
   { q: "What does it turn down?", a: "Work that won't pay off: a channel your buyers don't use, a thread where nobody is looking to buy, a claim there is no evidence for. Every refusal keeps its reason, so you can check later whether it was right." },
   { q: "Which languages does it write in?", a: `${LANGUAGE_CODES.length}, and ${INDIAN_LANGUAGES} of them are Indian. It writes in the language directly instead of translating from English.` },
+  { q: "Do I need an account to try it?", a: "No. Paste your website and you see your plan, and Populr writes the first thing on it for you. A free account keeps it and gets you the rest." },
   { q: "Do I need to know marketing?", a: "No. Paste your website's address. Populr tells you what to do, and why." },
   { q: "What happens when the trial ends?", a: `You move to the free plan: one site and ${FREE_AI_ACTIONS} AI actions a month. You never enter a card to start, so nothing is charged unless you subscribe.` },
 ];
@@ -82,7 +83,7 @@ export default function Landing() {
           <div className="hm-hero-in">
             <p className="hm-brand"><Mark />Populr</p>
             <h1>Your AI CMO fixes your SEO <br />and writes your posts</h1>
-            <p className="hm-sub">Paste your website. It opens your marketing: who to reach, what to post, <br />which videos to film, and what it refused to do.</p>
+            <p className="hm-sub">Paste your website. You get three things to do today, <br />and Populr writes them for you.</p>
             {/* A plain form, so it works before any script loads. /app reads ?url= and starts on
                 arrival. type="text" because type="url" rejects "linear.app" for lacking a scheme. */}
             <form className="hm-form" action="/app" method="get">
@@ -91,7 +92,7 @@ export default function Landing() {
                 enterKeyHint="go" required />
               <button type="submit">Start<span className="hm-form-more"> my marketing</span></button>
             </form>
-            <p className="hm-note">Free for {TRIAL_DAYS} days, no card. Only want an SEO score? <a href="/check">Run the free check</a></p>
+            <p className="hm-note">See your plan before you sign up. Only want an SEO score? <a href="/check">Run the free check</a></p>
           </div>
           <a href="#plan" className="hm-down" aria-label="Skip to how it works">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7l6 5 6-5M6 13l6 5 6-5" /></svg>

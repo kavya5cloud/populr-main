@@ -8,7 +8,7 @@
 
 /* ── The pinned window ───────────────────────────────────────────────────── */
 .hm-stages{height:320vh}
-.hm-pin{position:sticky;top:0;height:100svh;min-height:640px;display:flex;flex-direction:column;align-items:center;gap:clamp(20px,3.4vh,40px);padding-top:calc(var(--eab-h,0px) + clamp(72px,9.4vh,96px));overflow:hidden}
+.hm-pin{position:sticky;top:0;height:100svh;min-height:640px;display:flex;flex-direction:column;align-items:center;gap:clamp(20px,3.4vh,40px);padding-top:calc(clamp(72px,9.4vh,96px));overflow:hidden}
 .hm-pin::before{content:"";position:absolute;inset:18% -10% -6%;transition:opacity .6s;
   background:radial-gradient(38% 50% at 50% 46%,var(--a),transparent 72%),radial-gradient(52% 56% at 24% 58%,var(--b),transparent 72%),radial-gradient(52% 56% at 76% 58%,var(--b),transparent 72%);
   mask-image:linear-gradient(transparent,#000 24%,#000 74%,transparent)}

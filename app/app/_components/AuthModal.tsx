@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { clearReferral, readReferral } from "@/lib/referral-client";
+import { TRIAL_DAYS } from "@/lib/billing/plans";
 import Icon from "@/app/components/Icon";
 
 /* ---------- auth modal ---------- */
@@ -16,7 +17,7 @@ export const AUTH_ERR: Record<string, string> = {
   rate_limited: "Too many attempts. Wait a moment and try again.",
 };
 
-export function AuthModal({ onClose, forced, next, start = "login" }: { onClose: () => void; forced?: boolean; next?: string; start?: "login" | "signup" }) {
+export function AuthModal({ onClose, next, start = "login", carries }: { onClose: () => void; next?: string; start?: "login" | "signup"; /** There is a plan on this screen that the account will keep. */ carries?: boolean }) {
   // Social sign-in leaves the page; `next` brings it back here afterwards. Email sign-in
   // reloads in place, so it needs nothing.
   const ret = next ? `?next=${encodeURIComponent(next)}` : "";
@@ -73,11 +74,11 @@ export function AuthModal({ onClose, forced, next, start = "login" }: { onClose:
   }
 
   return (
-    <div className="authwrap" onClick={(e) => { if (e.target === e.currentTarget && !forced) onClose(); }}>
+    <div className="authwrap" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="authcard">
-        {!forced && <button className="xclose" aria-label="Close" onClick={onClose}><Icon name="close" size={15} /></button>}
-        <h3>{mode === "signup" ? "Create your account" : "Welcome back"}</h3>
-        <div className="authsub">{mode === "signup" ? "Save your workspace across devices." : "Log in to your Populr workspace."}</div>
+        <button className="xclose" aria-label="Close" onClick={onClose}><Icon name="close" size={15} /></button>
+        <h3>{mode === "signup" ? "Create a free account" : "Welcome back"}</h3>
+        <div className="authsub">{mode === "signup" ? `Free for ${TRIAL_DAYS} days, no card.${carries ? " Your plan and what you've written come with you." : ""}` : "Log in to your Populr workspace."}</div>
         {anySocial && (
           <div className="social">
             {providers.google && (

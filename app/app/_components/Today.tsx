@@ -52,12 +52,14 @@ type Props = {
   error: string;
   onWork: (job: Job) => void;
   onRefresh: () => void;
+  /** No account yet: writing comes before filming, because it can be done for them on the spot. */
+  visitor?: boolean;
 };
 
 /** Long enough for a full minute's limit to free up, and spread out so a crowd doesn't return as one. */
 const RETRY_MS = () => 25_000 + Math.random() * 20_000;
 
-export default function Today({ board, busy, done, refreshing, error, onWork, onRefresh }: Props) {
+export default function Today({ board, busy, done, refreshing, error, onWork, onRefresh, visitor }: Props) {
   // The writers were full. Ask again once, without making anyone sit and press a button.
   const retry = useRef(onRefresh), tried = useRef(false);
   useEffect(() => { retry.current = onRefresh; });
@@ -82,6 +84,7 @@ export default function Today({ board, busy, done, refreshing, error, onWork, on
   }
 
   const top = pickToday(board.jobs, done);
+  if (visitor) top.sort((a, b) => Number(a.agent === "ugc") - Number(b.agent === "ugc"));
   const rest = board.jobs.filter((j) => !top.includes(j) && !done.has(j.id));
   const act = (j: Job, big = false) => (
     <button className={big ? "td-go" : "td-do"} disabled={Boolean(busy)} onClick={() => onWork(j)} aria-label={`${buttonFor(j)}: ${j.title}`}>
@@ -98,7 +101,7 @@ export default function Today({ board, busy, done, refreshing, error, onWork, on
             <ul>{board.pages.map((p) => <li key={p.url}><a href={p.url} target="_blank" rel="noopener noreferrer">{p.title || pathOf(p.url)}</a></li>)}</ul>
           </details>
         ) : <span>Your site didn&apos;t open, so this comes from what you told us.</span>}
-        <button className="td-link" onClick={onRefresh} disabled={refreshing}>{refreshing ? "Reading it again" : "Read it again"}</button>
+        {!visitor && <button className="td-link" onClick={onRefresh} disabled={refreshing}>{refreshing ? "Reading it again" : "Read it again"}</button>}
       </div>
 
       {top.length > 0 && (

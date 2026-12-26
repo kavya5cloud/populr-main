@@ -57,6 +57,14 @@ describe("POST /api/agents/board", () => {
 
 describe("POST /api/agents/work", () => {
   const job = { id: "idea:x:0", agent: "x", title: "Why our cream cakes stop at Kothrud", quote: { text: "We don't deliver past Kothrud because the cream doesn't survive the traffic.", url: "https://evil.example" } };
+  it("asks for a visitor's one sample, so the writing isn't open to anyone who skips the page", async () => {
+    generate.mockResolvedValue({ ok: true, text: "We don't deliver cream cakes past Kothrud." });
+    await work({ url: url(), brand: "Asha's Bakery", job });
+    expect(gate.mock.calls[0][1]).toMatchObject({ sample: true });
+    gate.mockResolvedValue(Response.json({ error: "sign_in_required" }, { status: 401 })); generate.mockClear();
+    expect((await work({ url: url(), job })).status).toBe(401);
+    expect(generate).not.toHaveBeenCalled();
+  });
   it("refuses a job it doesn't do", async () => {
     expect((await work({ url: url(), job: { ...job, agent: "root" } })).status).toBe(400);
     expect((await work({ url: url(), job: { ...job, agent: "ugc" } })).status).toBe(400);

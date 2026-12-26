@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
+import { SOURCE_COOKIE } from "@/lib/growth/attribution";
+import { recordGrowth } from "@/lib/growth/store";
 import { aiLimit, isSafePublicUrl } from "@/lib/throttle";
 import { aiGate, giveBack } from "@/lib/billing/meter";
 import { writeDoc } from "@/lib/work/docs";
@@ -14,6 +16,8 @@ export const maxDuration = 60;
 
 // POST /api/agents/work { url, brand, job | doc, language? } — do one job from the board, or write
 // one of the company documents.
+//
+// Someone with no account gets one, so they can judge the writing before they sign up.
 //
 // Not streamed, on purpose. The draft is read back against the site before anyone sees it, and
 // a sentence can't be taken back once it has been watched appearing.
@@ -37,7 +41,7 @@ export async function POST(req: NextRequest) {
   if (!url || !isSafePublicUrl(url)) return NextResponse.json({ error: "unsafe_url", hint: "Enter a public website address, like example.com." }, { status: 400, headers: NO_STORE });
   if (!doc && (!agent || agent === "ugc" || !title)) return NextResponse.json({ error: "bad_request", hint: "Reload the page and try again." }, { status: 400, headers: NO_STORE });
 
-  const denied = await aiGate(req, { siteUrl: url });
+  const denied = await aiGate(req, { siteUrl: url, sample: true });
   if (denied) return denied;
 
   try {
@@ -54,6 +58,7 @@ export async function POST(req: NextRequest) {
     const job: Job = { id: text(raw.id, 60), agent, title, why: "", ...(page ? { quote: { text: quote, url: page.url } } : {}), ...(raw.check ? { check: text(raw.check, 30) } : {}), ...(raw.search ? { search: text(raw.search, 50) } : {}) };
     const work = agent === "seo" || agent === "geo" ? await fixJob(site, job, opts) : await writeJob(site, job, { ...opts, lang: text(body?.language, 12) || undefined, salt: String(Date.now()) });
     if (!work) return busy(req);
+    if (!session) await recordGrowth("draft", req.cookies.get(SOURCE_COOKIE)?.value);
     return NextResponse.json({ ok: true, work }, { headers: NO_STORE });
   } catch (e) {
     await giveBack(req);
