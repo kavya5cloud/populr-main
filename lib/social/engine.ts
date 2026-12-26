@@ -1,11 +1,12 @@
-import { NOT_LIVE } from "./adapters";
+import { MAYBE_SENT, NOT_LIVE } from "./adapters";
 import { AdapterRegistry, createAdapterRegistry } from "./registry";
 import { createHash } from "node:crypto";
 import {
   OAuthService, InMemoryCredentialStore, sealToken, openToken, type CredentialStore,
 } from "./oauth";
-import { executeJob } from "./worker";
-import { backoffMs, isDue } from "./scheduler";
+import { executeJob, type WorkerOutcome } from "./worker";
+import { backoffMs, TOO_LATE_MS } from "./scheduler";
+import { redact } from "./http";
 import {
   InMemoryAccountStore, InMemoryDraftStore, InMemoryHistoryStore, InMemoryJobStore,
   type AccountStore, type DraftStore, type HistoryStore, type JobStore,
@@ -26,6 +27,13 @@ import {
 
 let seq = 0;
 
+/** Mid-send for longer than any server lives: whatever was sending it is gone. */
+const STUCK_MS = 5 * 60_000;
+/** How long the same request stays the same request. Longer than a post can be late. */
+const SAME_REQUEST_MS = 2 * TOO_LATE_MS;
+/** Whether an earlier job still answers for its request, or a new one may take its place. */
+const stands = (j: PublishJob) => !["cancelled", "failed", "dead_letter"].includes(j.state) || !!j.error?.startsWith(MAYBE_SENT);
+
 export type SocialStores = {
   accounts?: AccountStore; drafts?: DraftStore; jobs?: JobStore; history?: HistoryStore; credentials?: CredentialStore;
 };
@@ -41,8 +49,8 @@ export class SocialPublishingEngine {
   private jobs: JobStore;
   private history: HistoryStore;
   private credentials: CredentialStore;
-  private idem = new Map<string, string>();      // idempotencyKey → jobId
-  private jobMem = new Map<string, PublishJob>(); // fast working set
+  private inFlight = new Map<string, Promise<PublishJob>>(); // the same request, twice at once
+  private jobMem = new Map<string, PublishJob>(); // what this server has touched, for metrics and webhooks
 
   constructor(opts: EngineOptions = {}) {
     this.now = opts.now ?? Date.now;
@@ -153,50 +161,65 @@ export class SocialPublishingEngine {
     console.info(JSON.stringify({ event: "social_job", jobId: job.id, platform: job.platform, level, message }));
   }
 
-  /** A key is only ever the same key within one workspace, or a stranger's would hand back your post. */
-  private sameRequest(req: PublishRequest): string | null { return req.idempotencyKey ? JSON.stringify([req.tenant, req.idempotencyKey]) : null; }
+  /**
+   * The same request never makes two posts. The answer comes from the saved jobs, not from this
+   * server's memory: a pass that is cut off is carried on by a different server.
+   *
+   * A key is only ever the same key within one workspace, or a stranger's would hand back your post.
+   */
+  private once(req: PublishRequest, make: () => Promise<PublishJob>): Promise<PublishJob> {
+    if (!req.idempotencyKey) return make();
+    const key = JSON.stringify([req.tenant, req.idempotencyKey]), going = this.inFlight.get(key);
+    if (going) return going;
+    const job = this.jobs.byKey(req.tenant, req.idempotencyKey, this.now() - SAME_REQUEST_MS)
+      .then((had) => (had && stands(had) ? had : make()))
+      .finally(() => this.inFlight.delete(key));
+    this.inFlight.set(key, job);
+    return job;
+  }
 
   /** Publish immediately. Idempotent on idempotencyKey. */
-  async publishNow(req: PublishRequest): Promise<PublishJob> {
-    const key = this.sameRequest(req);
-    if (key && this.idem.has(key)) return this.jobMem.get(this.idem.get(key)!)!;
-    const job = this.newJob(req, null, null);
-    if (key) this.idem.set(key, job.id);
-    await this.persist(job);
-    await this.runJob(job.id);
-    return this.jobMem.get(job.id)!;
+  publishNow(req: PublishRequest): Promise<PublishJob> {
+    return this.once(req, async () => {
+      const job = this.newJob(req, null, null);
+      await this.persist(job);
+      return (await this.runJob(job.id)) ?? job;
+    });
   }
 
   /** Schedule for a UTC epoch (compute it from a timezone via lib/social/scheduler). */
-  async schedule(req: PublishRequest, at: number, timezone: string): Promise<PublishJob> {
-    const key = this.sameRequest(req);
-    if (key && this.idem.has(key)) return this.jobMem.get(this.idem.get(key)!)!;
-    const job = this.newJob(req, at, timezone);
-    if (key) this.idem.set(key, job.id);
-    this.log(job, "info", `Scheduled for ${new Date(at).toISOString()} (${timezone})`);
-    await this.persist(job);
-    return job;
+  schedule(req: PublishRequest, at: number, timezone: string): Promise<PublishJob> {
+    return this.once(req, async () => {
+      const job = this.newJob(req, at, timezone);
+      this.log(job, "info", `Scheduled for ${new Date(at).toISOString()} (${timezone})`);
+      await this.persist(job);
+      return job;
+    });
   }
 
   /** Run a single job through its adapter, handling retry/backoff/DLQ + history. */
   async runJob(id: string): Promise<PublishJob | null> {
-    const job = this.jobMem.get(id) ?? (await this.jobs.get(id));
-    if (!job) return null;
-    if (job.state === "cancelled" || job.state === "published" || job.state === "dead_letter") return job;
+    const job = await this.jobs.claim(id, this.now());
+    return job ? this.send(job) : this.jobs.get(id);
+  }
 
+  /** Send a job this server has claimed. */
+  private async send(job: PublishJob): Promise<PublishJob> {
     const account = await this.accounts.get(job.accountId);
-    const token = await this.token(job.accountId);
+    const token = await this.token(job.accountId).catch(() => null);
     // Checked here, where every post passes, so no route and no saved post can go around it.
     if (!account || account.tenant !== job.tenant || account.status !== "connected" || !token) {
       job.state = "failed"; job.error = "account_not_connected"; this.log(job, "error", "Account not connected");
       job.attempts += 1; await this.finalizeFailure(job); return job;
     }
 
-    job.state = "publishing"; job.attempts += 1; job.updatedAt = this.now();
+    job.attempts += 1; job.updatedAt = this.now();
     this.log(job, "info", `Publishing to ${job.platform} (attempt ${job.attempts})`);
     await this.persist(job);
 
-    const { result, refreshedToken } = await executeJob(job, token, { registry: this.registry, oauth: this.oauth, now: this.now });
+    // One post that throws must not take the rest of the queue down with it.
+    const { result, refreshedToken } = await executeJob(job, token, { registry: this.registry, oauth: this.oauth, now: this.now })
+      .catch((e): WorkerOutcome => ({ result: { ok: false, platform: job.platform, error: redact(String(e)).slice(0, 200), at: this.now() }, refreshedToken: null }));
     if (refreshedToken) { // re-persist the refreshed token (still encrypted)
       await this.credentials.save(sealToken(job.accountId, job.platform, refreshedToken));
       await this.accounts.save({ ...account, tokenExpiresAt: refreshedToken.expiresAt });
@@ -218,8 +241,9 @@ export class SocialPublishingEngine {
 
   private async finalizeFailure(job: PublishJob) {
     // A platform that isn't connected to a real provider won't be by the next retry; trying
-    // again five times only delays telling the founder.
-    const permanent = (job.error ?? "").startsWith(NOT_LIVE);
+    // again five times only delays telling the founder. And one that may be up already must
+    // not go up twice.
+    const permanent = [NOT_LIVE, MAYBE_SENT].some((p) => job.error?.startsWith(p));
     if (!permanent && job.attempts <= job.maxRetries) {
       job.state = "queued";
       job.nextAttemptAt = this.now() + backoffMs(job.attempts);
@@ -240,47 +264,51 @@ export class SocialPublishingEngine {
     });
   }
 
-  /** Dispatch every due job (scheduled time reached + backoff elapsed). Run repeatedly.
-   *
-   * The cron worker may run in a different serverless instance from the request that
-   * created the job, so always refresh the working set from the durable job store first.
-   */
   /**
-   * Run every job that is due.
+   * Run every job that is due: scheduled time reached, backoff elapsed.
    *
    * `until` is a wall-clock time after which no further job is STARTED. Each job is a
-   * network call to a platform, run one after another, over every due job in the table —
-   * so a backlog alone could outlast the 60s function calling this, which had already spent
-   * its own 45s budget before getting here. Jobs not started stay due and the next pass,
-   * ten minutes away, takes them.
+   * network call to a platform, one after another, so a backlog alone could outlast the 60s
+   * function calling this. Jobs not started stay due and the next pass takes them.
+   *
+   * Two kinds are not sent but handed back to the owner, with retry left to them: a post more
+   * than a day late, and one whose server vanished halfway, which may be up already.
    */
   async dispatchDue(now = this.now(), opts: { until?: number } = {}): Promise<PublishJob[]> {
-    const stored = await this.jobs.list();
-    for (const job of stored) {
-      if (!this.jobMem.has(job.id) || this.jobMem.get(job.id)!.updatedAt < job.updatedAt) {
-        this.jobMem.set(job.id, job);
-      }
-    }
-    const due = [...this.jobMem.values()].filter((j) => isDue(j, now));
     const out: PublishJob[] = [];
-    for (const j of due) {
+    for (const due of await this.jobs.due(now, now - STUCK_MS)) {
       if (opts.until !== undefined && Date.now() >= opts.until) break;
-      out.push((await this.runJob(j.id))!);
+      const stuck = due.state === "publishing", late = now - (due.scheduledAt ?? due.createdAt) > TOO_LATE_MS;
+      if (!stuck && !late) { const job = await this.runJob(due.id); if (job) out.push(job); continue; }
+      const job = await this.jobs.claim(due.id, this.now(), [due.state]);
+      if (job) out.push(await this.handBack(job, stuck
+        ? `${MAYBE_SENT}: Populr was cut off while sending it. Look at the account before you press retry.`
+        : "Not sent, because it was more than a day late. Press retry to post it now."));
     }
     return out;
   }
 
+  private async handBack(job: PublishJob, why: string): Promise<PublishJob> {
+    job.state = "dead_letter"; job.error = why; job.updatedAt = this.now();
+    this.log(job, "error", why);
+    await this.persist(job);
+    return job;
+  }
+
   async retry(tenant: string, id: string): Promise<PublishJob | null> {
-    const job = this.jobMem.get(id) ?? (await this.jobs.get(id));
-    if (job?.tenant !== tenant) return null;
-    if (job.state !== "failed" && job.state !== "dead_letter") return job;
-    job.state = "queued"; job.error = null; job.nextAttemptAt = null; job.attempts = 0;
-    this.log(job, "info", "Manual retry"); await this.persist(job);
-    return this.runJob(id);
+    const had = await this.jobs.get(id);
+    if (had?.tenant !== tenant) return null;
+    // Taken straight from "failed", so pressing retry twice sends it once.
+    const job = await this.jobs.claim(id, this.now(), ["failed", "dead_letter"]);
+    if (!job) return this.jobs.get(id);
+    // It is wanted now, whatever time it was meant for, or its own retries would be too late.
+    job.error = null; job.nextAttemptAt = null; job.attempts = 0; job.scheduledAt = this.now();
+    this.log(job, "info", "Manual retry");
+    return this.send(job);
   }
 
   async cancel(tenant: string, id: string): Promise<boolean> {
-    const job = this.jobMem.get(id) ?? (await this.jobs.get(id));
+    const job = await this.jobs.get(id);
     if (!job || job.tenant !== tenant || job.state === "published" || job.state === "cancelled") return false;
     job.state = "cancelled"; job.updatedAt = this.now(); this.log(job, "info", "Cancelled"); await this.persist(job);
     return true;
@@ -336,7 +364,7 @@ export class SocialPublishingEngine {
     return { applied: true, jobId: job.id, change: job.state };
   }
 
-  getJob(id: string) { return this.jobMem.get(id) ?? this.jobs.get(id); }
+  getJob(id: string) { return this.jobs.get(id); }
   listJobs(tenant?: string) { return this.jobs.list(tenant); }
   listHistory(tenant: string) { return this.history.list(tenant); }
 
@@ -345,8 +373,9 @@ export class SocialPublishingEngine {
     return [...this.jobMem.values()].filter((j) => j.tenant === tenant && j.state === "scheduled").sort((a, b) => (a.scheduledAt ?? 0) - (b.scheduledAt ?? 0));
   }
 
-  metrics(tenant?: string): QueueMetrics {
-    const all = [...this.jobMem.values()].filter((j) => !tenant || j.tenant === tenant);
+  /** Counts the jobs given, or only what this server has touched, which is rarely all of them. */
+  metrics(tenant?: string, jobs: PublishJob[] = [...this.jobMem.values()]): QueueMetrics {
+    const all = jobs.filter((j) => !tenant || j.tenant === tenant);
     const c = (s: PublishJob["state"]) => all.filter((j) => j.state === s).length;
     const retrying = all.filter((j) => j.state === "queued" && j.attempts > 0).length;
     const attempted = all.filter((j) => j.attempts > 0);

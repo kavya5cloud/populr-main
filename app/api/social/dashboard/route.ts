@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     ok: true,
     accounts,
-    metrics: engine.metrics(tenant),
+    metrics: engine.metrics(tenant, jobs),
     calendar,
     jobs: jobs.slice(0, 30).map((j) => ({ id: j.id, platform: j.platform, state: j.state, attempts: j.attempts, scheduledAt: j.scheduledAt, text: j.content.text.slice(0, 60), error: j.error })),
     history: history.slice(0, 20),

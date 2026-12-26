@@ -80,10 +80,10 @@ describe("each gap names its own next action", () => {
   });
 });
 
-describe("the publisher is given two missed runs before anyone is told", () => {
+describe("the publisher is given an hour before anyone is told", () => {
   it("tolerates one late run, because scheduled jobs are routinely delayed", () => {
-    expect(isStale({ at: NOW - 15 * 60_000, dispatched: 0, tenants: 0 }, NOW)).toBe(false);
-    expect(isStale({ at: NOW - 31 * 60_000, dispatched: 0, tenants: 0 }, NOW)).toBe(true);
+    expect(isStale({ at: NOW - 31 * 60_000, dispatched: 0, tenants: 0 }, NOW)).toBe(false);
+    expect(isStale({ at: NOW - 61 * 60_000, dispatched: 0, tenants: 0 }, NOW)).toBe(true);
   });
 
   it("treats never having run as stale", () => {

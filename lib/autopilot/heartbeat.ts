@@ -29,7 +29,33 @@ async function ensure(sql: Sql) {
     tenants INT NOT NULL DEFAULT 0,
     CONSTRAINT one_row CHECK (id)
   )`;
+  await sql`ALTER TABLE publisher_heartbeat ADD COLUMN IF NOT EXISTS busy_until BIGINT NOT NULL DEFAULT 0`;
   ready = true;
+}
+
+/**
+ * Start a pass, unless one is already running. Two things start it, Vercel and GitHub, and two
+ * passes at once could each write and send the same post.
+ *
+ * Returns a number to hand to endPass, or null when another pass has it. It lapses by itself, so
+ * a pass that is killed can't hold up the rest. Throws if the database can't be asked: not
+ * knowing is a reason not to send.
+ */
+export async function beginPass(now: number, forMs: number): Promise<number | null> {
+  const sql = db(), until = now + forMs;
+  if (!sql) return until;
+  await ensure(sql);
+  const rows = (await sql`
+    INSERT INTO publisher_heartbeat (id, at, busy_until) VALUES (true, 0, ${until})
+    ON CONFLICT (id) DO UPDATE SET busy_until = EXCLUDED.busy_until WHERE publisher_heartbeat.busy_until <= ${now}
+    RETURNING id`) as unknown[];
+  return rows.length ? until : null;
+}
+
+/** Let the next pass start. Only the pass that holds the turn can give it up. */
+export async function endPass(until: number): Promise<void> {
+  const sql = db();
+  if (sql) await sql`UPDATE publisher_heartbeat SET busy_until = 0 WHERE busy_until = ${until}`.catch(() => {});
 }
 
 /** Record that a publishing pass completed. Never throws: bookkeeping must not fail a run. */
@@ -57,7 +83,7 @@ export async function lastHeartbeat(): Promise<Heartbeat | null> {
     await ensure(sql);
     const rows = (await sql`SELECT at, dispatched, tenants FROM publisher_heartbeat WHERE id = true`) as
       { at: string | number; dispatched: number; tenants: number }[];
-    if (!rows[0]) return null;
+    if (!Number(rows[0]?.at)) return null;   // no row, or a first pass that hasn't finished
     return { at: Number(rows[0].at), dispatched: rows[0].dispatched, tenants: rows[0].tenants };
   } catch {
     return null;
@@ -67,11 +93,10 @@ export async function lastHeartbeat(): Promise<Heartbeat | null> {
 /**
  * How long a silence means something is wrong.
  *
- * The schedule is every ten minutes. Thirty allows two missed runs before anyone is told,
- * because GitHub Actions delays scheduled jobs under load routinely and an alarm that cries
- * at the first late run is an alarm nobody reads.
+ * The schedule is every fifteen minutes and Vercel may start each run up to fifteen late, so
+ * half an hour between two passes is normal. An hour means at least one was missed.
  */
-export const STALE_AFTER_MS = 30 * 60_000;
+export const STALE_AFTER_MS = 60 * 60_000;
 
 export function isStale(beat: Heartbeat | null, now: number): boolean {
   return !beat || now - beat.at > STALE_AFTER_MS;

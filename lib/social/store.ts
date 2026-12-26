@@ -1,5 +1,6 @@
 import { type Sql, RUNTIME_DDL } from "@/lib/db";
-import type { ConnectedAccount, Draft, PublishHistoryEntry, PublishJob, SocialPlatform } from "./types";
+import { isDue } from "./scheduler";
+import type { ConnectedAccount, Draft, JobState, PublishHistoryEntry, PublishJob, SocialPlatform } from "./types";
 
 // Persistence for the Cross-Platform Publishing System — connected accounts, drafts,
 // publishing jobs / scheduled posts, and publish history. Repository pattern: in-memory
@@ -7,7 +8,16 @@ import type { ConnectedAccount, Draft, PublishHistoryEntry, PublishJob, SocialPl
 
 export interface AccountStore { save(a: ConnectedAccount): Promise<void>; get(id: string): Promise<ConnectedAccount | null>; list(tenant: string): Promise<ConnectedAccount[]>; remove(id: string): Promise<void>; }
 export interface DraftStore { save(d: Draft): Promise<void>; get(id: string): Promise<Draft | null>; list(tenant: string): Promise<Draft[]>; remove(id: string): Promise<void>; }
-export interface JobStore { save(j: PublishJob): Promise<void>; get(id: string): Promise<PublishJob | null>; list(tenant?: string): Promise<PublishJob[]>; }
+export interface JobStore {
+  save(j: PublishJob): Promise<void>; get(id: string): Promise<PublishJob | null>; list(tenant?: string): Promise<PublishJob[]>;
+  /** Everything due, oldest first, and anything still mid-send since before `stuckBefore`. */
+  due(now: number, stuckBefore: number): Promise<PublishJob[]>;
+  /** Take a job in one of these states so that nobody else can send it. Null if someone has. */
+  claim(id: string, now: number, from?: JobState[]): Promise<PublishJob | null>;
+  /** The newest job made with this key since then. */
+  byKey(tenant: string, key: string, since: number): Promise<PublishJob | null>;
+}
+const WAITING: JobState[] = ["queued", "scheduled"];
 export interface HistoryStore { append(e: PublishHistoryEntry): Promise<void>; list(tenant: string, limit?: number): Promise<PublishHistoryEntry[]>; }
 
 // ---- In-memory ----
@@ -31,6 +41,18 @@ export class InMemoryJobStore implements JobStore {
   async save(j: PublishJob) { this.m.set(j.id, { ...j }); }
   async get(id: string) { const j = this.m.get(id); return j ? { ...j } : null; }
   async list(tenant?: string) { return [...this.m.values()].filter((j) => !tenant || j.tenant === tenant).sort((a, b) => b.createdAt - a.createdAt); }
+  async due(now: number, stuckBefore: number) {
+    return [...this.m.values()].filter((j) => isDue(j, now) || (j.state === "publishing" && j.updatedAt < stuckBefore))
+      .sort((a, b) => (a.scheduledAt ?? a.createdAt) - (b.scheduledAt ?? b.createdAt)).map((j) => ({ ...j }));
+  }
+  async claim(id: string, now: number, from = WAITING) {
+    const j = this.m.get(id); if (!j || !from.includes(j.state)) return null;
+    const mine: PublishJob = { ...j, state: "publishing", updatedAt: now };
+    this.m.set(id, mine); return { ...mine };
+  }
+  async byKey(tenant: string, key: string, since: number) {
+    return (await this.list(tenant)).find((j) => j.idempotencyKey === key && j.createdAt >= since) ?? null;
+  }
 }
 export class InMemoryHistoryStore implements HistoryStore {
   private a: PublishHistoryEntry[] = [];
@@ -89,6 +111,28 @@ export class NeonJobStore implements JobStore {
   async save(j: PublishJob) { await ensureTables(this.sql); await this.sql`INSERT INTO social_jobs (id, tenant, account_id, platform, state, scheduled_at, attempts, data, created_at, updated_at) VALUES (${j.id}, ${j.tenant}, ${j.accountId}, ${j.platform}, ${j.state}, ${j.scheduledAt}, ${j.attempts}, ${JSON.stringify(j)}::jsonb, ${j.createdAt}, ${j.updatedAt}) ON CONFLICT (id) DO UPDATE SET state = EXCLUDED.state, scheduled_at = EXCLUDED.scheduled_at, attempts = EXCLUDED.attempts, data = EXCLUDED.data, updated_at = EXCLUDED.updated_at`; }
   async get(id: string) { await ensureTables(this.sql); const r = (await this.sql`SELECT data FROM social_jobs WHERE id = ${id}`) as { data: PublishJob }[]; return r[0]?.data ?? null; }
   async list(tenant?: string) { await ensureTables(this.sql); const r = tenant ? (await this.sql`SELECT data FROM social_jobs WHERE tenant = ${tenant} ORDER BY created_at DESC LIMIT 300`) as { data: PublishJob }[] : (await this.sql`SELECT data FROM social_jobs ORDER BY created_at DESC LIMIT 300`) as { data: PublishJob }[]; return r.map((x) => x.data); }
+  async due(now: number, stuckBefore: number) {
+    await ensureTables(this.sql);
+    const r = (await this.sql`SELECT data FROM social_jobs
+      WHERE (state IN ('queued', 'scheduled') AND COALESCE(scheduled_at, 0) <= ${now} AND COALESCE((data->>'nextAttemptAt')::bigint, 0) <= ${now})
+         OR (state = 'publishing' AND updated_at < ${stuckBefore})
+      ORDER BY COALESCE(scheduled_at, created_at) LIMIT 200`) as { data: PublishJob }[];
+    return r.map((x) => x.data);
+  }
+  async claim(id: string, now: number, from = WAITING) {
+    await ensureTables(this.sql);
+    // One statement, so of two servers that want the same post only one gets a row back.
+    const r = (await this.sql`UPDATE social_jobs SET state = 'publishing', updated_at = ${now},
+        data = data || jsonb_build_object('state', 'publishing', 'updatedAt', ${now}::bigint)
+      WHERE id = ${id} AND state = ANY(${from}::text[]) RETURNING data`) as { data: PublishJob }[];
+    return r[0]?.data ?? null;
+  }
+  async byKey(tenant: string, key: string, since: number) {
+    await ensureTables(this.sql);
+    const r = (await this.sql`SELECT data FROM social_jobs WHERE tenant = ${tenant} AND created_at >= ${since}
+      AND data->>'idempotencyKey' = ${key} ORDER BY created_at DESC LIMIT 1`) as { data: PublishJob }[];
+    return r[0]?.data ?? null;
+  }
 }
 export class NeonHistoryStore implements HistoryStore {
   constructor(private sql: Sql) {}

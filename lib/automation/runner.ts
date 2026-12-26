@@ -1,4 +1,5 @@
 import { createAdapterRegistry } from "@/lib/social/registry";
+import { TOO_LATE_MS } from "@/lib/social/scheduler";
 import type { ConnectedAccount, SocialPlatform } from "@/lib/social/types";
 import { materialize, setState } from "./engine";
 import { prePublish, type PrePublishResult } from "./prepublish";
@@ -145,7 +146,8 @@ export async function runDue(
   let working = queue;
 
   const ready = working
-    .filter((q) => q.state === "upcoming" && q.at <= opts.now)
+    // Connecting an account must not let out every post that piled up before it.
+    .filter((q) => q.state === "upcoming" && q.at <= opts.now && opts.now - q.at <= TOO_LATE_MS)
     .sort((a, b) => a.at - b.at || a.order - b.order)
     .slice(0, opts.max ?? 25);
 
@@ -159,7 +161,7 @@ export async function runDue(
   // sequential. Twenty-five of those do not fit in a sixty-second function, so the run was
   // being killed part-way — which is how slots ended up stranded in `publishing`. Returning
   // early is strictly better than being terminated: the queue is saved, nothing is claimed
-  // and abandoned, and the next pass is ten minutes away.
+  // and abandoned, and the next pass is minutes away.
   const startedAt = Date.now();
   const budgetMs = opts.budgetMs ?? 40_000;
 
@@ -177,7 +179,7 @@ export async function runDue(
     //
     // This used to generate first and check second, which meant a tenant with no connected
     // account paid for a model call on every due slot, every run — and then threw the text
-    // away unread. With the publish pass running every ten minutes that quietly consumed the
+    // away unread. With the publish pass running all day that quietly consumed the
     // day's whole token budget, so by the time a human asked the CMO a question the good
     // model was rate-limited and the answer came from the smallest one in the chain. The
     // symptom looked like "the AI got worse"; the cause was content nobody would ever see.
@@ -270,17 +272,13 @@ export async function runDue(
   return { queue: working, outcomes };
 }
 
-/**
- * Retry failures whose cause could plausibly have cleared.
- *
- * Backoff is exponential on the attempt count encoded in the note; nothing is retried
- * more than `maxAttempts` times, because a queue that retries forever is a queue nobody
- * reads.
- */
+/** Slots from before `tries` existed kept the count in their note. */
+const triesOf = (slot: QueueItem) => slot.tries ?? Number(/attempt (\d+)/.exec(slot.note ?? "")?.[1] ?? 0);
+
 /**
  * How long a claim may be held before it is assumed dead.
  *
- * The publish pass runs every ten minutes with a sixty-second ceiling, so nothing legitimate
+ * The publish pass runs every fifteen minutes with a sixty-second ceiling, so nothing legitimate
  * holds a claim for five. Anything older belongs to a run that no longer exists.
  */
 export const STALE_CLAIM_MS = 5 * 60_000;
@@ -311,12 +309,18 @@ export function reclaimStalled(
     const claimed = slot.claimedAt ?? 0;
     if (opts.now - claimed < stale) return slot;
     reclaimed.push(slot.id);
-    const attempts = Number(/attempt (\d+)/.exec(slot.note ?? "")?.[1] ?? 0);
-    return { ...slot, state: "failed" as const, claimedAt: null, note: `attempt ${attempts} — publish did not finish` };
+    return { ...slot, state: "failed" as const, claimedAt: null, note: `attempt ${triesOf(slot)} — publish did not finish` };
   });
   return { queue: next, reclaimed };
 }
 
+/**
+ * Retry failures whose cause could plausibly have cleared.
+ *
+ * Backoff is exponential on the number of tries; nothing is retried more than `maxAttempts`
+ * times or once it is too late to send, because a queue that retries forever is a queue
+ * nobody reads.
+ */
 export function retryFailed(
   queue: QueueItem[],
   opts: { now: number; maxAttempts?: number },
@@ -326,15 +330,16 @@ export function retryFailed(
 
   const next = queue.map((slot) => {
     if (slot.state !== "failed") return slot;
-    const attempts = Number(/attempt (\d+)/.exec(slot.note ?? "")?.[1] ?? 0);
+    const attempts = triesOf(slot);
     if (attempts >= max) return slot;                       // give up loudly, not silently
+    if (opts.now - slot.at > TOO_LATE_MS) return slot;
     // 1m, 2m, 4m — the same backoff shape the Publishing Engine uses for its own retries.
     const waitMs = 60_000 * Math.pow(2, attempts);
     if (opts.now < slot.at + waitMs) return slot;           // not due for another try yet
     retried.push(slot.id);
     // Straight back to upcoming: the next run claims it through the normal publish path,
     // so retries and first attempts share one code path rather than drifting apart.
-    return { ...slot, state: "upcoming" as const, note: `attempt ${attempts + 1}` };
+    return { ...slot, state: "upcoming" as const, tries: attempts + 1, note: `attempt ${attempts + 1}` };
   });
 
   return { queue: next, retried };

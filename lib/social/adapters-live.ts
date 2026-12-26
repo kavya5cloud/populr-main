@@ -1,5 +1,5 @@
-import { CONSTRAINTS } from "./adapters";
-import { describeError, isRetryable, redact, request } from "./http";
+import { CONSTRAINTS, MAYBE_SENT } from "./adapters";
+import { describeError, isRetryable, redact, request, type HttpResult } from "./http";
 import type {
   ConnectionCheck, OAuthToken, PlatformConstraints, PublishRequest, PublishResult,
   SocialAdapter, SocialPlatform,
@@ -40,6 +40,12 @@ function checkConstraints(platform: SocialPlatform, req: PublishRequest): string
 function failure(platform: SocialPlatform, at: number, detail: string, retryable: boolean): PublishResult {
   return { ok: false, platform, error: retryable ? `${detail} (retryable)` : detail, at };
 }
+
+/** The post was sent off and nobody said whether it arrived. */
+function unclear(platform: SocialPlatform, at: number, what: string): PublishResult {
+  return failure(platform, at, `${MAYBE_SENT}: ${what}. Look at the account before you press retry.`, false);
+}
+const noAnswer = (r: HttpResult) => r.status === 0 && !!r.error?.startsWith("no response");
 
 // ---------------------------------------------------------------- LinkedIn
 
@@ -96,12 +102,13 @@ export class LinkedInAdapter implements SocialAdapter {
       method: "POST", headers: this.headers(token), body: JSON.stringify(body),
     });
 
+    if (noAnswer(res)) return unclear(this.platform, at, "LinkedIn didn't answer in time");
     if (!res.ok) return failure(this.platform, at, describeError(res), isRetryable(res.status));
 
     // The created post's URN comes back in a header, not the body.
     const urn = res.headers?.get("x-restli-id")
       ?? (res.body && typeof res.body === "object" ? String((res.body as Record<string, unknown>).id ?? "") : "");
-    if (!urn) return failure(this.platform, at, "LinkedIn accepted the post but returned no id", false);
+    if (!urn) return unclear(this.platform, at, "LinkedIn accepted the post but returned no id");
 
     return {
       ok: true, platform: this.platform, externalId: urn,
@@ -201,6 +208,7 @@ export class XAdapter implements SocialAdapter {
       body: JSON.stringify({ text: req.content.text }),
     });
 
+    if (noAnswer(res)) return unclear(this.platform, at, "X didn't answer in time");
     if (!res.ok) {
       const detail = res.status === 403
         ? `X refused the post — v2 write access needs a paid API tier (${describeError(res)})`
@@ -210,7 +218,7 @@ export class XAdapter implements SocialAdapter {
 
     const data = (res.body as Record<string, unknown>)?.data as Record<string, unknown> | undefined;
     const id = data && typeof data.id === "string" ? data.id : "";
-    if (!id) return failure(this.platform, at, "X accepted the post but returned no id", false);
+    if (!id) return unclear(this.platform, at, "X accepted the post but returned no id");
 
     const handle = token.handle?.replace(/^@/, "") || "i";
     return { ok: true, platform: this.platform, externalId: id, permalink: `https://x.com/${handle}/status/${id}`, at };

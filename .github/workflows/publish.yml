@@ -1,19 +1,12 @@
 name: Publish due posts
 
-# The job that actually publishes.
+# The spare starter for publishing, and the only one for the agents and the WhatsApp digest.
 #
-# Populr plans posts and shows "next post tomorrow 9:00 AM", but something has to come along
-# and send them. That used to be a Vercel cron; it was removed when the Hobby plan's two-cron
-# limit broke a deploy, and nothing replaced it — so slots came due and sat there while the
-# app said marketing was running.
+# Vercel starts the publish pass every fifteen minutes (`schedules` in vercel.json). This makes
+# the same call in case that stops. GitHub is asked for every ten minutes and in practice starts
+# it every five or six hours, which is why it is no longer the one that matters.
 #
-# Vercel Hobby allows two cron jobs at daily granularity, and both are spent on
-# publish-reminders and outcome-snapshots. Daily is too coarse here: a post scheduled for
-# 09:00 would go out whenever the single daily run happened. GitHub Actions gives a finer
-# interval at no cost, and lives in the repo rather than a third-party dashboard.
-#
-# One call does everything: the route drains due automation slots and dispatches scheduled
-# social jobs in the same pass.
+# The two can't collide: a call that arrives while a pass is running answers "busy".
 #
 # Setup — both under Settings → Secrets and variables → Actions:
 #   Secret   CRON_SECRET   the same value as CRON_SECRET in Vercel

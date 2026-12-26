@@ -118,30 +118,21 @@ recomputation, and a regression for acronym casing in style prefixes.
 
 ## Running automated publishing
 
-The automation endpoint is deliberately **not** in `vercel.json`. Vercel's Hobby plan
-allows two cron jobs at daily granularity, and a once-a-day publishing cron is not a
-schedule. Registering a third at `* * * * *` fails the deployment outright — which is how
-this was found.
-
-Drive it from any external scheduler that can make an authenticated request each minute:
+Vercel starts it every fifteen minutes: `schedules` → `publish-due` in `vercel.json`. That is
+the most often the Hobby plan allows, and each run may start up to fifteen minutes late.
+`.github/workflows/publish.yml` makes the same call a few times a day, in case the first stops:
 
 ```
 GET https://<your-domain>/api/cron/automation-publish
 Authorization: Bearer $CRON_SECRET
 ```
 
-The endpoint is idempotent — slot claims are guarded state transitions and each publish
-carries the slot id as its idempotency key — so an overlapping call, a retry, or a
-duplicate scheduler cannot double-publish. Calling it more often than needed is safe;
-calling it less often just delays posts.
+One run: posts somebody set a time for, then the automatic ones (retry, claim, publish, extend
+the horizon). Rules it keeps, all in `tests/publish-on-time.test.ts`:
 
-**On a Pro plan**, add it back and drop the external trigger:
-
-```json
-{ "path": "/api/cron/automation-publish", "schedule": "* * * * *" }
-```
-
-One run does everything in order: retry what is due, claim and publish due slots, dispatch
-the Publishing Engine's own scheduled queue, then extend the horizon. It was previously two
-separate every-minute crons racing each other over the same engine; merging them removed
-the race and halved the cron count.
+- **One at a time.** A second call while one is running answers `busy` and does nothing.
+- **Once.** A job is taken in one database statement before it is sent, and a request's key is
+  looked up in the saved jobs. If a platform never answers, the post is handed to its owner
+  with "This may already be posted" rather than sent again.
+- **Not months later.** More than a day late, a scheduled post is handed back with a retry
+  button and an automatic one is marked missed.

@@ -142,7 +142,7 @@ export function assessAutopilot(input: ReadinessInput): Readiness {
       code: "publisher_stalled", blocking: true,
       title: input.heartbeat ? "The publisher has gone quiet" : "The publisher has never run",
       detail: input.heartbeat
-        ? "Nothing has published in over half an hour. Due posts are queued, not lost."
+        ? "The publisher hasn't run for over an hour. A post up to a day late still goes out once it does."
         : "No publishing pass has ever completed, so scheduled posts are sitting in the queue.",
       fix: null,
     });

@@ -195,7 +195,9 @@ what a user needs is evidence it started.
 ### A scheduled post publishes
 
 ```
-GitHub Actions (every 10 min)  →  GET /api/cron/automation-publish
+Vercel Schedules (every 15 min; GitHub Actions as a spare)  →  GET /api/cron/automation-publish
+  → beginPass()   lib/autopilot/heartbeat.ts   one pass at a time
+  → dispatchDue() lib/social/engine.ts         posts somebody set a time for, first
   → runDue()  lib/automation/runner.ts
       claim the slot   upcoming → publishing   (rejected if not upcoming — no double-claim)
       preflight        account connected? token live? ← BEFORE generating

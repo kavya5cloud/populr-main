@@ -19,6 +19,7 @@ type Hist = { id: string; platform: string; state: string; permalink: string | n
 type Draft = { id: string; title: string; platforms: string[]; content: { text: string }; updatedAt: number };
 
 const LABEL: Record<string, string> = { linkedin: "LinkedIn", instagram_business: "Instagram", facebook_pages: "Facebook", x: "X", threads: "Threads", pinterest: "Pinterest" };
+const says = (state: string) => (state === "dead_letter" ? "not sent" : state.replace(/_/g, " "));
 const STATE_CLASS: Record<string, string> = { published: "job-ok", failed: "job-bad", dead_letter: "job-bad", cancelled: "job-muted", scheduled: "job-warn", queued: "job-warn", publishing: "job-warn", connected: "job-ok", disconnected: "job-muted", expired: "job-warn", error: "job-bad" };
 
 export default function SocialDashboard() {
@@ -187,7 +188,7 @@ export default function SocialDashboard() {
           {jobs.length ? jobs.map((j) => (
             <div key={j.id} className="job-row">
               <span className="job-type">{LABEL[j.platform] ?? j.platform}</span>
-              <span className={"job-state " + (STATE_CLASS[j.state] ?? "")}>{j.state.replace(/_/g, " ")}</span>
+              <span className={"job-state " + (STATE_CLASS[j.state] ?? "")}>{says(j.state)}</span>
               <span className="lw-muted">{j.text}{j.attempts > 1 ? ` · ${j.attempts} tries` : ""}{j.error ? ` · ${j.error}` : ""}</span>
               <span className="job-meta">
                 {(j.state === "failed" || j.state === "dead_letter") && <button className="lw-chip" onClick={() => jobAction("retry", j.id)}>retry</button>}
@@ -202,7 +203,7 @@ export default function SocialDashboard() {
         <h2 className="lw-h2">Already published</h2>
         <div className="job-list">
           {history.length ? history.map((h) => (
-            <div key={h.id} className="job-row"><span className="job-type">{LABEL[h.platform] ?? h.platform}</span><span className={"job-state " + (STATE_CLASS[h.state] ?? "")}>{h.state.replace(/_/g, " ")}</span><span className="lw-muted">{h.permalink ?? "—"}</span><span className="job-meta">{h.attempts} attempt{h.attempts === 1 ? "" : "s"}</span></div>
+            <div key={h.id} className="job-row"><span className="job-type">{LABEL[h.platform] ?? h.platform}</span><span className={"job-state " + (STATE_CLASS[h.state] ?? "")}>{says(h.state)}</span><span className="lw-muted">{h.permalink ?? "—"}</span><span className="job-meta">{h.attempts} attempt{h.attempts === 1 ? "" : "s"}</span></div>
           )) : <div className="lw-muted">No history yet.</div>}
         </div>
       </section>

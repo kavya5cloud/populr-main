@@ -27,6 +27,10 @@ const CONSTRAINTS: Record<SocialPlatform, Omit<PlatformConstraints, "platform">>
 /** Marks a failure that retrying cannot fix. The engine sends these straight to dead letter. */
 export const NOT_LIVE = "not_live";
 
+/** How an error starts when the post was handed over and no clear answer came back. It is never
+ *  sent again by itself, because the first one may be up already. */
+export const MAYBE_SENT = "This may already be posted";
+
 /**
  * The reference adapter publishes nowhere. It returned success with a populr:// permalink,
  * which in development is the point — and in production meant every platform without app

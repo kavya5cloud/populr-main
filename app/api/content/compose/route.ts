@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
@@ -149,7 +150,7 @@ export async function POST(req: NextRequest) {
         content: { text, assetIds: assets.map((a) => a.id) }, assets,
         // The key includes the text, so editing and re-publishing is a new post rather
         // than being de-duplicated against the version that already went out.
-        idempotencyKey: `compose:${composed.id}:${variant.platform}:${text.length}`,
+        idempotencyKey: `compose:${composed.id}:${variant.platform}:${createHash("sha256").update(text).digest("hex").slice(0, 16)}`,
       };
 
       if (action === "schedule") {

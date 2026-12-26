@@ -11,21 +11,32 @@ import type { Automation, QueueItem } from "./types";
 export interface AutomationRepo {
   listAutomations(tenant: string): Promise<Automation[]>;
   saveAutomation(a: Automation): Promise<void>;
-  listQueue(tenant: string, limit?: number): Promise<QueueItem[]>;
+  /** The first `limit` slots, soonest first, leaving out any due before `since`. */
+  listQueue(tenant: string, limit?: number, since?: number): Promise<QueueItem[]>;
   saveQueue(items: QueueItem[]): Promise<void>;
+  /** Close every slot, for everyone, that was due before this and never went out. */
+  skipMissed(before: number): Promise<number>;
   /** Tenants with at least one active automation — what the cron iterates. */
   activeTenants(): Promise<string[]>;
 }
+
+/** What the owner reads next to a slot whose day has passed. */
+const MISSED = "Missed: it was more than a day late, so it wasn't posted.";
 
 export class InMemoryAutomationRepo implements AutomationRepo {
   private autos = new Map<string, Automation>();
   private queue = new Map<string, QueueItem>();
   async listAutomations(tenant: string) { return [...this.autos.values()].filter((a) => a.tenant === tenant); }
   async saveAutomation(a: Automation) { this.autos.set(a.id, a); }
-  async listQueue(tenant: string, limit = 500) {
-    return [...this.queue.values()].filter((q) => q.tenant === tenant).sort((a, b) => a.at - b.at).slice(0, limit);
+  async listQueue(tenant: string, limit = 500, since = 0) {
+    return [...this.queue.values()].filter((q) => q.tenant === tenant && q.at >= since).sort((a, b) => a.at - b.at).slice(0, limit);
   }
   async saveQueue(items: QueueItem[]) { for (const i of items) this.queue.set(i.id, i); }
+  async skipMissed(before: number) {
+    const missed = [...this.queue.values()].filter((q) => (q.state === "upcoming" || q.state === "waiting_approval") && q.at < before);
+    await this.saveQueue(missed.map((q) => ({ ...q, state: "skipped", note: MISSED })));
+    return missed.length;
+  }
   async activeTenants() { return [...new Set([...this.autos.values()].filter((a) => a.active).map((a) => a.tenant))]; }
 }
 
@@ -60,20 +71,32 @@ export class NeonAutomationRepo implements AutomationRepo {
       ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, active = EXCLUDED.active, updated_at = EXCLUDED.updated_at`;
   }
 
-  async listQueue(tenant: string, limit = 500) {
+  async listQueue(tenant: string, limit = 500, since = 0) {
     await ensureTables(this.sql);
-    const rows = await this.sql`SELECT data FROM automation_queue WHERE tenant = ${tenant}
+    const rows = await this.sql`SELECT data FROM automation_queue WHERE tenant = ${tenant} AND at >= ${since}
       ORDER BY at ASC LIMIT ${limit}` as { data: QueueItem }[];
     return rows.map((r) => r.data);
   }
 
   async saveQueue(items: QueueItem[]) {
     await ensureTables(this.sql);
-    for (const i of items) {
+    // One statement for the lot. A trip to the database per slot took a quarter of a second
+    // each, so two customers' queues used up the whole publish pass. A row can only be written
+    // once per statement, hence the Map.
+    const rows = [...new Map(items.map((i) => [i.id, i])).values()];
+    for (let n = 0; n < rows.length; n += 500) {
       await this.sql`INSERT INTO automation_queue (id, tenant, automation_id, at, state, data)
-        VALUES (${i.id}, ${i.tenant}, ${i.automationId}, ${i.at}, ${i.state}, ${JSON.stringify(i)})
+        SELECT x->>'id', x->>'tenant', x->>'automationId', (x->>'at')::bigint, x->>'state', x
+        FROM jsonb_array_elements(${JSON.stringify(rows.slice(n, n + 500))}::jsonb) x
         ON CONFLICT (id) DO UPDATE SET state = EXCLUDED.state, at = EXCLUDED.at, data = EXCLUDED.data`;
     }
+  }
+
+  async skipMissed(before: number) {
+    await ensureTables(this.sql);
+    const rows = await this.sql`UPDATE automation_queue SET state = 'skipped', data = data || ${JSON.stringify({ state: "skipped", note: MISSED })}::jsonb
+      WHERE state IN ('upcoming', 'waiting_approval') AND at < ${before} RETURNING id` as { id: string }[];
+    return rows.length;
   }
 
   async activeTenants() {

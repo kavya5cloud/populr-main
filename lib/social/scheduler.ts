@@ -37,6 +37,9 @@ export function isDue(job: PublishJob, now: number): boolean {
   return job.scheduledAt == null || now >= job.scheduledAt;
 }
 
+/** Later than this and a post isn't sent: "tonight only" is worse a day later than not at all. */
+export const TOO_LATE_MS = 24 * 60 * 60_000;
+
 const BASE_BACKOFF_MS = 30_000;   // 30s
 const MAX_BACKOFF_MS = 60 * 60_000; // 1h
 

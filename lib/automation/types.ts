@@ -95,6 +95,8 @@ export type QueueItem = {
    * Null in every other state.
    */
   claimedAt?: number | null;
+  /** How many times it has been tried again. The note can't hold this: each failure rewrites it. */
+  tries?: number;
 };
 
 export type AutomationSummary = {
