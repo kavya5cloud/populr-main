@@ -124,7 +124,7 @@ export async function writeJob(full: SiteRead, job: Job, opts: { brand: string; 
     ...(agent === "reddit" ? { link: { href: `https://www.reddit.com/search/?q=${encodeURIComponent(job.search || job.title.replace(/[?]/g, ""))}&sort=new`, label: "Find people asking this" } } : {}),
     ...(agent === "x" ? { link: { href: `https://x.com/intent/post?text=${encodeURIComponent(text)}`, label: "Open in X" } } : {}),
     ...(agent === "outreach" ? { link: { href: mailLink(text), label: "Open in your email" } } : {}),
-    ...(agent === "outreach" && job.search ? { find: { href: `https://www.google.com/search?q=${encodeURIComponent(job.search)}`, label: "Find businesses to write to" } } : {}),
+    ...(agent === "outreach" ? { find: { href: "/studio/outreach", label: "Send it to businesses", search: job.search ?? "" } } : {}),
     ...(agent === "hn" ? { link: { href: "https://news.ycombinator.com/submit", label: "Open Hacker News" } } : {}),
   };
 }

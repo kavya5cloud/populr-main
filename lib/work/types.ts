@@ -60,6 +60,6 @@ export type Work = {
   unchecked?: boolean;
   /** Where to use it, when there is somewhere to go. */
   link?: { href: string; label: string };
-  /** The other half of the job, when there is one: finding who to send it to. */
-  find?: { href: string; label: string };
+  /** The other half of the job, when there is one: finding who to send it to. `search` is who. */
+  find?: { href: string; label: string; search: string };
 };

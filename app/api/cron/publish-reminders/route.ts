@@ -23,6 +23,7 @@ import {
 } from "@/lib/publish-times";
 import { matchGscSite } from "@/lib/gsc-match";
 import { sweepExpiredCache } from "@/lib/ai-cache";
+import { followUpsDue } from "@/lib/outreach/store";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -86,6 +87,19 @@ export async function GET(req: NextRequest) {
 
     const todayCount = await countRemindersToday(sql, userId);
     if (todayCount >= MAX_DAILY) continue;
+
+    // Said before the posting windows, because this one has a date on it.
+    const due = await followUpsDue("user:" + userId).catch(() => 0);
+    const dueKey = `outreach:${new Date().toISOString().slice(0, 10)}`;
+    if (due && !(await wasReminderSentToday(sql, userId, dueKey))) {
+      const n = await sendToUser(sql, userId, {
+        title: due === 1 ? "One business hasn't answered you" : `${due} businesses haven't answered you`,
+        body: "It's been four days. The second email is written and ready to send.",
+        url: "/studio/outreach",
+        tag: "outreach-due",
+      });
+      if (n) { await recordReminder(sql, userId, dueKey); sent += n; continue; }
+    }
 
     const channels = prefs.channels.filter((c) => PUBLISH_CHANNELS.includes(c as PublishChannel)) as PublishChannel[];
     if (!channels.length) continue;

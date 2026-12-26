@@ -1,0 +1,57 @@
+/* Cold email. The bones are Launch's; this is what's different. */
+.ce h1:focus{outline:none}
+.ce h2 small{margin-left:6px;font-size:14px;font-weight:400;color:var(--dim);font-variant-numeric:tabular-nums}
+.ce-doing{display:flex;align-items:center;gap:10px;font-size:14.5px;line-height:1.5;color:var(--dim)}
+.ce-doing:not(:empty){margin-top:20px!important}
+.ce .ln-say p{flex:1 1 220px}
+.ce-top{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.ce-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:14px!important}
+
+.ce-setup{margin-top:8px}
+.ce-two{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.ce-field{display:grid;gap:6px}
+.ce-setup small{font-size:13px;line-height:1.45;color:var(--dim)}
+.ce select,.ce-edit input{width:100%;min-height:42px;padding:0 13px;border:1px solid var(--edge-strong);border-radius:10px;background:var(--panel);color:var(--fg);font:inherit;font-size:15px}
+.ce-setup .ce-acts{margin-top:20px}
+
+.ce-words{margin-top:24px}
+.ce-words label{display:block;max-width:60ch;margin-bottom:16px;font-size:14px;line-height:1.5;color:var(--dim)}
+
+.ce .ce-list{display:grid;gap:12px;margin-top:18px}
+.ce-card{padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.ce-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;font-size:14px;color:var(--dim)}
+.ce-head b{font-size:16px}
+.ce-head span,.ce-head a{overflow-wrap:anywhere}
+.ce-head a,.ce-letter a{color:var(--dim);text-decoration:underline;text-underline-offset:3px}
+.ce-head a:hover,.ce-letter a:hover{color:var(--fg)}
+.ce-line{margin-top:10px!important;font-size:15px;line-height:1.55;color:var(--fg)}
+.ce-letter{display:grid;gap:12px;max-width:62ch;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);font-size:15px;line-height:1.6;color:var(--fg)}
+.ce-letter p{white-space:pre-line}
+.ce-letter .theirs{margin:0 -10px;padding:8px 10px;border-radius:8px;background:#eaf2ec}
+.ce-letter .theirs a{white-space:nowrap;font-size:13.5px}
+.ce-acts,.ce-went{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:16px}
+.ce-went span{margin-right:4px;font-size:15px;font-weight:500}
+.ce-card .ln-trouble{margin-top:12px}
+.ce-edit{display:grid;gap:12px;margin-top:14px}
+.ce-edit label{display:grid;gap:6px;font-size:13.5px;color:var(--dim)}
+.ce-edit textarea,.ce-own textarea{width:100%;padding:12px 13px;border:1px solid var(--edge-strong);border-radius:10px;background:var(--panel);color:var(--fg);font:inherit;font-size:15px;line-height:1.55;resize:vertical}
+
+.ce-own{padding:20px 0;border-bottom:1px solid var(--line)}
+.ce-own summary{width:fit-content;min-height:28px;font-size:15.5px;font-weight:500;cursor:pointer}
+.ce-own summary:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.ce-own form{display:grid;justify-items:start;gap:10px;margin-top:12px}
+.ce-own label{font-size:14px;color:var(--dim)}
+.ce .ce-refused{display:grid;gap:6px;margin-top:16px;font-size:14px;line-height:1.5;color:var(--dim)}
+.ce-refused b{margin-right:4px;overflow-wrap:anywhere}
+
+.ce .ce-rows{margin-top:14px}
+.ce-rows li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px;padding:13px 0;border-top:1px solid var(--line)}
+.ce-rows li>span:first-child{flex:1 1 240px;min-width:0}
+.ce-rows b{display:block;font-size:15.5px;overflow-wrap:anywhere}
+.ce-rows small{font-size:13.5px;line-height:1.45;color:var(--dim)}
+.ce .ce-small{max-width:66ch;margin-top:26px;font-size:13.5px;line-height:1.55;color:var(--dim)}
+
+@media(max-width:640px){
+  .ce-two{grid-template-columns:1fr}
+  .ce-acts>.ln-go,.ce-went .ln-go{flex:1 1 100%}
+}

@@ -6,11 +6,11 @@
 
 export const SECOND = "If they don't answer in four days, send this:";
 /** What makes it a letter and not a mailshot, and only the owner can write it. */
-const THEIRS = "[One true thing you saw on their site.]";
+export const THEIRS = "[One true thing you saw on their site.]";
 /** The model's own go at that line, or its copy of the instruction. */
 const OPENING = /\[(?!first name)[^\]]*\b(?:saw|noticed|their (?:site|business|website))\b[^\]]*\]\.?/gi;
-const NO_THANKS = "If this isn't for you, tell me and I won't write again.";
-const SAYS_NO = /\b(?:won['’]t|will not|stop) (?:write|email|contact|writ|bother|message)|\bunsubscribe\b/i;
+export const NO_THANKS = "If this isn't for you, tell me and I won't write again.";
+export const SAYS_NO = /\b(?:won['’]t|will not|stop) (?:write|email|contact|writ|bother|message)|\bunsubscribe\b/i;
 
 /** Every line is its own short paragraph, as an email is read. Lists stay together. */
 const apart = (s: string) => s.replace(/([^\n])\n(?![\n\-*•]|\d+[.)])/g, "$1\n\n");

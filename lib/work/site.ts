@@ -152,7 +152,7 @@ export function forPrompt(site: SiteRead, budget = 8_000, first?: string): strin
 const flat = (s: string) => s.toLowerCase().replace(/[“”"'’‘`]/g, "").replace(/[^\p{L}\p{N}₹$€£%.]+/gu, " ").replace(/\.(?=\s|$)/g, "").trim();
 
 /** The page a quote is really on, or null. Quotes and spacing may differ; the words may not. */
-export function pageSaying(site: SiteRead, quote: string): SitePage | null {
+export function pageSaying(site: Pick<SiteRead, "pages">, quote: string): SitePage | null {
   const q = flat(quote);
   if (q.length < 8) return null;
   return site.pages.find((p) => flat(`${p.title}\n${p.description}\n${p.text}`).includes(q)) ?? null;

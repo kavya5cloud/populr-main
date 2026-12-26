@@ -5,7 +5,8 @@ import type { WorkAgent } from "@/lib/work/types";
 //
 // The startup is invented; the work isn't. These are the agents' own words from lib/work and the
 // video studio, run on that site on 25 December 2026 and shortened, including the lines the check
-// took out or marked. Don't improve them by hand: run the agents again and paste what they say.
+// took out or marked. The cold email's line about its reader is from 26 December: that reader is a
+// design studio with one page, made up too. Don't improve them by hand: run the agents again and paste what they say.
 // tests/agents-at-work.test.ts holds this to one shot per agent, each from a line on its page.
 
 /** cut: taken out, the site doesn't say it. check: kept, and marked for the owner. open: who is speaking. */
@@ -90,17 +91,16 @@ export const SHOTS: Shot[] = [
     buttons: ["Approve", "Edit"],
   },
   {
-    id: "outreach", tab: "Cold email", does: "writes a first email, and never pretends to know them.", silk: "teal",
+    id: "outreach", tab: "Cold email", does: "writes to one business at a time, with a line from its own site.", silk: "teal",
     page: { at: "/pricing", heading: "One price", from: "We never take a cut of what you collect.", lines: ["$12 a month for up to 50 invoices. We never take a cut of what you collect.", "Try it on your three latest invoices first. That part is free."] },
-    steps: ["Read 5 pages", "Picked a line from your pricing page", "Wrote the email", "Left the personal line to you"],
+    steps: ["Read 5 pages", "Picked a line from your pricing page", "Wrote the email", "Read the studio's own site"],
     title: "Losing cash on late invoices?",
     bits: [
-      { t: "[One true thing you saw on their site.]", mark: "check" },
+      { t: "Your site says you have designed menus for forty cafes and two hotels since 2019." },
       { t: "Do you ever lose money because clients pay late? Latewren charges just $12 a month for up to 50 invoices and never takes a cut of what you collect." },
       { t: "If this isn't for you, tell me and I won't write again." },
     ],
-    note: "Only you can write this line.",
-    buttons: ["Open in your email", "Find businesses to write to"],
+    buttons: ["Open in Gmail", "Edit"],
   },
   {
     id: "reddit", tab: "Reddit", does: "answers a buyer's question, and says who is answering.", silk: "clay",

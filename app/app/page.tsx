@@ -14,6 +14,8 @@ import { loadLocal, loadState, saveState, workspaceId, type Saved, type Profile,
 import { isResearchQuestion } from "@/lib/agents/live/intent";
 import { CANNOT_DO } from "@/lib/launch/command";
 import VoiceCall, { unlockedPlayer } from "./VoiceCall";
+import { carryColdEmail } from "@/app/studio/outreach/handoff";
+import { EmailsDue } from "@/app/studio/outreach/EmailsDue";
 import { CHANNEL_LABELS, formatWindowLabel, channelSchedule, type PublishChannel } from "@/lib/publish-times";
 import { matchGscSite, displaySite } from "@/lib/gsc-match";
 import { fetchPushStatus, subscribePush, unsubscribePush, type PushStatus } from "@/lib/push-client";
@@ -1058,6 +1060,7 @@ export default function AppPage() {
                 {SHOW_CONTENT_ENGINE && <a href="/studio/creators" role="menuitem">Creators</a>}
                 <a href="/studio/social" role="menuitem">Publishing</a>
                 <a href="/studio/launch" role="menuitem">Launch</a>
+                <a href="/studio/outreach" role="menuitem">Cold email</a>
                 <a href="/worked" role="menuitem">Results</a>
                 <a href="/app/campaigns" role="menuitem">Missions</a>
                 <a href="/app/team" role="menuitem">Team</a>
@@ -1288,6 +1291,7 @@ export default function AppPage() {
           <section className="dv dv-agents" id="view-agents" role="tabpanel" aria-labelledby="tab-agents">
             <div className="dv-in">
               <HomeHero company={profile?.name} left={board ? pickToday(board.jobs, done).length : null} reading={reading} />
+              {authUser && <EmailsDue />}
               <Today board={board} busy={busyItem} done={done} refreshing={reading} error={boardError} onWork={doJob} onRefresh={() => void readAgain()} />
               {pendingDrafts.length > 0 && (
                 <div className="pubqueue">
@@ -1464,9 +1468,9 @@ export default function AppPage() {
                   </div>
                   {doc.checked?.link && (
                     <div className="doc-foot">
-                      <a className="td-go" href={doc.checked.link.href} target={/^(?:\/|mailto:)/.test(doc.checked.link.href) ? undefined : "_blank"} rel="noopener noreferrer">{doc.checked.link.label}</a>
-                      {doc.checked.find && <a className="td-do" href={doc.checked.find.href} target="_blank" rel="noopener noreferrer">{doc.checked.find.label}</a>}
-                      {doc.checked.link.href.startsWith("mailto:") && <p>Populr doesn&apos;t send these. They go from your own mailbox, one person at a time. Some countries also want your postal address in the email.</p>}
+                      {doc.checked.find && <a className="td-go" href={doc.checked.find.href} onClick={() => carryColdEmail(doc.title, doc.checked?.find?.search ?? "", doc.body)}>{doc.checked.find.label}</a>}
+                      <a className={doc.checked.find ? "td-do" : "td-go"} href={doc.checked.link.href} target={/^(?:\/|mailto:)/.test(doc.checked.link.href) ? undefined : "_blank"} rel="noopener noreferrer">{doc.checked.link.label}</a>
+                      {doc.checked.find && <p>Populr writes a line about each business from its own site. You press send, from your own mailbox.</p>}
                     </div>
                   )}
                 </>

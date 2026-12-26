@@ -64,6 +64,10 @@ const PUBLISH: Item[] = [
     href: "/studio/launch", label: "Launch",
     icon: svg(<><path d="M5 19c1-4 3-7 7-11l4-4 4 4-4 4c-4 4-7 6-11 7z" /><path d="M9 15l-2 2" /></>),
   },
+  {
+    href: "/studio/outreach", label: "Cold email",
+    icon: svg(<><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M4 7.4l8 5.8 8-5.8" /></>),
+  },
 ];
 
 const MEASURE: Item[] = [
