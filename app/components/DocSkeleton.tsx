@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Icon from "./Icon";
-import { STAGE_SEQUENCES } from "./ai-processing/stages";
 
 // What fills the panel while a deliverable is being written.
 //
@@ -16,7 +15,12 @@ import { STAGE_SEQUENCES } from "./ai-processing/stages";
 // gives no way to tell "working" from "hung", and after fifteen seconds people want to know
 // which one they are looking at.
 
-const STEPS = STAGE_SEQUENCES.document ?? STAGE_SEQUENCES.general;
+/** What really happens, in the order it happens. Each takes a second or two. */
+const STEPS = [
+  { icon: "search", title: "Finding what your site says about this", hint: "Prices, features and your own words" },
+  { icon: "pen", title: "Writing it", hint: "Only from what your site says" },
+  { icon: "check", title: "Checking every line against your site", hint: "Anything it can't back up gets fixed or taken out" },
+] as const;
 
 /** Line widths, in percent. Uneven on purpose — even bars read as a loading bar, not text. */
 const LINES = [96, 88, 72, 94, 81, 60];
@@ -30,9 +34,8 @@ export default function DocSkeleton() {
     return () => clearInterval(t);
   }, []);
 
-  // Advance roughly every four seconds but never past the last step: claiming "finalizing"
-  // and then sitting there for another twenty seconds is worse than saying nothing.
-  const step = STEPS[Math.min(Math.floor(elapsed / 4), STEPS.length - 1)];
+  // Never past the last step: checking and fixing is what a long wait is spent on.
+  const step = STEPS[elapsed < 1 ? 0 : elapsed < 3 ? 1 : 2];
   const slow = elapsed >= 20;
 
   return (

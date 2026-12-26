@@ -7,7 +7,7 @@ import { requestKey } from "@/lib/throttle";
 import type { Access } from "./access";
 import { accessForUser } from "./gate";
 import { billingConfig, tierOf, yearlyOffered } from "./polar";
-import { AI_ACTIONS, ANON_AI_ACTIONS, ANON_IP_PER_DAY, FREE_AI_ACTIONS, PRICE, PRO_PLAN, VISITOR_SAMPLES, VISITOR_SAMPLES_PER_NETWORK } from "./plans";
+import { AI_ACTIONS, ANON_AI_ACTIONS, ANON_IP_PER_DAY, FREE_AI_ACTIONS, PRICE, PRO_PLAN, VISITOR_FIXES_PER_NETWORK, VISITOR_SAMPLES, VISITOR_SAMPLES_PER_NETWORK } from "./plans";
 import { subscriptionRepo } from "./store";
 import { packFor, proPlanOffered, ugcPlanFor } from "./ugc";
 import { usageRepo } from "./usage-store";
@@ -58,7 +58,7 @@ export type GateOpts = {
   /** The site this action reads, on routes that name one. The free plan covers one site. */
   siteUrl?: string | null;
   /** Something a visitor may have once, to see what an account would give them. */
-  sample?: boolean;
+  sample?: boolean | "fix";
   /** Filled in with what was counted, so it can be given back. */
   counted?: Counted[];
 };
@@ -182,11 +182,14 @@ export async function checkVisitor(headers: Headers, opts: GateOpts = {}, now: n
 }
 
 /**
- * A visitor's one sample. The browser is asked first, so somebody pressing the button again and
+ * A visitor's one sample. A fix to their own site isn't it: most need no AI at all, the free
+ * check gives the same ones away, and nobody should spend their only try on a title tag. Those
+ * are held to a daily number for each network. For writing, the browser is asked first, so somebody pressing the button again and
  * again uses up their own turn and not the turns of everyone behind the same address.
  */
 export async function checkSample(headers: Headers, opts: GateOpts = {}, now: number = Date.now()): Promise<Refusal | null> {
   try {
+    if (opts.sample === "fix") return await counts(`fixip:${hashed(requestKey(headers))}`, dayOf(now), VISITOR_FIXES_PER_NETWORK, opts) ? null : REFUSE.sample();
     if (!await counts(`try:${hashed(await browserId())}`, monthOf(now), VISITOR_SAMPLES, opts)) return REFUSE.sample();
     return await counts(`tryip:${hashed(requestKey(headers))}`, dayOf(now), VISITOR_SAMPLES_PER_NETWORK, opts) ? null : REFUSE.sample();
   } catch {

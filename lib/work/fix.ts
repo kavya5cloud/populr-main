@@ -37,7 +37,8 @@ async function writeMeta(site: SiteRead, kind: keyof typeof FITS, brand: string,
   const best = good.find((o) => !toConfirm(faultsIn(o, "x", { site: told, brand })).length) ?? good[0];
   if (!best) return null;
   return {
-    text: [`“${best}”`, ``, `That is ${best.length} characters${now ? `. Yours is ${now.length} now.` : "."}`, ``, HEAD].join("\n"),
+    text: [`That is ${best.length} characters${now ? `. Yours is ${now.length} now.` : "."}`, ``, HEAD].join("\n"),
+    google: { title: home.title, description: home.description, [kind]: best, was: { title: home.title, description: home.description } },
     paste: kind === "title" ? `<title>${esc(best)}</title>` : `<meta name="description" content="${esc(best)}">`,
     confirm: toConfirm(faultsIn(best, "x", { site: told, brand })),
   };

@@ -8,14 +8,17 @@ const small = (j: Job) => j.check === "llms" || (j.check === "description" && /Y
  * The three to start with: what's broken, something to film, something to write. One of each,
  * because three of a kind is a to-do list and this is a day.
  */
-export function pickToday(jobs: Job[], done: ReadonlySet<string> = new Set()): Job[] {
+export function pickToday(jobs: Job[], done: ReadonlySet<string> = new Set(), opts: { /** No account yet. A post comes first: it's written in seconds and can be judged at a glance. Filming comes last. */ visitor?: boolean } = {}): Job[] {
   const left = jobs.filter((j) => !done.has(j.id));
   const first = (...agents: WorkAgent[]) => agents.flatMap((a) => left.filter((j) => j.agent === a))[0];
   const fix = left.find((j) => (j.agent === "seo" || j.agent === "geo") && !small(j));
-  const picks = [fix, first("ugc"), first("reddit", "articles"), first("x", "linkedin")].filter((j): j is Job => Boolean(j));
+  const picks = (opts.visitor ? [fix, first("x", "linkedin"), first("articles", "reddit"), first("ugc")] : [fix, first("ugc"), first("reddit", "articles"), first("x", "linkedin")]).filter((j): j is Job => Boolean(j));
   for (const j of [...left.filter((j) => !small(j)), ...left]) if (picks.length < 3 && !picks.includes(j)) picks.push(j);
   return picks.slice(0, 3);
 }
+
+/** Fixing what was measured, as opposed to writing something new. */
+export const isFix = (j: Pick<Job, "agent">) => j.agent === "seo" || j.agent === "geo";
 
 /** The board in the shape the plan, the chat and the results log have always read. */
 export function feedFromBoard(board: Board): Record<string, FeedEntry> {

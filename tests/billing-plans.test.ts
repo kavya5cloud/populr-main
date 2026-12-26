@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { AI_ACTIONS, ANON_AI_ACTIONS, ANON_IP_PER_DAY, VISITOR_SAMPLES_PER_NETWORK, FREE_AI_ACTIONS, PRICE, trialDaysFor, TRIAL_CUTOVER, TRIAL_DAYS, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
+import { AI_ACTIONS, ANON_AI_ACTIONS, ANON_IP_PER_DAY, VISITOR_FIXES_PER_NETWORK, VISITOR_SAMPLES_PER_NETWORK, FREE_AI_ACTIONS, PRICE, trialDaysFor, TRIAL_CUTOVER, TRIAL_DAYS, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
 import { NeonUsageRepo } from "@/lib/billing/usage-store";
 import { noticeDue, noticeEmail } from "@/lib/billing/notices";
 import { autoFixNewPage } from "@/lib/seo/autopilot-auto";
@@ -251,6 +251,12 @@ describe("the one thing written for someone with no account", () => {
     for (let i = 0; i < VISITOR_SAMPLES_PER_NETWORK * 2; i++) await checkSample(headers(), {}, NOW);
     state.cookies.clear();
     expect(await checkSample(headers(), {}, NOW)).toBeNull();
+  });
+  it("isn't spent on a fix to their own site, and fixes have a daily end too", async () => {
+    for (let i = 0; i < 5; i++) expect(await checkSample(headers(), { sample: "fix" }, NOW)).toBeNull();
+    expect(await checkSample(headers(), {}, NOW)).toBeNull();
+    let no = null; for (let i = 0; i < VISITOR_FIXES_PER_NETWORK; i++) no = await checkSample(headers(), { sample: "fix" }, NOW);
+    expect(no).toMatchObject({ error: "sign_in_required" });
   });
   it("can't be had forever by clearing cookies", async () => {
     let no = null;

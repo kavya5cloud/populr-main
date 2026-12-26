@@ -30,7 +30,8 @@ export function figuresIn(text: string): string[] {
 // with its unit, because the 4 in "4 flavours" doesn't back up "4 hours".
 const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "fifteen", "twenty", "thirty", "forty", "sixty", "ninety"];
 const WORD_VALUES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 20, 30, 40, 60, 90];
-const TIME = new RegExp(`\\b(\\d+|${NUMBER_WORDS.slice(1).join("|")})[\\s-]?(sec|second|min|minute|hr|hour|day|week|month|year)s?\\b`, "gi");
+// Not after a currency sign: "$12 month-to-month" is a price, and no length of time.
+const TIME = new RegExp(`(?<![$€£₹][\\d.,]*)\\b(\\d+|${NUMBER_WORDS.slice(1).join("|")})[\\s-]?(sec|second|min|minute|hr|hour|day|week|month|year)s?\\b`, "gi");
 const UNIT: Record<string, string> = { sec: "second", min: "minute", hr: "hour" };
 
 function timesIn(text: string): { said: string; key: string }[] {
@@ -41,7 +42,11 @@ function timesIn(text: string): { said: string; key: string }[] {
   });
 }
 
-/** Figures and lengths of time in one text that another text never mentions. */
+// "Under 1 KB" has a single digit in it and is still a measurement. The site said 2.5 KB.
+const SIZE = /(?<![\d.,])(\d)[\s-]?(kb|mb|gb|tb|ms|km|kg|px)\b/gi;
+const sizesIn = (text: string) => [...latinDigits(text).matchAll(SIZE)].map((m) => ({ said: m[0], key: `${m[1]} ${m[2].toLowerCase()}` }));
+
+/** Figures, sizes and lengths of time in one text that another text never mentions. */
 export function figuresNotIn(said: string, told: string): string[] {
   const known = new Set(
     (latinDigits(told).match(/\d[\d,.]*/g) ?? []).map(digitsOf),
@@ -49,7 +54,8 @@ export function figuresNotIn(said: string, told: string): string[] {
   const knownTimes = new Set(timesIn(told).map((t) => t.key));
   const times = timesIn(said).filter((t) => !knownTimes.has(t.key)).map((t) => t.said);
   const figures = figuresIn(said).filter((f) => !known.has(digitsOf(f)) && !times.some((t) => t.startsWith(f)));
-  return [...new Set([...figures, ...times])];
+  const knownSizes = new Set(sizesIn(told).map((t) => t.key));
+  return [...new Set([...figures, ...times, ...sizesIn(said).filter((t) => !knownSizes.has(t.key)).map((t) => t.said)])];
 }
 
 /** Figures in this version that appear in none of the sources. */

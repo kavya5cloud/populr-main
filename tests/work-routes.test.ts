@@ -61,6 +61,10 @@ describe("POST /api/agents/work", () => {
     generate.mockResolvedValue({ ok: true, text: "We don't deliver cream cakes past Kothrud." });
     await work({ url: url(), brand: "Asha's Bakery", job });
     expect(gate.mock.calls[0][1]).toMatchObject({ sample: true });
+    await work({ url: url(), brand: "Asha's Bakery", job: { id: "fix:viewport", agent: "seo", title: "Make your site fit on phones", check: "viewport" } });
+    expect(gate.mock.calls[1][1]).toMatchObject({ sample: "fix" });
+    await work({ url: url(), brand: "Asha's Bakery", doc: "strategy", job: { agent: "seo", title: "Make your site fit on phones" } });
+    expect(gate.mock.calls[2][1], "a document isn't a fix, whatever else was sent").toMatchObject({ sample: true });
     gate.mockResolvedValue(Response.json({ error: "sign_in_required" }, { status: 401 })); generate.mockClear();
     expect((await work({ url: url(), job })).status).toBe(401);
     expect(generate).not.toHaveBeenCalled();
@@ -81,7 +85,8 @@ describe("POST /api/agents/work", () => {
   it("sends an invented number back once, and flags it if it stays", async () => {
     generate.mockResolvedValue({ ok: true, text: "We bake 1,200 cakes a week and none go past Kothrud." });
     const d = await (await work({ url: url(), brand: "Asha's Bakery", job })).json();
-    expect(generate.mock.calls[1][0].prompt).toMatch(/can't be published[\s\S]*1,200/);
+    const back = generate.mock.calls.map((c) => c[0].prompt as string).filter((p) => /can't be published/.test(p));
+    expect(back).toHaveLength(1); expect(back[0]).toMatch(/can't be published[\s\S]*1,200/);
     expect(d.work.confirm.join(" ")).toContain("1,200");
   });
   it("gives a fix without spending any AI on it", async () => {

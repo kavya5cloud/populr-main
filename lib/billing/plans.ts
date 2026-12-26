@@ -107,3 +107,5 @@ export const ANON_IP_PER_DAY = 40;
 export const VISITOR_SAMPLES = 1;
 /** The same, per network per day. Roomy, for the reason above. */
 export const VISITOR_SAMPLES_PER_NETWORK = 30;
+/** Fixes for a visitor's own site, for everyone behind one address, a day. */
+export const VISITOR_FIXES_PER_NETWORK = 60;

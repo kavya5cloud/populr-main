@@ -2,7 +2,7 @@ import { generateText } from "@/lib/services/llm";
 import { extractJson } from "@/lib/llm-json";
 import { figuresNotIn } from "@/lib/ugc/claims";
 import { slopIn } from "@/lib/ugc/slop";
-import { support, unfancy } from "./check";
+import { stems, support, unfancy } from "./check";
 import { allText, forPrompt, pageSaying, recruits, type SiteRead } from "./site";
 import { WRITERS, type Job, type Skip, type Writer } from "./types";
 
@@ -37,7 +37,7 @@ export function ideasPrompt(site: SiteRead, writers: Writer[], opts: { avoid?: s
     writers.includes("linkedin") ? `- linkedin: a post by the owner. Good for selling to other businesses, or for a decision they made and why.` : ``,
     writers.includes("outreach") ? `- outreach: a first email to a stranger at one kind of business that would buy this. The title starts "Email", names that kind of business, then the problem of theirs this solves. "search" is 2 to 5 plain words that find such businesses, with the trade and a place if the site names one. Only for selling to other businesses: if the buyers are the public, skip it.` : ``,
     writers.includes("reddit") ? `- reddit: a question people really ask there that this business can answer from what it knows. The title is the question itself. "search" is 2 to 4 plain words to find people asking it, never the business's name.` : ``,
-    writers.includes("articles") ? `- articles: a page that answers a question a buyer has just before buying. The title is that question, or "X vs Y", or "X price in Y", as a person would say it.` : ``,
+    writers.includes("articles") ? `- articles: a page that answers a question a buyer has just before buying. The title is that question, or "X price in Y", as a person would say it, and the site above has to hold the answer. Use "X vs Y" only when the quote itself compares the two.` : ``,
     writers.includes("hn") ? `- hn: something developers would argue about: a technical choice on the site and its cost.` : ``,
     ``,
     `RULES`,
@@ -64,10 +64,30 @@ const VAGUE = /\b(case stud(?:y|ies)|testimonials?|success stor(?:y|ies)|custome
 /** Strangers at home. A cold email goes to a business that could buy, never to the public or to people who already did. */
 const PRIVATE = /\b(?:customers?|shoppers?|families|parents|consumers?|subscribers?|followers?|homeowners?|students?|friends|(?:your|our) (?:list|clients?|users?))\b/i;
 
+const COMPARES = /\b(?:vs\.?|versus|compared (?:to|with)|(?:cheaper|better|faster|easier|safer|simpler) than|alternatives? to)(?=\s|$)/i;
+const PRICED = /\b(?:pric(?:e|es|ing)|costs?|cheap(?:er|est)?|how much)\b/i;
+/**
+ * A question the site can't answer. "Is it cheaper than Google Analytics 4?" was quoted against a
+ * line about subscribers, and the article said yes. Google Analytics is free.
+ */
+export function unanswerable(title: string, quote: string, told: string, own: string): boolean {
+  if (COMPARES.test(title)) {
+    // Each side of it is the business itself, or somebody the quote talks about.
+    const said = quote.toLowerCase(), us = own.toLowerCase();
+    const known = (side: string) => {
+      const names = (side.match(/\b\p{Lu}[\p{L}\d.]+/gu) ?? []).filter((w) => !/^(?:Is|Are|Does|Do|Which|What|Why|How|Can|Should|The|For|And|Or|Better|Best)$/.test(w));
+      return names.length ? names.some((w) => us.includes(w.toLowerCase()) || said.includes(w.toLowerCase())) : stems(side).some((w) => said.includes(w));
+    };
+    if (!title.replace(/:.*$/, "").split(COMPARES).every(known)) return true;
+    if (/\bcheap(?:er)?\b/i.test(title) && !/[$€£₹]|\bfree\b|\bcheap|\bprice|\bcost/i.test(quote)) return true;
+  }
+  return PRICED.test(title) && !/[$€£₹]\s?\d|\d\s?(?:usd|inr|eur|gbp)\b|\brs\.?\s?\d|\bfree\b/i.test(told);
+}
+
 /** The ideas that hold up: real quote, no invented number, nothing said twice. */
 export function keepReal(raw: Raw, site: SiteRead, writers: Writer[], avoid: string[] = []): { jobs: Job[]; skipped: Skip[] } {
   const told = allText(site), jobs: Job[] = [];
-  const used = new Set(avoid.map((a) => a.toLowerCase())), quoted = new Set<string>();
+  const used = new Set(avoid.map((a) => a.toLowerCase())), quoted = new Set<string>(), spare: Job[] = [];
   for (const i of Array.isArray(raw.ideas) ? raw.ideas : []) {
     if (!i || typeof i !== "object") continue;
     const agent = writers.find((w) => w === i.agent);
@@ -83,15 +103,20 @@ export function keepReal(raw: Raw, site: SiteRead, writers: Writer[], avoid: str
     // "I chose this tool" is a customer talking, and "improves rankings" is a result nobody measured.
     const claim = title.match(/\b(improv|increas|ensur|guarantee|driv|sav|reduc)(?:e|es|ed|ing|s)?\b/i)?.[1];
     if (/\b(?:I|we) (?:chose|switched|tried|picked|bought)\b/i.test(title) || (claim && !quote.toLowerCase().includes(claim.toLowerCase()))) continue;
+    if ((agent === "articles" || agent === "reddit") && unanswerable(title, quote, told, `${site.domain} ${site.pages[0]?.title ?? ""}`)) continue;
     if (agent === "outreach" && PRIVATE.test(title.split(/\babout\b/i)[0])) continue;
-    // Three ideas off one line are one idea.
-    if (!page || quote.split(" ").length < 4 || quoted.has(quote.toLowerCase()) || VAGUE.test(title) || slopIn(title) || figuresNotIn(`${title} ${why}`, told).length) continue;
+    if (!page || quote.split(" ").length < 4 || VAGUE.test(title) || slopIn(title) || figuresNotIn(`${title} ${why}`, told).length) continue;
     // What a business says to its creators or its staff is no reason for a customer to buy.
     if (agent === "outreach" && recruits(page.url)) continue;
-    used.add(title.toLowerCase()); quoted.add(quote.toLowerCase());
     const search = agent === "reddit" || agent === "outreach" ? tidy(i.search, 50).replace(/["?]/g, "") : "";
-    jobs.push({ id: `idea:${agent}:${jobs.filter((j) => j.agent === agent).length}`, agent, title, why, quote: { text: quote, url: page.url }, ...(search ? { search } : {}) });
+    const job: Job = { id: `idea:${agent}:${jobs.filter((j) => j.agent === agent).length}`, agent, title, why, quote: { text: quote, url: page.url }, ...(search ? { search } : {}) };
+    // Three ideas off one line are one idea.
+    if (quoted.has(quote.toLowerCase())) { spare.push(job); continue; }
+    used.add(title.toLowerCase()); quoted.add(quote.toLowerCase()); jobs.push(job);
   }
+  // Unless it leaves someone with nothing to do. Articles and Reddit come last in the answer, so
+  // on a site with few good lines they were the ones that went without.
+  for (const s of spare) if (!jobs.some((j) => j.agent === s.agent) && jobs.filter((j) => j.quote?.text.toLowerCase() === s.quote!.text.toLowerCase()).length < 2) jobs.push(s);
   const skipped = (Array.isArray(raw.skip) ? raw.skip : []).flatMap((s) => {
     if (!s || typeof s !== "object") return [];
     const agent = writers.find((w) => w === s.agent), why = tidy(s.why, 140);

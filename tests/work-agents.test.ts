@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { faultsIn, pretendsIn, support, unfancy } from "@/lib/work/check";
+import { faultsIn, pretendsIn, support, toConfirm, unfancy } from "@/lib/work/check";
 import { coldEmail, mailLink, SECOND } from "@/lib/work/email";
 import { fixJobs } from "@/lib/work/find";
 import { fixJob } from "@/lib/work/fix";
@@ -75,9 +75,21 @@ describe("an idea has to come from the site", () => {
     ["a line too short to mean anything", { ...good, quote: "past Kothrud" }],
     ["an agent that wasn't asked", { ...good, agent: "hn" }],
   ])("drops %s", async (_, idea) => { expect(await kept(idea)).toHaveLength(0); });
+  it.each([
+    ["a comparison with someone the quote never mentions", { ...good, agent: "articles", title: "Kothrud cream cakes vs Theobroma for birthdays" }, 0],
+    ["a claim to be cheaper, off a line with no price in it", { ...good, agent: "articles", title: "Are Pune cakes cheaper than Kothrud ones?" }, 0],
+    ["a question about price, when the site gives prices", { ...good, agent: "articles", title: "How much does a cake cost near Kothrud?" }, 1],
+  ])("%s", async (_, idea, n) => { expect(await kept(idea)).toHaveLength(n); });
   it("never uses the same line twice, or repeats what they've had", async () => {
     expect(await kept(good, { ...good, title: "The road that ruins cream cakes past Kothrud" })).toHaveLength(1);
     expect(keepReal({ ideas: [good] }, await site(), ["x"], [good.title]).jobs).toHaveLength(0);
+  });
+  it("uses a line a second time only for someone who would have nothing", async () => {
+    const all = keepReal({ ideas: [good, { ...good, agent: "linkedin", title: "Kothrud is where our cream cakes stop" }, { ...good, agent: "reddit", title: "Do cream cakes survive a drive past Kothrud?" }] }, await site(), ["x", "linkedin", "reddit"]).jobs;
+    expect(all.map((j) => j.agent)).toEqual(["x", "linkedin"]);
+  });
+  it("finds a quote on a site that puts a space before its full stops", () => {
+    expect(pageSaying({ pages: [{ url: "https://t.example/", title: "", description: "", text: "Accept payments . Sell tickets with Stripe , with no extra fees on top ." }] }, "Accept payments. Sell tickets with Stripe, with no extra fees on top.")?.url).toBe("https://t.example/");
   });
   it("only sends people who build software to Hacker News", () => {
     expect(isSoftware("Eggless cakes in Pune. Order a day before. Our open kitchen.")).toBe(false);
@@ -94,6 +106,11 @@ describe("an idea has to come from the site", () => {
 describe("a draft is read back against the site", () => {
   const kinds = async (text: string, agent: "x" | "linkedin" | "reddit" = "linkedin") => faultsIn(text, agent, { site: allText(await site()), brand: "Asha's Bakery" }).map((f) => f.kind);
   it("catches a number it made up", async () => { expect(await kinds("We bake 1,200 cakes a week in Pune.")).toContain("figure"); });
+  it("reads $12 month-to-month as a price, not as twelve months", () => { expect(faultsIn("Or pay $12 month-to-month.", "x", { site: "$12 /mo", brand: "B" }).filter((f) => f.kind === "figure")).toEqual([]); });
+  it("sends back a page too short to answer anything, and never calls that a doubt", async () => {
+    const f = faultsIn("# Cakes\n\nA 500g chocolate cake is ₹650.", "articles", { site: allText(await site()), brand: "Asha's Bakery" });
+    expect(f.some((x) => x.kind === "form" && /only \d+ words/.test(x.said))).toBe(true); expect(toConfirm(f)).toEqual([]);
+  });
   it("leaves the site's own numbers alone", async () => { expect(await kinds("A 500g chocolate cake is ₹650. Tell us a day before.")).not.toContain("figure"); });
   it("catches a Reddit reply that hides who is writing", async () => {
     expect(await kinds("Check out Asha's Bakery. Their eggless cakes are baked the same morning.", "reddit")).toContain("hidden");
@@ -168,6 +185,7 @@ describe("the day's three", () => {
   it("doesn't open with a fix that hardly matters", () => { expect(pickToday(jobs).map((j) => j.id)).toEqual(["u", "a", "x1"]); });
   it("opens with one that does", () => { expect(pickToday([...jobs, job({ id: "robots", agent: "seo", check: "crawlable" })])[0].id).toBe("robots"); });
   it("moves on once something is written", () => { expect(pickToday(jobs, new Set(["u"])).map((j) => j.id)).toEqual(["a", "x1", "x2"]); });
+  it("starts someone new with a post, and ends with what they'd have to film", () => { expect(pickToday(jobs, new Set(), { visitor: true }).map((j) => j.id)).toEqual(["x1", "a", "u"]); });
   it("still offers small fixes when that's all there is", () => { expect(pickToday(jobs.slice(0, 2))).toHaveLength(2); });
 
   const board = (o: Partial<Board> = {}): Board => ({ url: "https://ashas.example/", domain: "ashas.example", at: 0, pages: [], score: 60, jobs, skipped: [], checks: [{ id: "llms", label: "llms.txt", passed: false, detail: "No /llms.txt" }], ...o });

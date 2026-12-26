@@ -32,7 +32,7 @@ describe("the first look", () => {
     expect(html.indexOf("What a late invoice costs")).toBeLessThan(html.indexOf("Film the reminder"));
   });
   it("says the first one needs no account, and stops saying so once it's used", () => {
-    expect(show()).toContain("need an account for the first"); expect(show({ tried: true })).not.toContain("need an account for the first");
+    expect(show()).toContain("need an account for your first piece of writing"); expect(show({ tried: true })).not.toContain("need an account for your first"); expect(show({ tried: true })).toContain("Fixes for your site stay free");
   });
   it("keeps what was written in reach after its panel is closed", () => {
     expect(show({ written: [{ id: "d", title: "What a late invoice costs", channel: "articles", body: "…", approved: false }] })).toContain("Read it");

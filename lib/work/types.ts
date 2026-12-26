@@ -58,6 +58,8 @@ export type Work = {
   cut?: { said: string; why: string }[];
   /** The check against the site couldn't be made. Different from finding nothing. */
   unchecked?: boolean;
+  /** For a page title or description: how the link looks in Google now, and how it will. */
+  google?: { title: string; description: string; was: { title: string; description: string } };
   /** Where to use it, when there is somewhere to go. */
   link?: { href: string; label: string };
   /** The other half of the job, when there is one: finding who to send it to. `search` is who. */

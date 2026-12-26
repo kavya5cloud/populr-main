@@ -52,7 +52,7 @@ type Props = {
   error: string;
   onWork: (job: Job) => void;
   onRefresh: () => void;
-  /** No account yet: writing comes before filming, because it can be done for them on the spot. */
+  /** No account yet: what can be done for them on the spot comes first. */
   visitor?: boolean;
 };
 
@@ -83,8 +83,7 @@ export default function Today({ board, busy, done, refreshing, error, onWork, on
     );
   }
 
-  const top = pickToday(board.jobs, done);
-  if (visitor) top.sort((a, b) => Number(a.agent === "ugc") - Number(b.agent === "ugc"));
+  const top = pickToday(board.jobs, done, { visitor });
   const rest = board.jobs.filter((j) => !top.includes(j) && !done.has(j.id));
   const act = (j: Job, big = false) => (
     <button className={big ? "td-go" : "td-do"} disabled={Boolean(busy)} onClick={() => onWork(j)} aria-label={`${buttonFor(j)}: ${j.title}`}>

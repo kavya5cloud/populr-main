@@ -8,7 +8,7 @@ import { without } from "./facts";
 // way (see write.ts). This takes out a line like it from any draft, whatever put it there.
 
 const SITE = String.raw`(?:the|their|our|this) (?:own )?(?:web ?)?site`;
-const TOLD = String.raw`(?:say|said|state|stated|mention|mentioned|specify|specified|list|listed|give|given|provide|provided|describe|described|explain|explained|disclose|disclosed|indicate|indicated)`;
+const TOLD = String.raw`(?:say|said|state|stated|mention|mentioned|specify|specified|list|listed|give|given|provide|provided|describe|described|explain|explained|detail|detailed|disclose|disclosed|indicate|indicated)`;
 
 /** What only the writer, and never a reader, would have a reason to say. */
 const BACKSTAGE = [
@@ -18,6 +18,10 @@ const BACKSTAGE = [
   new RegExp(String.raw`\b${SITE} (?:(?:does|did)(?: not|n['’]t)|never|has(?: not|n['’]t)) (?:\w+ly )?${TOLD}s?\b`, "gi"),
   // "not stated on the site", "isn't listed anywhere on the site"
   new RegExp(String.raw`(?:\bnot|n['’]t|\bnever) (?:\w+ly )?${TOLD} (?:anywhere )?(?:on|in|by) ${SITE}\b`, "gi"),
+  // "aren't detailed on the page", "not listed on the pricing page"
+  new RegExp(String.raw`(?:\bnot|n['’]t|\bnever) (?:\w+ly )?${TOLD} (?:here|(?:on|in) (?:(?:the|this|our|their) (?:\w+ )?pages?|\p{L}+['’]s (?:web ?)?(?:site|pages?)))\b`, "giu"),
+  // "there is no mention of hidden fees", "no numeric limits are published"
+  /\bthere(?: is|['’]s) no mention of\b|\bno (?:[\w-]+ ){1,4}(?:is|are) (?:published|listed|stated|specified)\b/gi,
   // "the site gives no date", "no mention of it on the site"
   new RegExp(String.raw`\b${SITE} (?:gives?|has|makes?|provides?|contains?) no (?:mention|details?|information|info|figures?|limits?|word)\b|\bno (?:mention|details?|information|info) (?:\w+ ){0,4}(?:on|in) ${SITE}\b`, "gi"),
 ];

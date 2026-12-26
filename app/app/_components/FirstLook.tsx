@@ -22,7 +22,7 @@ type Props = {
   busy: string;
   error: string;
   reading: boolean;
-  /** They have had their free one. */
+  /** They have had their free piece of writing. */
   tried: boolean;
   done: ReadonlySet<string>;
   written: Draft[];
@@ -35,7 +35,7 @@ type Props = {
 };
 
 export default function FirstLook({ board, name, busy, error, reading, tried, done, written, onOpen, onWork, onRefresh, onJoin, onOther, children }: Props) {
-  const n = board ? pickToday(board.jobs, done).length : 0;
+  const n = board ? pickToday(board.jobs, done, { visitor: true }).length : 0;
   return (
     <div className="appui dash2 look">
       <header className="look-top">
@@ -47,7 +47,7 @@ export default function FirstLook({ board, name, busy, error, reading, tried, do
       </header>
       <main className="look-in">
         <h1 className="dv-h">{n ? `${COUNT[n]} ${name} should do today` : `What we found on ${name}`}</h1>
-        {n > 0 && <p className="look-how">{tried ? "You've had your free one. A free account gets you the rest." : "Pick one and Populr does it for you. You don't need an account for the first."}</p>}
+        {n > 0 && <p className="look-how">{tried ? "You've had your free piece of writing. A free account gets you the rest. Fixes for your site stay free." : "Pick one and Populr does it now. You don't need an account for your first piece of writing, or for any fix to your site."}</p>}
         {written.length > 0 && (
           <ul className="look-done" aria-label="Written for you">
             {written.slice(-3).map((d) => <li key={d.id}><b>{d.title}</b><button className="td-do" onClick={() => onOpen(d)}>Read it</button></li>)}

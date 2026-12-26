@@ -54,12 +54,20 @@ describe("the net: a line like it never reaches the customer", () => {
     expect(w?.text).toBe(`${lead}\n\nIt reads each closed ticket and groups them by feature.`);
   });
   it("is gone from the second draft too, which is written with our notes in front of it", async () => {
-    generate.mockResolvedValueOnce({ ok: true, text: `${CLEAN}\n\nWe closed 4,000 tickets last week.` }).mockResolvedValueOnce({ ok: true, text: POST }).mockResolvedValue(nothingWrong);
+    generate.mockImplementation(async ({ prompt }: { prompt: string }) => (/^Check a draft/.test(prompt) ? nothingWrong : { ok: true, text: /can't be published/.test(prompt) ? POST : `${CLEAN}\n\nWe closed 4,000 tickets last week.` }));
     expect((await writeJob(site(), job(), { brand: "Latewren" }))?.text).toBe(CLEAN);
   });
   it("hands over nothing when nothing else was written", async () => {
     generate.mockResolvedValue({ ok: true, text: LEAK });
     expect(await writeJob(site(), job(), { brand: "Latewren" })).toBeNull();
+  });
+  it("says the fact and not that the site says it", async () => {
+    generate.mockImplementation(async ({ prompt }: { prompt: string }) => (/^Check a draft/.test(prompt) ? nothingWrong : { ok: true, text: "The site says that it reads each closed ticket. Our site states tickets are grouped by feature." }));
+    expect((await writeJob(site(), job("linkedin"), { brand: "Latewren" }))?.text).toBe("It reads each closed ticket. Tickets are grouped by feature.");
+  });
+  it("takes a note to us out of the middle of a sentence", async () => {
+    generate.mockImplementation(async ({ prompt }: { prompt: string }) => (/^Check a draft/.test(prompt) ? nothingWrong : { ok: true, text: "It reads each closed ticket (yearly pricing not listed). Tickets are grouped by feature (and by product)." }));
+    expect((await writeJob(site(), job("linkedin"), { brand: "Latewren" }))?.text).toBe("It reads each closed ticket. Tickets are grouped by feature (and by product).");
   });
   it("takes out a line copied from the instructions", async () => {
     generate.mockResolvedValueOnce({ ok: true, text: `${CLEAN}\n\nPlain text. No marketing words, no emoji, no request for upvotes.` }).mockResolvedValue(nothingWrong);
@@ -68,6 +76,7 @@ describe("the net: a line like it never reaches the customer", () => {
 });
 
 describe("what counts as a line like it", () => {
+  it.each(["The extra features aren't detailed on the page.", "Its price isn't provided on Latewren's site.", "Its price is not listed on the pricing page."])("%s", (line) => { expect(strip(`Latewren groups tickets.\n\n${line}`)).toBe("Latewren groups tickets."); });
   it.each([
     "The site doesn't say how long this takes.", "The website does not specify a price.", "Our site never mentions refunds.",
     "Pricing is not stated on the site.", "Offline use isn't listed anywhere on their website.", "The site gives no figures for this.",

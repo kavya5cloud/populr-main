@@ -899,6 +899,11 @@ export async function generateText(opts: {
   maxTokens?: number;
   /** For work that follows a recipe: let a reasoning model get to the answer quickly. */
   thinkBriefly?: boolean;
+  /**
+   * Checking, not writing: start with the provider's smaller model. Each model has its own
+   * allowance a minute, so a draft and its check stop competing for the same one.
+   */
+  small?: boolean;
   /** The answer has to be JSON. Asked for in words, a quotation mark in the wrong place loses all of it. */
   json?: boolean;
   /**
@@ -1021,7 +1026,7 @@ export async function generateText(opts: {
     /** Once along the chain. Null means nobody answered. */
     const pass = async (): Promise<GenResult | null> => {
       provider: for (const { provider, key } of configuredProviders) {
-        for (const model of provider.models) {
+        for (const model of opts.small ? [...provider.models].reverse() : provider.models) {
           if (deadModels.has(deadKey(provider.name, model))) continue;
           if (opts.signal?.aborted) return { ok: false, lastAttempt, cancelled: true };
           if (tried > 0 && left() < NOT_WORTH_STARTING_MS) return null;
@@ -1052,6 +1057,12 @@ export async function generateText(opts: {
             // spends less of the budget thinking and finishes the sentence.
             if (a.kind === "truncated") {
               logEvent("llm_model_skip", { requestId, provider: provider.name, model, reason: "truncated", status: a.status });
+              break;
+            }
+            // This model wrote broken JSON. The next one beside it usually doesn't, and is far
+            // quicker than starting over with another provider.
+            if (/json_validate_failed/.test(a.body)) {
+              logEvent("llm_model_skip", { requestId, provider: provider.name, model, reason: "broken_json", status: a.status });
               break;
             }
             if (!isTransientStatus(a.status)) {

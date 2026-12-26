@@ -14,6 +14,8 @@ export type Fault = { kind: "figure" | "experience" | "promise" | "unproven" | "
 
 /** What a shop can only say if it's true: found in a draft, each has to be on the site too. */
 const PROMISES = /\b(?:same[- ]day|next[- ]day|overnight|24\/7|around the clock|free (?:delivery|shipping|returns?|trial|consultation|samples?|installation)|money[- ]back|refunds?|guarantee[ds]?|warranty|certified|award[- ]winning|awards?|organic|vegan|gluten[- ]free|sugar[- ]free|halal|jain|handmade|hand[- ]crafted|patented|open[- ]source|best[- ]sell(?:er|ers|ing)|most popular|number one|#1|no\.? ?1|limited (?:time|edition|stock)|selling out|last (?:few|chance)|discount|sale ends)\b/gi;
+/** Under this a page answers the title and nothing a buyer would ask next. */
+export const SHORT_ARTICLE = 320;
 /** Results, told as if somebody had measured them. */
 const RESULTS = /\b(?:in half|by half|half the (?:time|price|cost|size)|twice (?:as|the)|(?:double|triple)[ds]?|tenfold|noticeabl[ey]|dramatic(?:ally)?|significant(?:ly)?|skyrocket\w*|identical|(?:family|time|lab|customer)[- ](?:tested|approved|proven)|proven|studies show|research shows|statistics|on average|most (?:people|customers|businesses|owners|companies)|(?:many|some|our|most) (?:users|customers|people|clients|guests) (?:report|say|tell|find|agree|love|notice))\b/gi;
 /** Speaking as someone from the business. Anything else in a public forum is an advert in disguise. */
@@ -34,8 +36,12 @@ const COMMON = new Set("a about after all also am an and any are as at be becaus
 /** Words that carry the claim, cut to a stem: "baking" and "baked" are the same evidence. */
 export const stems = (t: string) => (t.toLowerCase().replace(/[’']\w+/g, "").match(/\p{L}{3,}/gu) ?? []).filter((w) => !COMMON.has(w)).map((w) => w.slice(0, 5));
 
-/** The model types a hyphen and a space that look right and aren't: search treats them as other characters. */
-export const unfancy = (s: string) => s.replace(/[\u2010\u2011]/g, "-").replace(/[\u00a0\u202f\u2009]/g, " ");
+/**
+ * The model types a hyphen and a space that look right and aren't: search treats them as other
+ * characters. Inside a number that space is a comma. "28 000 sites" was struck out as a figure
+ * the site doesn't have, and the site says 28,000.
+ */
+export const unfancy = (s: string) => s.replace(/[\u2010\u2011]/g, "-").replace(/(?<=(?<!\d)\d{1,3}(?:[,\u00a0\u202f\u2009]\d{3})*)[\u00a0\u202f\u2009](?=\d{3}(?!\d))/g, ",").replace(/[\u00a0\u202f\u2009]/g, " ");
 
 /** The share of a line's telling words that the site also uses. 1 when it has none to judge. */
 export function support(line: string, site: string): number {
@@ -89,6 +95,10 @@ export function faultsIn(text: string, agent: Writer, opts: { site: string; bran
     const [first] = text.split(/^\s*-{3,}\s*$/m), size = first.replace(/^subject:.*$/im, "").split(/\s+/).length;
     if (!/^\s*subject:\s*\S/im.test(text)) out.push({ kind: "form", said: "no subject", fix: 'Start with "Subject: " and 3 to 6 plain words.' });
     if (size > 125) out.push({ kind: "form", said: `the first email is ${size} words`, fix: "Keep it under 100." });
+  }
+  if (agent === "articles") {
+    const size = said.split(/\s+/).filter(Boolean).length;
+    if (size < SHORT_ARTICLE) out.push({ kind: "form", said: `the page is only ${size} words`, fix: "Make it 500 to 650 by adding what else the site says about this: steps, limits, prices, who it suits. Never pad it." });
   }
   if (agent === "x" && text.length > 280) out.push({ kind: "form", said: `${text.length} characters`, fix: "X allows 280. Cut it to under 260." });
   if (agent === "linkedin" && said.split(/\s+/).length > 220) out.push({ kind: "form", said: "too long", fix: "Keep it under 180 words." });

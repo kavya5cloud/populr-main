@@ -137,6 +137,10 @@ export async function readSite(url: string, opts: { fetch?: Fetch; now?: number 
 /** Everything the site says, for looking things up in. */
 export const allText = (site: SiteRead) => site.pages.map((p) => `${p.title}\n${p.description}\n${p.text}`).join("\n");
 
+/** What a prompt is told about a page before its words. */
+export const pageHead = (p: SitePage): string[] =>
+  [`PAGE ${p.url}${recruits(p.url) ? " (written for people who work with this business, not for its customers)" : ""}`, p.title && `Title: ${p.title}`, p.description && `Description: ${p.description}`].filter(Boolean);
+
 /** The site as a prompt gets it: each page under its address, the longest cut first. */
 export function forPrompt(site: SiteRead, budget = 8_000, first?: string): string {
   const order = [...site.pages].sort((a, b) => Number(b.url === first) - Number(a.url === first));
@@ -145,11 +149,11 @@ export function forPrompt(site: SiteRead, budget = 8_000, first?: string): strin
   return order.map((p) => {
     const extra = Math.min(Math.max(0, p.text.length - share), Math.max(0, spare));
     spare -= extra;
-    return [`PAGE ${p.url}${recruits(p.url) ? " (written for people who work with this business, not for its customers)" : ""}`, p.title && `Title: ${p.title}`, p.description && `Description: ${p.description}`, p.text.slice(0, Math.min(share, p.text.length) + extra)].filter(Boolean).join("\n");
+    return [...pageHead(p), p.text.slice(0, Math.min(share, p.text.length) + extra)].filter(Boolean).join("\n");
   }).join("\n\n");
 }
 
-const flat = (s: string) => s.toLowerCase().replace(/[“”"'’‘`]/g, "").replace(/[^\p{L}\p{N}₹$€£%.]+/gu, " ").replace(/\.(?=\s|$)/g, "").trim();
+const flat = (s: string) => s.toLowerCase().replace(/[“”"'’‘`]/g, "").replace(/[^\p{L}\p{N}₹$€£%.]+/gu, " ").replace(/\s*\.+(?=\s|$)/g, "").trim();
 
 /** The page a quote is really on, or null. Quotes and spacing may differ; the words may not. */
 export function pageSaying(site: Pick<SiteRead, "pages">, quote: string): SitePage | null {

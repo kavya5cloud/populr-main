@@ -5,7 +5,7 @@ import LightField from "@/app/components/home/LightField";
 import "@/app/components/home/site.css";
 import "./dash.css";
 import StudioNav from "@/app/studio/StudioNav";
-import { boardForChat, feedFromBoard, pickToday } from "@/lib/work/pick";
+import { boardForChat, feedFromBoard, isFix, pickToday } from "@/lib/work/pick";
 import { DOC_KINDS } from "@/lib/work/docs-kinds";
 import type { Board, Job, Work } from "@/lib/work/types";
 import AccountConnections from "@/app/components/AccountConnections";
@@ -25,7 +25,7 @@ import { isContentEnginePath, SHOW_CONTENT_ENGINE } from "@/lib/flags";
 import Icon from "@/app/components/Icon";
 import FirstLook from "./_components/FirstLook";
 import Today, { SiteScore } from "./_components/Today";
-import Prose from "./_components/Prose";
+import Piece from "./_components/Piece";
 import ReadBack from "./_components/ReadBack";
 import DashboardSkeleton from "./_components/DashboardSkeleton";
 import SeoAudit from "./_components/SeoAudit";
@@ -52,6 +52,8 @@ import { DEFAULT_NEXT, safeNext } from "@/lib/auth-next";
 const NEXT_KEY = "populr:next";
 /** The job a visitor pressed when they were asked for an account. It is written once they have one. */
 const JOB_KEY = "populr:job";
+/** Whether there is something to check by hand. That goes above the piece; "it was checked" goes below. */
+const needsEye = (w: Omit<Work, "text" | "paste">) => w.confirm.length > 0 || Boolean(w.unchecked);
 /** By title too: ids repeat from one business to the next, and they may log in to another one. */
 const jobKey = (j: Job) => `${j.id}|${j.title}`;
 /** Set while this browser has a plan and no account, so coming back doesn't flash the dashboard. */
@@ -105,7 +107,7 @@ export default function AppPage() {
   const [gscSite, setGscSite] = useState<string>("");
   const [pushStatus, setPushStatus] = useState<PushStatus | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
-  const [doc, setDoc] = useState<{ title: string; body: string; loading?: boolean; /** Set when it was read back against the site. */ checked?: Omit<Work, "text" | "paste">; paste?: string } | null>(null);
+  const [doc, setDoc] = useState<{ title: string; body: string; loading?: boolean; /** Set when it was read back against the site. */ checked?: Omit<Work, "text" | "paste">; paste?: string; /** Who wrote it, so it can be drawn the way it will look. */ agent?: string } | null>(null);
   // Real AI-search visibility. Null means "never checked" — which the panel says out loud,
   // because "not checked" and "checked, you were not named" are opposite facts and the old
   // hardcoded version could express neither.
@@ -596,21 +598,21 @@ export default function AppPage() {
   async function doJob(job: Job) {
     // The studio makes the video: words on a page are not what that job asked for.
     if (job.agent === "ugc" && SHOW_CONTENT_ENGINE) { window.location.href = `/studio/ugc?idea=${encodeURIComponent(job.title)}`; return; }
-    if (looking && tried) { join(job); return; }
+    const fix = isFix(job);
+    if (looking && tried && !fix) { join(job); return; }
     setBusyItem(job.id);
     setDoc({ title: job.title, body: "", loading: true });
     try {
       const { work } = await askServer<{ work: Work }>("/api/agents/work", { url, brand: profile?.name, language: profile?.language, job });
-      setDoc({ title: job.title, body: work.text, paste: work.paste, checked: work });
+      setDoc({ title: job.title, body: work.text, paste: work.paste, checked: work, agent: job.agent });
       setDemo(false);
-      const fix = job.agent === "seo" || job.agent === "geo";
       const recId = recIds[`${job.agent}:${(board?.jobs ?? []).filter((j) => j.agent === job.agent).findIndex((j) => j.id === job.id)}`];
-      if (looking) { setTried(true); try { localStorage.setItem(TRIED_KEY, "1"); } catch { /* private mode */ } }
+      if (looking && !fix) { setTried(true); try { localStorage.setItem(TRIED_KEY, "1"); } catch { /* private mode */ } }
       if (!fix) setDrafts((d) => [...d, { id: `${job.id}:${Date.now()}`, jobId: job.id, title: job.title, channel: job.agent, body: work.text, approved: false, recId, confirm: work.confirm }]);
       logRecEvent(recId, "drafted", { title: job.title, body: work.text, channel: job.agent });
     } catch (e) {
       setDoc(null);   // the panel opened optimistically; take it away rather than leave it spinning
-      if ((e as AiError)?.code === "sign_in_required") { setTried(true); join(job); }
+      if ((e as AiError)?.code === "sign_in_required") { if (!fix) setTried(true); join(job); }
       else showToast(aiErrorText(e).slice(0, 160));
     } finally { setBusyItem(""); }
   }
@@ -825,7 +827,7 @@ export default function AppPage() {
   }
 
   function openDraft(d: Draft) {
-    setDoc({ title: d.title, body: d.body, ...(d.confirm ? { checked: { confirm: d.confirm } } : {}) });
+    setDoc({ title: d.title, body: d.body, agent: d.channel, ...(d.confirm ? { checked: { confirm: d.confirm } } : {}) });
   }
 
   // Read-only: GET never triggers a check, so opening the dashboard costs nothing.
@@ -1052,10 +1054,11 @@ export default function AppPage() {
           ? <div className="doc-body"><DocSkeleton /></div>
           : (
             <>
-              {doc.checked && <ReadBack work={doc.checked} text={doc.body} domain={hostOf(url)} fix={Boolean(doc.paste)} />}
               <div className="doc-body">
-                <Prose text={doc.body} />
+                {doc.checked && needsEye(doc.checked) && <ReadBack work={doc.checked} text={doc.body} domain={hostOf(url)} fix={Boolean(doc.paste)} />}
+                <Piece agent={doc.agent} title={doc.title} text={doc.body} brand={profile?.name || hostOf(url)} domain={hostOf(url)} google={doc.checked?.google} doubts={doc.checked?.confirm} />
                 {doc.paste && <pre className="doc-paste" tabIndex={0} aria-label="What to paste">{doc.paste}</pre>}
+                {doc.checked && !needsEye(doc.checked) && <ReadBack work={doc.checked} text={doc.body} domain={hostOf(url)} fix={Boolean(doc.paste)} />}
               </div>
               {looking ? (
                 <div className="doc-foot">
