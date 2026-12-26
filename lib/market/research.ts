@@ -71,6 +71,7 @@ export class ResearchService {
       competitors,
       keywords: keywords.slice(0, 10),
       risks,
+      sources: { answered: collection.ok, failed: collection.failed.map((f) => f.source) },
       narrative: null,
     };
 

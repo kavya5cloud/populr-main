@@ -2,16 +2,21 @@ import { SOCIAL_PLATFORMS, type SocialPlatform } from "@/lib/social/types";
 
 // Launch Workspace command bar — deterministic natural-language → intent parsing.
 //
-// Deliberately not an LLM call: the command bar drives real side effects (scheduling,
-// publishing, generation), so it must be predictable, testable and instant. Anything it
-// can't parse confidently is reported as `unknown` with the commands it does understand,
-// rather than guessed at.
+// Deliberately not an LLM call: a command changes things, so reading one must be predictable,
+// testable and instant. Anything it can't parse confidently is reported as `unknown` with the
+// commands it does understand, rather than guessed at.
+//
+// The summaries are a promise: they sit beside a "Do it" button. Each says what
+// app/api/launch/command does for that intent and no more, so change the two together.
 
 export const COMMAND_INTENTS = [
   "launch_product", "create_campaign", "generate_assets",
   "schedule_all", "publish_now", "pause_all", "research_market", "unknown",
 ] as const;
 export type CommandIntent = (typeof COMMAND_INTENTS)[number];
+
+/** Understood, but nothing here can carry them out, so they are answered and never offered. */
+export const CANNOT_DO: readonly CommandIntent[] = ["launch_product", "create_campaign", "unknown"];
 
 export type ParsedCommand = {
   intent: CommandIntent;
@@ -32,10 +37,17 @@ export const COMMAND_EXAMPLES = [
   "Schedule everything",
 ];
 
+const START_ALL = "Mark every unfinished item in the launch plan as in progress. This doesn't schedule or post anything.";
+
 const PLATFORM_WORDS: Record<string, SocialPlatform> = {
   linkedin: "linkedin", instagram: "instagram_business", ig: "instagram_business",
   facebook: "facebook_pages", fb: "facebook_pages", x: "x", twitter: "x",
   threads: "threads", pinterest: "pinterest",
+};
+
+export const PLATFORM_NAMES: Record<SocialPlatform, string> = {
+  linkedin: "LinkedIn", instagram_business: "Instagram", facebook_pages: "Facebook",
+  x: "X", threads: "Threads", pinterest: "Pinterest",
 };
 
 /** "next week" → 7, "in 3 weeks" → 21, "in 10 days" → 10, "tomorrow" → 1. */
@@ -81,7 +93,7 @@ export function parseCommand(input: string): ParsedCommand {
     const days = timelineDays ?? 28;
     return {
       intent: "launch_product",
-      summary: `Re-time the launch to ${days} day${days === 1 ? "" : "s"} and rebuild the timeline.`,
+      summary: "Tell you how long the launch plan runs. I can't launch anything or change its length from here.",
       params: { timelineDays: days },
     };
   }
@@ -90,17 +102,16 @@ export function parseCommand(input: string): ParsedCommand {
     const subject = input.replace(/.*campaign\s*(for|about|to)?\s*/i, "").trim() || undefined;
     return {
       intent: "create_campaign",
-      summary: subject ? `Draft a campaign for "${subject}".` : "Draft a new campaign in the current launch.",
+      summary: "I can't add a campaign to the launch plan from here.",
       params: { subject },
     };
   }
 
   if (/\b(generate|write|draft|make)\b/.test(s) && /\b(posts?|assets?|creatives?|content)\b/.test(s)) {
     const n = quantity ?? 5;
-    const where = platform ? ` for ${platform}` : "";
     return {
       intent: "generate_assets",
-      summary: `Generate ${n} post${n === 1 ? "" : "s"}${where} and add them to the asset library.`,
+      summary: `Mark up to ${n} ${platform ? `${PLATFORM_NAMES[platform]} ` : ""}item${n === 1 ? "" : "s"} in the launch plan as in progress. This doesn't write them.`,
       params: { quantity: n, platform },
     };
   }
@@ -108,23 +119,21 @@ export function parseCommand(input: string): ParsedCommand {
   if (/\bschedule\b/.test(s)) {
     return {
       intent: "schedule_all",
-      summary: /\b(everything|all)\b/.test(s)
-        ? "Schedule every unscheduled item on the plan's publishing slots."
-        : "Schedule the selected items on the plan's publishing slots.",
+      summary: START_ALL,
       params: { platform },
     };
   }
 
   if (/\bpublish\b/.test(s)) {
-    return { intent: "publish_now", summary: "Advance approved items into the publishing queue.", params: { platform } };
+    return { intent: "publish_now", summary: START_ALL, params: { platform } };
   }
 
   if (/\b(pause|stop|hold)\b/.test(s)) {
-    return { intent: "pause_all", summary: "Pause every in-progress item. Nothing is deleted.", params: {} };
+    return { intent: "pause_all", summary: "Mark every in-progress item in the launch plan as paused. Posts already scheduled still go out.", params: {} };
   }
 
   if (/\b(research|trends?|competitors?|market|opportunit\w*)\b/.test(s)) {
-    return { intent: "research_market", summary: "Run a market research pass and refresh the intelligence panel.", params: { subject: input.trim() } };
+    return { intent: "research_market", summary: "Search this week's news and Reddit for what the launch plan is about.", params: { subject: input.trim() } };
   }
 
   return {

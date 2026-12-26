@@ -5,7 +5,7 @@ import { rateLimit, requestKey } from "@/lib/throttle";
 import { workspaceKey } from "@/lib/intel";
 import { noWorkspace } from "@/lib/workspace-access";
 import { socialEngine } from "@/lib/social/shared";
-import { readAssets, readContent, readPlatform } from "@/lib/social/api-helpers";
+import { EMPTY_POST, isEmptyPost, readAssets, readContent, readPlatform } from "@/lib/social/api-helpers";
 
 export const runtime = "nodejs";
 
@@ -29,9 +29,11 @@ export async function POST(req: NextRequest) {
   if (!platform || !accountId) return NextResponse.json({ error: "missing_fields", hint: "accountId + platform required" }, { status: 422 });
   const tenant = await workspaceKey((body.wsid as string) ?? null);
   if (!tenant) return noWorkspace();
+  const content = readContent(body.content), assets = readAssets(body.assets);
+  if (isEmptyPost(content, assets)) return NextResponse.json(EMPTY_POST, { status: 422 });
 
   const job = await socialEngine().publishNow({
-    tenant, accountId, platform, content: readContent(body.content), assets: readAssets(body.assets),
+    tenant, accountId, platform, content, assets,
     idempotencyKey: body.idempotencyKey as string | undefined,
   });
   return NextResponse.json({ ok: job.state === "published", job });

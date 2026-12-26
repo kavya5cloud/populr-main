@@ -29,7 +29,10 @@ export default function SocialDashboard() {
   const [calendar, setCalendar] = useState<CalItem[]>([]);
   const [history, setHistory] = useState<Hist[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
-  const [text, setText] = useState("Big news for founders — Populr is live.");
+  // Empty on purpose. It used to open with our own announcement in it, one click from a customer's
+  // followers. What to write belongs in the placeholder, which can't be posted.
+  const [text, setText] = useState("");
+  const blank = !text.trim();
   const [account, setAccount] = useState("");
   const [when, setWhen] = useState("");
   const [busy, setBusy] = useState(false);
@@ -81,7 +84,7 @@ export default function SocialDashboard() {
 
   async function publish(schedule: boolean) {
     const acc = accounts.find((a) => a.id === account);
-    if (!acc) return;
+    if (!acc || blank) return;
     setBusy(true);
     const body: Record<string, unknown> = { wsid: workspaceId(), accountId: acc.id, platform: acc.platform, content: { text, assetIds: [] } };
     if (schedule && when) { body.at = when.replace("T", "T"); body.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone; }
@@ -114,15 +117,15 @@ export default function SocialDashboard() {
       <section className="lw-block">
         <h2 className="lw-h2">Compose</h2>
         <div className="lw-card" style={{ maxWidth: 640 }}>
-          <textarea className="eam-field" style={{ width: "100%", minHeight: 80, background: "var(--bg)", border: "1px solid var(--line)", borderRadius: 9, color: "var(--fg)", padding: 11, fontFamily: "inherit" }} value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea className="eam-field" aria-label="Your post" placeholder="Write your post here. One thing you made, fixed or learned this week is a good start." style={{ width: "100%", minHeight: 80, background: "var(--bg)", border: "1px solid var(--line)", borderRadius: 9, color: "var(--fg)", padding: 11, fontFamily: "inherit" }} value={text} onChange={(e) => setText(e.target.value)} />
           <div className="lw-chips" style={{ marginTop: 10 }}>
             <select className="job-select" value={account} onChange={(e) => setAccount(e.target.value)} style={{ background: "var(--bg)", border: "1px solid var(--line)", borderRadius: 8, color: "var(--fg)", padding: "8px 10px" }}>
               {accounts.filter((a) => a.status === "connected").map((a) => <option key={a.id} value={a.id}>{LABEL[a.platform] ?? a.platform} · {a.handle}</option>)}
             </select>
             <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} style={{ background: "var(--bg)", border: "1px solid var(--line)", borderRadius: 8, color: "var(--fg)", padding: "8px 10px" }} />
-            <button className="st-card-cta st-card-gen" disabled={busy || !account} onClick={() => publish(false)}>Publish now</button>
-            <button className="st-card-cta st-card-gen" disabled={busy || !account || !when} onClick={() => publish(true)}>Schedule</button>
-            <button className="st-card-cta st-card-gen" disabled={busy || !text.trim()} onClick={saveDraft}>Save draft</button>
+            <button className="st-card-cta st-card-gen" disabled={busy || !account || blank} onClick={() => publish(false)}>Publish now</button>
+            <button className="st-card-cta st-card-gen" disabled={busy || !account || !when || blank} onClick={() => publish(true)}>Schedule</button>
+            <button className="st-card-cta st-card-gen" disabled={busy || blank} onClick={saveDraft}>Save draft</button>
           </div>
         </div>
       </section>
