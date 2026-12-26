@@ -50,7 +50,7 @@ export default function CreatorsWorkspace() {
   }, []);
 
   const look = async () => {
-    if (!topic.trim()) { setErr("Say what you'd like filmed, for example sourdough bread or bridal makeup."); return; }
+    if (!topic.trim()) { setErr("Say what you'd like filmed, for example invoicing apps or bridal makeup."); return; }
     setErr(null); setFound(null); setSearchNote(null);
     const lang = profile?.language ?? DEFAULT_LANGUAGE;
     setLinks(searchLinks({ topic, city, language: isEnglish(lang) ? "" : languageOf(lang).name }));
@@ -92,7 +92,7 @@ export default function CreatorsWorkspace() {
 
       <form className="cmp-form" onSubmit={(e) => { e.preventDefault(); void look(); }}>
         <div className="cmp-fields" data-go="">
-          <label>What to film<input className="mkt-input" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Sourdough bread" maxLength={80} /></label>
+          <label>What to film<input className="mkt-input" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Invoicing for freelancers" maxLength={80} /></label>
           <label>City or area<input className="mkt-input" value={city} onChange={(e) => setCity(e.target.value)} placeholder="Indiranagar" maxLength={60} /></label>
           <button className="st-card-cta st-card-gen" type="submit" disabled={busy === "look"}>{busy === "look" ? "Looking…" : "Look"}</button>
         </div>

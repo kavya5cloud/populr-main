@@ -3,7 +3,7 @@ import { extractJson } from "@/lib/llm-json";
 import { figuresNotIn } from "@/lib/ugc/claims";
 import { slopIn } from "@/lib/ugc/slop";
 import { support, unfancy } from "./check";
-import { allText, forPrompt, pageSaying, type SiteRead } from "./site";
+import { allText, forPrompt, pageSaying, recruits, type SiteRead } from "./site";
 import { WRITERS, type Job, type Skip, type Writer } from "./types";
 
 // Ideas for the agents that write. The model proposes, and each idea has to bring the line on
@@ -35,6 +35,7 @@ export function ideasPrompt(site: SiteRead, writers: Writer[], opts: { avoid?: s
     writers.includes("ugc") ? `- ugc: a short video someone films on a phone. Name exactly what is in the shot.` : ``,
     writers.includes("x") ? `- x: one short post.` : ``,
     writers.includes("linkedin") ? `- linkedin: a post by the owner. Good for selling to other businesses, or for a decision they made and why.` : ``,
+    writers.includes("outreach") ? `- outreach: a first email to a stranger at one kind of business that would buy this. The title starts "Email", names that kind of business, then the problem of theirs this solves. "search" is 2 to 5 plain words that find such businesses, with the trade and a place if the site names one. Only for selling to other businesses: if the buyers are the public, skip it.` : ``,
     writers.includes("reddit") ? `- reddit: a question people really ask there that this business can answer from what it knows. The title is the question itself. "search" is 2 to 4 plain words to find people asking it, never the business's name.` : ``,
     writers.includes("articles") ? `- articles: a page that answers a question a buyer has just before buying. The title is that question, or "X vs Y", or "X price in Y", as a person would say it.` : ``,
     writers.includes("hn") ? `- hn: something developers would argue about: a technical choice on the site and its cost.` : ``,
@@ -50,15 +51,18 @@ export function ideasPrompt(site: SiteRead, writers: Writer[], opts: { avoid?: s
     `- If one of these places suits this business badly, give no ideas for it and put it in "skip" with an honest reason of under 15 words.`,
     avoid.length ? `- They have already had these, so give different ones: ${avoid.slice(0, 16).join(" / ")}` : ``,
     ``,
-    `GOOD TITLES, for a knife sharpener in Leeds. ugc: "Slice a tomato before and after the wet stone". x: "Why we sharpen at 15 degrees, not 20". linkedin: "Why we turn away serrated knives". reddit: "How often should kitchen knives be sharpened?". articles: "Knife sharpening cost in Leeds". Write yours about this business, in that plain way.`,
+    `GOOD TITLES, for a knife sharpener in Leeds. ugc: "Slice a tomato before and after the wet stone". x: "Why we sharpen at 15 degrees, not 20". linkedin: "Why we turn away serrated knives". outreach: "Email restaurant kitchens about knives going blunt mid-week", with the search "restaurants in Leeds". reddit: "How often should kitchen knives be sharpened?". articles: "Knife sharpening cost in Leeds". Write yours about this business, in that plain way.`,
     ``,
     opts.profile ? `First describe the business in "profile". Use only what the site says; never invent a number, a customer or an award.` : ``,
-    `Return ONLY JSON: {${opts.profile ? `${PROFILE},` : ``}"ideas":[{"agent":string,"title":string,"quote":string,"why":string,"search":string (reddit only)}],"skip":[{"agent":string,"why":string}]}`,
+    `Return ONLY JSON: {${opts.profile ? `${PROFILE},` : ``}"ideas":[{"agent":string,"title":string,"quote":string,"why":string,"search":string (reddit and outreach only)}],"skip":[{"agent":string,"why":string}]}`,
   ].filter(Boolean).join("\n");
 }
 
 const tidy = (s: unknown, max: number) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, max) : "");
-const VAGUE = /\b(case stud(?:y|ies)|testimonials?|success stor(?:y|ies)|customer stor(?:y|ies)|giveaway|influencers?|poll|leverag\w*|engag\w*|showcas\w*|highlight\w*|promot\w*|boost\w*|attract\w*|thought leadership|trending|unboxing|presence|appeals?|search intent|quality focus|awareness|fuel(?:s|led|ling)?|missions?|journeys?|passions?|humble|growth|limited[- ]time|hurry|last chance|today only)\b/i;
+const VAGUE = /\b(case stud(?:y|ies)|testimonials?|success stor(?:y|ies)|customer stor(?:y|ies)|giveaway|influencers?|poll|leverag\w*|engag\w*|showcas\w*|highlight\w*|promot\w*|boost\w*|attract\w*|thought leadership|trending|unboxing|presence|appeals?|search intent|quality focus|awareness|fuel(?:s|led|ling)?|missions?|journeys?|passions?|humble|growth|limited[- ]time|hurry|last chance|today only|solutions?)\b/i;
+
+/** Strangers at home. A cold email goes to a business that could buy, never to the public or to people who already did. */
+const PRIVATE = /\b(?:customers?|shoppers?|families|parents|consumers?|subscribers?|followers?|homeowners?|students?|friends|(?:your|our) (?:list|clients?|users?))\b/i;
 
 /** The ideas that hold up: real quote, no invented number, nothing said twice. */
 export function keepReal(raw: Raw, site: SiteRead, writers: Writer[], avoid: string[] = []): { jobs: Job[]; skipped: Skip[] } {
@@ -79,10 +83,13 @@ export function keepReal(raw: Raw, site: SiteRead, writers: Writer[], avoid: str
     // "I chose this tool" is a customer talking, and "improves rankings" is a result nobody measured.
     const claim = title.match(/\b(improv|increas|ensur|guarantee|driv|sav|reduc)(?:e|es|ed|ing|s)?\b/i)?.[1];
     if (/\b(?:I|we) (?:chose|switched|tried|picked|bought)\b/i.test(title) || (claim && !quote.toLowerCase().includes(claim.toLowerCase()))) continue;
+    if (agent === "outreach" && PRIVATE.test(title.split(/\babout\b/i)[0])) continue;
     // Three ideas off one line are one idea.
     if (!page || quote.split(" ").length < 4 || quoted.has(quote.toLowerCase()) || VAGUE.test(title) || slopIn(title) || figuresNotIn(`${title} ${why}`, told).length) continue;
+    // What a business says to its creators or its staff is no reason for a customer to buy.
+    if (agent === "outreach" && recruits(page.url)) continue;
     used.add(title.toLowerCase()); quoted.add(quote.toLowerCase());
-    const search = agent === "reddit" ? tidy(i.search, 50).replace(/["?]/g, "") : "";
+    const search = agent === "reddit" || agent === "outreach" ? tidy(i.search, 50).replace(/["?]/g, "") : "";
     jobs.push({ id: `idea:${agent}:${jobs.filter((j) => j.agent === agent).length}`, agent, title, why, quote: { text: quote, url: page.url }, ...(search ? { search } : {}) });
   }
   const skipped = (Array.isArray(raw.skip) ? raw.skip : []).flatMap((s) => {
@@ -103,7 +110,7 @@ export async function ideasFor(site: SiteRead, opts: { avoid?: string[]; about?:
   if (thin) return { jobs: [], skipped, missing: "no_text" };
   const writers = WRITERS.filter((w) => w !== "hn" || software);
   const r = await generateText({
-    prompt: ideasPrompt(site, writers, opts), preferProvider: "groq", thinkBriefly: true, json: true, maxTokens: opts.profile ? 2_600 : 2_200, temperature: 0.5,
+    prompt: ideasPrompt(site, writers, opts), preferProvider: "groq", thinkBriefly: true, json: true, maxTokens: opts.profile ? 2_850 : 2_450, temperature: 0.5,
     cacheSalt: `work:${opts.salt ?? ""}`, signal: opts.signal,
   }).catch(() => null);
   if (!r?.ok) return { jobs: [], skipped, missing: "busy" };

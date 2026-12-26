@@ -1,5 +1,4 @@
 import { composeWithAi } from "@/lib/content/ai";
-import { resolvePlan } from "@/lib/launch/shared";
 import { socialEngine } from "@/lib/social/shared";
 import { ugcRepo } from "@/lib/ugc/shared";
 import type { SocialPlatform } from "@/lib/social/types";
@@ -56,18 +55,6 @@ async function fromDrafts(slot: QueueItem): Promise<ResolvedContent | null> {
     text: match.content.text, assetIds: match.content.assetIds,
     origin: "drafts", provider: null, model: null, confidence: null, draftId: match.id,
   };
-}
-
-/** The next unpublished asset the launch plan scheduled for this platform's channel. */
-async function fromCampaigns(slot: QueueItem): Promise<ResolvedContent | null> {
-  const plan = await resolvePlan(slot.tenant, null).catch(() => null);
-  if (!plan) return null;
-  const root = slot.platform.split("_")[0];
-  const next = plan.publishingSchedule.find((s) => s.channel.toLowerCase().includes(root));
-  if (!next) return null;
-  const campaign = plan.campaigns.find((c) => next.assetKey.startsWith(`${c.id}:`));
-  const text = `${campaign?.title ?? plan.mission} — ${next.kind.replace(/_/g, " ")}`;
-  return { text, assetIds: [], origin: "campaigns", provider: null, model: null, confidence: null };
 }
 
 /** An approved UGC caption. Only approved: a rejected script must never post itself. */
@@ -197,7 +184,9 @@ export async function resolveContent(slot: QueueItem, deps: ResolveDeps): Promis
   const direct = await (async (): Promise<ResolvedContent | null> => {
     switch (slot.source) {
       case "drafts": return fromDrafts(slot);
-      case "campaigns": return fromCampaigns(slot);
+      // A plan says what to make, not what it says. This posted "Acme — Community — linkedin post"
+      // as the post itself; now the slot is written, like any source with nothing ready.
+      case "campaigns": return null;
       case "ugc_library": return fromUgc(slot);
       case "content_library": return fromContentLibrary(slot);
       case "templates": return fromTemplates(deps, slot);

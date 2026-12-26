@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Checkout } from "@polar-sh/nextjs";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
+import { hasWorkingKey, ownKeyDiscountId } from "@/lib/billing/own-key";
 import { billingConfig, tierOf } from "@/lib/billing/polar";
 import { isOver } from "@/lib/billing/access";
 import { subscriptionRepo } from "@/lib/billing/store";
@@ -91,6 +92,9 @@ export async function GET(req: NextRequest) {
   url.searchParams.set("customerExternalId", session.userId);
   if (session.email) url.searchParams.set("customerEmail", session.email);
   url.searchParams.set("metadata", JSON.stringify({ user_id: session.userId, ...(ugc || pro || pack ? { plan } : {}) }));
+
+  // Their own AI key is already connected, so the lower price is there from the first payment.
+  if (!ugc && !pack && ownKeyDiscountId() && await hasWorkingKey(session.userId)) url.searchParams.set("discountId", ownKeyDiscountId());
 
   const handler = Checkout({
     accessToken: cfg.token,

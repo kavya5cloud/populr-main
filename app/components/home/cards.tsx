@@ -33,19 +33,19 @@ export const CARDS = {
   title: (
     <Card title="Page titles" silk="teal">
       <p className="mk-was">Home</p>
-      <p className="mk-now">Sourdough bakery in Koregaon Park, Pune</p>
+      <p className="mk-now">Invoice reminders for freelancers</p>
       <Rows rows={[["Length", "Fits in Google", "ok"]]} />
     </Card>
   ),
   linkedin: (
     <Card title="LinkedIn post" silk="indigo">
-      <p className="mk-text">We stopped offering same-day cakes. Orders went up. Here is what changed.</p>
+      <p className="mk-text">One client paid us 97 days late. We had reminded them once. So we built this.</p>
       <div className="mk-btns"><b>Approve</b><span>Edit</span></div>
     </Card>
   ),
   llms: (
     <Card title="llms.txt" silk="plum">
-      <Code lines={["# Asha's Bakery", "> Sourdough and cakes, Pune", "- /menu: prices, daily bakes", "- /orders: custom cakes"]} />
+      <Code lines={["# Latewren", "> Chases late invoices", "- /pricing: $12 a month", "- /docs: API and webhooks"]} />
     </Card>
   ),
   crawlers: (
@@ -67,12 +67,12 @@ export const CARDS = {
   ),
   schema: (
     <Card title="Structured data" silk="moss">
-      <Code lines={["\"@type\": \"Bakery\",", "\"name\": \"Asha's Bakery\",", "\"openingHours\":", "  \"Mo-Sa 08:00-20:00\""]} />
+      <Code lines={["\"@type\":", "  \"SoftwareApplication\",", "\"name\": \"Latewren\",", "\"price\": \"12.00\""]} />
     </Card>
   ),
   hindi: (
     <Card title="Caption in Hindi" silk="ochre">
-      <p className="mk-text" lang="hi">सुबह की पहली ब्रेड 8 बजे तैयार। आज नाश्ते में क्या है?</p>
+      <p className="mk-text" lang="hi">क्लाइंट ने पैसे नहीं भेजे? पहला रिमाइंडर तीन दिन बाद तैयार है।</p>
       <div className="mk-btns"><b>Approve</b><span>Shorter</span></div>
     </Card>
   ),
@@ -85,19 +85,19 @@ export const CARDS = {
   ),
   plan: (
     <Card title="Content plan" silk="sky">
-      <Rows rows={[["Mon", "Pricing page"], ["Wed", "LinkedIn post"], ["Fri", "Guide: wedding cakes"]]} />
+      <Rows rows={[["Mon", "Pricing page"], ["Wed", "LinkedIn post"], ["Fri", "Guide: late payers"]]} />
     </Card>
   ),
   preview: (
     <Card title="Link preview" silk="clay">
       <div className="mk-og" />
-      <p className="mk-now">Order a custom cake</p>
-      <p className="mk-dim">ashasbakery.example</p>
+      <p className="mk-now">Get paid without chasing</p>
+      <p className="mk-dim">latewren.example</p>
     </Card>
   ),
   search: (
     <Card title="Search Console" silk="indigo">
-      <Rows rows={[["sourdough pune", "4th"], ["birthday cake near me", "11th"], ["eggless cake", "7th"]]} />
+      <Rows rows={[["late invoice email", "4th"], ["invoice reminder", "11th"], ["overdue payment", "7th"]]} />
     </Card>
   ),
   robots: (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AI_ACTIONS, COSTS, leftOver, PLAN_VIDEOS, PRICE, PRO_PLAN, TRIAL_VIDEOS, UGC_PLAN, VIDEO_PACK } from "@/lib/billing/plans";
+import { AI_ACTIONS, COSTS, leftOver, withOwnKey, PLAN_VIDEOS, PRICE, PRO_PLAN, TRIAL_VIDEOS, UGC_PLAN, VIDEO_PACK } from "@/lib/billing/plans";
 import { CLIP_SECONDS } from "@/lib/ugc/video";
 import { OTHER } from "@/lib/compare";
 
@@ -18,6 +18,13 @@ const plans = {
 describe("a plan used to its last action and video", () => {
   for (const [name, plan] of Object.entries(plans)) {
     it(`${name} keeps at least a quarter of what it charges`, () => {
+      expect(leftOver(plan) / plan.monthly).toBeGreaterThan(0.25);
+    });
+  }
+  // Counted as if their key never answered once and we paid for all of it, which is the worst case.
+  for (const name of ["populr", "yearly", "pro"] as const) {
+    it(`${name} does too at the price for people with their own AI key`, () => {
+      const plan = { ...plans[name], monthly: withOwnKey(plans[name].monthly) };
       expect(leftOver(plan) / plan.monthly).toBeGreaterThan(0.25);
     });
   }

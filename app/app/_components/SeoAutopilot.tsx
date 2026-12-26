@@ -141,9 +141,9 @@ export default function SeoAutopilot({ url, prefill }: { url: string; prefill?: 
         <div className="ap-head"><h3>Fix {hostOf(url)} automatically</h3><span className="ap-pill">Not set up</span></div>
         <p className="ap-lede">Populr checks your main pages, fixes broken titles and descriptions from what each page says, and tells Google who you are. It keeps fixing new pages as your site grows. Clicking the button approves these fixes; each one shows here with an undo.</p>
         <div className="ap-grid">
-          <label>Business name<input value={start.name} onChange={(e) => setStart({ ...start, name: e.target.value })} placeholder="Rao's Bakery" /></label>
+          <label>Business name<input value={start.name} onChange={(e) => setStart({ ...start, name: e.target.value })} placeholder="Latewren" /></label>
           <label>Type<select value={start.type} onChange={(e) => setStart({ ...start, type: e.target.value })}>{TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-          <label className="wide">What you do, in a sentence<textarea rows={2} value={start.description ?? ""} onChange={(e) => setStart({ ...start, description: e.target.value })} placeholder="Fresh bread and celebration cakes in Jayanagar, Bengaluru." /></label>
+          <label className="wide">What you do, in a sentence<textarea rows={2} value={start.description ?? ""} onChange={(e) => setStart({ ...start, description: e.target.value })} placeholder="Emails your clients when an invoice is late, and stops when they pay." /></label>
         </div>
         <p className="ap-fine">Check these. Google shows them about your business, so Populr uses only what you confirm here.</p>
         <div className="ap-row">

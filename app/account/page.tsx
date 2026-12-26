@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Logo } from "@/app/components/home/Mark";
 import Billing from "@/app/components/Billing";
+import AiKey from "./AiKey";
 
 type Me = {
   user: { email: string } | null;
@@ -105,6 +106,8 @@ export default function Account() {
               <div className="acct-label">Plan</div>
               <Billing />
             </div>
+
+            <AiKey />
 
             <div className="acct-card">
               <div className="acct-label">Website</div>

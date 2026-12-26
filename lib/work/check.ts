@@ -10,7 +10,7 @@ import type { Writer } from "./types";
 // half, and our pages loaded noticeably faster", about nobody. Rules in the prompt had
 // forbidden both.
 
-export type Fault = { kind: "figure" | "experience" | "promise" | "unproven" | "slop" | "form" | "hidden"; said: string; fix: string };
+export type Fault = { kind: "figure" | "experience" | "promise" | "unproven" | "slop" | "form" | "hidden" | "pretend"; said: string; fix: string };
 
 /** What a shop can only say if it's true: found in a draft, each has to be on the site too. */
 const PROMISES = /\b(?:same[- ]day|next[- ]day|overnight|24\/7|around the clock|free (?:delivery|shipping|returns?|trial|consultation|samples?|installation)|money[- ]back|refunds?|guarantee[ds]?|warranty|certified|award[- ]winning|awards?|organic|vegan|gluten[- ]free|sugar[- ]free|halal|jain|handmade|hand[- ]crafted|patented|open[- ]source|best[- ]sell(?:er|ers|ing)|most popular|number one|#1|no\.? ?1|limited (?:time|edition|stock)|selling out|last (?:few|chance)|discount|sale ends)\b/gi;
@@ -18,6 +18,13 @@ const PROMISES = /\b(?:same[- ]day|next[- ]day|overnight|24\/7|around the clock|
 const RESULTS = /\b(?:in half|by half|half the (?:time|price|cost|size)|twice (?:as|the)|(?:double|triple)[ds]?|tenfold|noticeabl[ey]|dramatic(?:ally)?|significant(?:ly)?|skyrocket\w*|identical|(?:family|time|lab|customer)[- ](?:tested|approved|proven)|proven|studies show|research shows|statistics|on average|most (?:people|customers|businesses|owners|companies)|(?:many|some|our|most) (?:users|customers|people|clients|guests) (?:report|say|tell|find|agree|love|notice))\b/gi;
 /** Speaking as someone from the business. Anything else in a public forum is an advert in disguise. */
 const DISCLOSES = /\b(?:I|we)(?:['’](?:m|re)| am| are)?\s+(?:(?:a|the|one of the|part of the)\s+)?(?:run|own|work|make|made|bake|build|built|founder|founders|co-?founder|team|started|staff|owner)\b|\b(?:my|our) (?:own )?(?:shop|bakery|company|product|business|team|tool|app|store|studio|startup)\b|\bdisclosure\b|\bfull disclosure\b|\bfrom the team at\b/i;
+
+/** What a cold email says to sound like it isn't one. They have never met, so none of it is true. */
+const PRETENDS = /^\s*subject:\s*(?:re|fwd?)\s*:|\b(?:I|we)(?:['’]ve| have)?(?: just| recently| really)? (?:loved?|enjoyed|came across|noticed|saw|read|admired?|been following|followed|been reading|visited|looked at|found) your\b|\bbig fan\b|\bcongrat\w*|\bas (?:we )?(?:discussed|agreed|promised)\b|\b(?:nice|great|good|lovely) (?:meeting|talking|speaking|chatting)\b|\bour (?:last |recent )?(?:call|chat|conversation|meeting)\b|\bmutual (?:friend|connection|contact)\b|\byour (?:impressive|amazing|great|awesome|incredible) (?:work|company|business|team|site|website)\b/i;
+/** "Your llms.txt is missing", to somebody whose site nobody has opened. As a question it's fine. */
+const TELLS_THEM = /\byour (?:[\w-]+ ){0,2}(?:sites?|websites?|pages?|business|company|shop|store|studio|agency|team|kitchen|restaurant|\w+\.txt|customers) (?:is|are|has|have|isn['’]t|aren['’]t|doesn['’]t|don['’]t|lacks?|needs?|loses?|can['’]t|cannot)\b|\byou(?:['’]re| are)? (?:may|might|probably|must|likely|losing|missing|struggling|wasting|spending)\b|\b(?:parts|pages) of your\b/i;
+/** Sentences that claim to know the person being written to, or anything about them. */
+export const pretendsIn = (text: string) => sentences(text.replace(/\[[^\]]*\]/g, " ")).filter((s) => PRETENDS.test(s) || (!/\?$/.test(s) && !/^(?:if|when|once)\b/i.test(s) && TELLS_THEM.test(s)));
 
 const simple = (s: string) => s.toLowerCase().replace(/[-\s]+/g, " ").replace(/s$/, "");
 const matches = (r: RegExp, text: string) => [...new Set([...text.matchAll(r)].map((m) => m[0]))];
@@ -77,6 +84,12 @@ export function faultsIn(text: string, agent: Writer, opts: { site: string; bran
   if (slop) out.push({ kind: "slop", said: slop, fix: "This is a stock phrase. Say the plain thing." });
 
   if (agent === "reddit" && !DISCLOSES.test(said)) out.push({ kind: "hidden", said: "no mention of who is writing", fix: `Say in the first two sentences that you work at ${opts.brand}.` });
+  if (agent === "outreach") {
+    for (const s of pretendsIn(text)) out.push({ kind: "pretend", said: s, fix: "You have never met them. Say nothing about them, or leave a gap in [square brackets] for the sender to fill." });
+    const [first] = text.split(/^\s*-{3,}\s*$/m), size = first.replace(/^subject:.*$/im, "").split(/\s+/).length;
+    if (!/^\s*subject:\s*\S/im.test(text)) out.push({ kind: "form", said: "no subject", fix: 'Start with "Subject: " and 3 to 6 plain words.' });
+    if (size > 125) out.push({ kind: "form", said: `the first email is ${size} words`, fix: "Keep it under 100." });
+  }
   if (agent === "x" && text.length > 280) out.push({ kind: "form", said: `${text.length} characters`, fix: "X allows 280. Cut it to under 260." });
   if (agent === "linkedin" && said.split(/\s+/).length > 220) out.push({ kind: "form", said: "too long", fix: "Keep it under 180 words." });
   return out;

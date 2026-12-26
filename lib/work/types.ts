@@ -6,11 +6,11 @@
 // job here now comes from one of two places: something measured on the site, or an idea tied
 // to a line quoted from it, and the server checks that the line is really there.
 
-export const WORK_AGENTS = ["seo", "geo", "ugc", "x", "linkedin", "reddit", "articles", "hn"] as const;
+export const WORK_AGENTS = ["seo", "geo", "ugc", "x", "linkedin", "outreach", "reddit", "articles", "hn"] as const;
 export type WorkAgent = (typeof WORK_AGENTS)[number];
 
 /** The agents that write something from an idea. The other two fix what was measured. */
-export const WRITERS = ["ugc", "x", "linkedin", "reddit", "articles", "hn"] as const satisfies readonly WorkAgent[];
+export const WRITERS = ["ugc", "x", "linkedin", "outreach", "reddit", "articles", "hn"] as const satisfies readonly WorkAgent[];
 export type Writer = (typeof WRITERS)[number];
 
 export type Job = {
@@ -24,7 +24,7 @@ export type Job = {
   quote?: { text: string; url: string };
   /** For a fix: which check failed. The writer needs it to know what to produce. */
   check?: string;
-  /** For a reply: the words to look for conversations with. */
+  /** The words to look for people with: conversations for a reply, businesses for a cold email. */
   search?: string;
 };
 
@@ -60,4 +60,6 @@ export type Work = {
   unchecked?: boolean;
   /** Where to use it, when there is somewhere to go. */
   link?: { href: string; label: string };
+  /** The other half of the job, when there is one: finding who to send it to. */
+  find?: { href: string; label: string };
 };

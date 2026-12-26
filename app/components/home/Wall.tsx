@@ -20,7 +20,7 @@ export default function Wall() {
   useScrollProgress(ref, false, slide);
 
   return (
-    <div className="hm-wall" ref={ref}>
+    <div className="hm-wall" ref={ref} data-nosnippet="">
       <ul>
         {ROWS.flatMap((row, r) => row.map((name, i) => (
           <li key={name} style={{ "--col": i - (row.length - 1) / 2, "--row": r - 1, "--way": r === 1 ? 1 : -1 } as CSSProperties}>{CARDS[name]}</li>

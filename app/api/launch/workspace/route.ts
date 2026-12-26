@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
 import { workspaceKey } from "@/lib/intel";
 import { analyzeLaunch } from "@/lib/launch/recommendations";
-import { resolvePlan, workspaceStateRepo } from "@/lib/launch/shared";
+import { DEFAULT_LAUNCH, resolvePlan, workspaceStateRepo } from "@/lib/launch/shared";
 import {
   AUTOMATION_KEYS, applyItemAction, applyMissionEdit, campaignProgress, effectiveMission,
   emptyState, isItemAction, setAutomation, workspaceSummary,
@@ -39,6 +39,9 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     ok: true, degraded,
     launchId: plan.launchId,
+    // The plan itself, because the page can't always draw it: someone who hasn't signed in is
+    // only known by an id their browser holds, which the server doesn't see until this call.
+    plan, isExample: plan.mission === DEFAULT_LAUNCH.mission,
     mission: effectiveMission(plan, state),
     items: state.items,
     automation: state.automation,

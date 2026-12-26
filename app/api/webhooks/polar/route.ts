@@ -1,5 +1,6 @@
 import { Webhooks } from "@polar-sh/nextjs";
 import { normalizeStatus } from "@/lib/billing/access";
+import { syncOwnKeyDiscount } from "@/lib/billing/own-key";
 import { billingConfig, tierOf } from "@/lib/billing/polar";
 import { subscriptionRepo } from "@/lib/billing/store";
 import { isUgcPlanKey, recordPack, ugcPlanKey } from "@/lib/billing/ugc";
@@ -123,6 +124,9 @@ async function record(type: string, data: SubscriptionLike): Promise<void> {
   });
 
   console.info(JSON.stringify({ event: "polar_webhook", type, userId, plan: isUgcPlanKey(key) ? "ugc" : tierOf({ productId: data.productId ?? null, externalId }), status }));
+
+  // Every event is a chance to put right a discount that no longer matches their AI key.
+  if (!isUgcPlanKey(key)) await syncOwnKeyDiscount(userId);
 }
 
 type OrderLike = {

@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { faultsIn, support, unfancy } from "@/lib/work/check";
+import { faultsIn, pretendsIn, support, unfancy } from "@/lib/work/check";
+import { coldEmail, mailLink, SECOND } from "@/lib/work/email";
 import { fixJobs } from "@/lib/work/find";
 import { fixJob } from "@/lib/work/fix";
 import { ideasPrompt, isSoftware, keepReal } from "@/lib/work/ideas";
 import { boardForChat, feedFromBoard, pickToday } from "@/lib/work/pick";
-import { allText, pageSaying, readSite, SiteUnreadable, visibleText, withoutSamples } from "@/lib/work/site";
+import { allText, pageSaying, readSite, recruits, SiteUnreadable, visibleText, withoutSamples } from "@/lib/work/site";
 import type { Board, Job } from "@/lib/work/types";
 
 // The agents used to be asked for ideas without being shown the site, so they wrote ideas that
@@ -144,5 +145,45 @@ describe("the day's three", () => {
   });
   it("keeps the older shape for what still reads it", () => {
     expect(feedFromBoard(board()).x.items.map(([t]) => t)).toHaveLength(2);
+  });
+});
+
+describe("a cold email", () => {
+  const raw = "Subject: Re: Late invoices\n\nHi there,\n\nDo clients pay you late? We send the first reminder three days after the due date.\n\nWho chases invoices at your studio?\n\nBest,\n[Your Name]\nLatewren\n---\nHi [first name],\n\nNo client ever gets two emails in one day. Want to see one?";
+  const mail = coldEmail(raw, { brand: "Latewren", english: true });
+  it("always has a gap for something true, a way to say no, and one name at the bottom", () => {
+    const [first, second] = mail.split(SECOND);
+    expect(first).toMatch(/^Subject: Late invoices\n\nHi \[first name\],\n\n\[One true thing you saw on their site\.\]\n\nDo clients pay you late\?/);
+    expect(first).toContain("tell me and I won't write again");
+    expect(first.match(/Latewren/g)).toHaveLength(1);
+    expect(second).toContain("two emails in one day");
+    expect(second).not.toMatch(/there,|Best,/);
+  });
+  it("leaves a blank line between paragraphs, which models forget", () => {
+    const said = coldEmail("Subject: Knives\n\nHi there,\n\nDo your knives last?\nOurs are ground by hand.\nWho buys yours?", { brand: "Edge", english: true });
+    expect(said).toContain("Do your knives last?\n\nOurs are ground by hand.\n\nWho buys yours?\n\nIf this isn't for you");
+  });
+  it("isn't written from a page that recruits creators, partners or staff", () => {
+    const at = (p: string) => recruits(`https://shop.example${p}`);
+    expect(["/creators", "/for-creators/", "/careers", "/become-a-seller", "/join-us", "/partners"].map(at)).toEqual(Array(6).fill(true));
+    expect(["/", "/pricing", "/jobs-to-be-done", "/guides/partners-in-crime", "/join", "/about"].map(at)).toEqual(Array(6).fill(false));
+  });
+  it("doesn't ask twice for the line the owner has to write", () => {
+    expect(coldEmail("Subject: Knives\n\nHi [first name],\n\n[something you noticed on their site] Do your knives last?", { brand: "Edge", english: true }).match(/\[/g)).toHaveLength(3);
+  });
+  it.each(["I loved your recent post about design.", "Following up on our call last week.", "Congratulations on the new studio!", "Your llms.txt is missing.", "You may be losing clients every week.", "Subject: Re: our chat"])("won't pretend to know them: %s", (s) => { expect(pretendsIn(s)).toHaveLength(1); });
+  it.each(["Is your site open to AI assistants?", "If your team is small, this saves a job.", "We email your client three days after the due date.", "[One true thing you saw on their site.]"])("leaves an honest line alone: %s", (s) => { expect(pretendsIn(s)).toHaveLength(0); });
+  it("opens in their own mailbox with the first email only, and nobody's address filled in", () => {
+    const link = mailLink(mail), body = decodeURIComponent(link.split("&body=")[1]);
+    expect(link).toMatch(/^mailto:\?subject=Late%20invoices&body=/);
+    expect(body).toContain("Who chases invoices at your studio?");
+    expect(body).not.toContain("two emails in one day");
+  });
+  it("is for businesses, never for the public or people who already bought", async () => {
+    const s = await site(), quote = "A 500g chocolate cake is ₹650 and needs a day's notice.";
+    const kept = (title: string) => keepReal({ ideas: [{ agent: "outreach", title, quote, why: "", search: "event planners in Pune" }] } as never, s, ["outreach"]).jobs;
+    expect(kept("Email event planners about chocolate cake at a day's notice")[0]).toMatchObject({ agent: "outreach", search: "event planners in Pune" });
+    expect(kept("Email past customers about chocolate cake")).toHaveLength(0);
+    expect(kept("Email families in Pune about chocolate cake")).toHaveLength(0);
   });
 });

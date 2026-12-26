@@ -437,7 +437,7 @@ export default function UgcStudio() {
         </div>
         <div className="ug-ask">
           <textarea ref={box} value={idea} maxLength={600} aria-label="What do you want to make?" rows={3}
-            placeholder={kind === "agent" ? "Show it sorting a messy inbox, from the first prompt to the last reply" : "Show how the sourdough is shaped, close up, before we open"}
+            placeholder={kind === "agent" ? "Show it sorting a messy inbox, from the first prompt to the last reply" : "Show the first reminder going out, from late invoice to paid"}
             onChange={(e) => setIdea(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void generate(); } }} />
           <div className="ug-tiles">
             {kind === "agent" && (
@@ -459,10 +459,10 @@ export default function UgcStudio() {
 
         {more && (
           <div className="ug-more">
-            <label><span>What it is</span><input value={product} maxLength={120} onChange={(e) => setProduct(e.target.value)} placeholder="Asha's Bakery sourdough" /></label>
-            <label><span>Who it&apos;s for</span><input value={audience} maxLength={120} onChange={(e) => setAudience(e.target.value)} placeholder="Families in Indiranagar" /></label>
-            <label><span>What they get</span><input value={outcome} maxLength={200} onChange={(e) => setOutcome(e.target.value)} placeholder="Fresh bread by 8 am" /></label>
-            <label><span>Why they hesitate</span><input value={objection} maxLength={200} onChange={(e) => setObjection(e.target.value)} placeholder="It costs more than packet bread" /></label>
+            <label><span>What it is</span><input value={product} maxLength={120} onChange={(e) => setProduct(e.target.value)} placeholder="Latewren, invoice reminders" /></label>
+            <label><span>Who it&apos;s for</span><input value={audience} maxLength={120} onChange={(e) => setAudience(e.target.value)} placeholder="Freelancers and small agencies" /></label>
+            <label><span>What they get</span><input value={outcome} maxLength={200} onChange={(e) => setOutcome(e.target.value)} placeholder="Paid without chasing" /></label>
+            <label><span>Why they hesitate</span><input value={objection} maxLength={200} onChange={(e) => setObjection(e.target.value)} placeholder="A reminder feels rude to send" /></label>
             <label><span>Who&apos;s on camera</span><select value={creatorStyle} onChange={(e) => setCreatorStyle(e.target.value as CreatorStyle)}>{CREATOR_STYLES.map((c) => <option key={c} value={c}>{CREATOR_STYLE_META[c].label}</option>)}</select></label>
             <label><span>How it sounds</span><select value={voiceStyle} onChange={(e) => setVoiceStyle(e.target.value as VoiceStyle)}>{VOICE_STYLES.map((v) => <option key={v} value={v}>{VOICE_STYLE_META[v].label}</option>)}</select></label>
           </div>

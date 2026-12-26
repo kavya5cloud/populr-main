@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { loadCanonicalProfile } from "@/lib/services/cmo-context";
 import { createLaunch } from "./engine";
 import { NeonLaunchRepo } from "./store";
 import { InMemoryWorkspaceStateRepo, NeonWorkspaceStateRepo, type WorkspaceStateRepo } from "./workspace-store";
@@ -55,10 +56,21 @@ export function workspaceStateRepo(): WorkspaceStateRepo {
 }
 
 /**
- * The plan the workspace is acting on. A persisted launch wins; otherwise the deterministic
- * default plan is recomputed — identical every time, so actions taken against it are stable
- * even before a database is attached.
+ * The plan for whoever is asking: their business when we know it, our worked example when we don't.
+ *
+ * The page did this and the APIs behind it did not. They fell back to DEFAULT_LAUNCH, and since
+ * nothing saves a plan until someone creates a launch by hand, that was every customer: the page
+ * drew their plan, then its first response renamed it "Launch Populr, the AI CMO" and every
+ * button acted on our campaigns. One function now, for both.
  */
+export async function planFor(workspaceKey: string | null): Promise<{ plan: LaunchPlan; isExample: boolean }> {
+  const sql = db();
+  const profile = sql && workspaceKey ? await loadCanonicalProfile(sql, workspaceKey).catch(() => null) : null;
+  const input = launchInputFor(profile);
+  return { plan: createLaunch(input ?? DEFAULT_LAUNCH), isExample: !input };
+}
+
+/** The plan the workspace is acting on. A saved launch wins; otherwise it is worked out again, the same every time. */
 export async function resolvePlan(workspaceKey: string, launchId?: string | null): Promise<LaunchPlan> {
   const sql = db();
   if (sql && launchId) {
@@ -66,10 +78,9 @@ export async function resolvePlan(workspaceKey: string, launchId?: string | null
       const rec = await new NeonLaunchRepo(sql).get(workspaceKey, launchId);
       if (rec) return rec.plan;
     } catch (e) {
-      // A database hiccup must not take the workspace down: the default plan is
-      // deterministic, so the dashboard still renders the launch it was showing.
+      // A database hiccup must not take the workspace down.
       console.warn(JSON.stringify({ event: "launch_plan_fallback", launchId, error: String(e).slice(0, 200) }));
     }
   }
-  return createLaunch(DEFAULT_LAUNCH);
+  return (await planFor(workspaceKey)).plan;
 }

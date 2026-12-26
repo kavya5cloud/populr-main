@@ -73,6 +73,10 @@ export function visibleText(html: string, seen: Set<string> = new Set()): string
 const TELLING = /\/(about|our-story|story|who-we-are|products?|collections?|shop|store|menu|services?|solutions?|features?|pricing|plans|faqs?|how-it-works|work|portfolio|customers|locations?|contact)\b/i;
 const FURNITURE = /\/(login|log-in|signin|sign-in|signup|register|account|cart|checkout|wishlist|search|privacy|terms|refund|shipping-policy|policies|cookie|legal|careers?|jobs|cdn-cgi|wp-admin|feed|tag|author)\b|\.(pdf|jpe?g|png|webp|svg|zip|xml|json|mp4)$/i;
 
+const RECRUITS = /\/(?:for-)?(?:creators?|influencers?|ambassadors?|affiliates?|partners?|resellers?|sellers?|vendors?|suppliers?|contributors?|careers?|jobs|hiring|work-with-us|join(?:-us|-our-team|-the-team)|become-[\w-]+)\/?$/i;
+/** A page that speaks to people who'd work with the business, not to those who'd buy from it. */
+export const recruits = (url: string): boolean => RECRUITS.test(new URL(url).pathname);
+
 /** The pages most likely to say something, best first. */
 export function pagesWorthReading(links: string[], home: string): string[] {
   const start = home.replace(/[?#].*$/, "").replace(/\/$/, "");
@@ -141,7 +145,7 @@ export function forPrompt(site: SiteRead, budget = 8_000, first?: string): strin
   return order.map((p) => {
     const extra = Math.min(Math.max(0, p.text.length - share), Math.max(0, spare));
     spare -= extra;
-    return [`PAGE ${p.url}`, p.title && `Title: ${p.title}`, p.description && `Description: ${p.description}`, p.text.slice(0, Math.min(share, p.text.length) + extra)].filter(Boolean).join("\n");
+    return [`PAGE ${p.url}${recruits(p.url) ? " (written for people who work with this business, not for its customers)" : ""}`, p.title && `Title: ${p.title}`, p.description && `Description: ${p.description}`, p.text.slice(0, Math.min(share, p.text.length) + extra)].filter(Boolean).join("\n");
   }).join("\n\n");
 }
 

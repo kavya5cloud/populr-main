@@ -33,19 +33,19 @@ export default function Page() {
     >
       <h2>What goes in an llms.txt</h2>
       <p>The format, from <a href="https://llmstxt.org" rel="noopener" target="_blank">llmstxt.org</a>, is Markdown with a fixed shape. That shape is what lets a model read it reliably:</p>
-      <pre className="tl-pre">{`# Rao's Bakery
+      <pre className="tl-pre">{`# Latewren
 
-> Fresh bread, cakes and custom orders in Koregaon Park, Pune.
+> Emails your clients when an invoice is late, and stops the moment they pay.
 
 ## Pages
 
-- [Menu](https://raosbakery.in/menu): Breads, cakes and pastries, with prices
-- [Custom cakes](https://raosbakery.in/custom-cakes): Order a cake for a date
-- [Visit us](https://raosbakery.in/visit): Address, hours and parking
+- [How it works](https://latewren.example/how-it-works): When the first email goes out, and when it stops
+- [Pricing](https://latewren.example/pricing): $12 a month for up to 50 invoices
+- [Docs](https://latewren.example/docs): The API and webhooks
 
 ## Blog
 
-- [How we make sourdough](https://raosbakery.in/blog/sourdough): Our 36-hour method`}</pre>
+- [Why we check every ten minutes](https://latewren.example/blog/polling): Webhooks can arrive late or twice`}</pre>
       <ul>
         <li><b>An H1 with the site&apos;s name</b> — the only required line.</li>
         <li><b>A one-line summary</b> as a blockquote: what the business is, and where.</li>

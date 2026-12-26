@@ -65,6 +65,15 @@ export function leftOver(plan: { monthly: number; videos?: number; actions: numb
   return plan.monthly - (plan.monthly * COSTS.paymentShare + COSTS.paymentFixed) - (plan.videos ?? 0) * COSTS.video - plan.actions * COSTS.aiAction;
 }
 
+/**
+ * Percent off Populr and Pro for an account whose own OpenAI or Claude key does the writing.
+ * The same number has to be on the discount in Polar (see lib/billing/own-key.ts).
+ */
+export const OWN_KEY_OFF = 20;
+/** 12 as "12", 39.2 as "39.20". */
+export const money = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
+export const withOwnKey = (price: number) => Math.round(price * (100 - OWN_KEY_OFF)) / 100;
+
 export const TRIAL_DAYS = 14;
 
 /**

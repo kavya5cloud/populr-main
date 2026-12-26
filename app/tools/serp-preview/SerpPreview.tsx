@@ -29,9 +29,9 @@ const Bar = ({ px, max }: { px: number; max: number }) => (
 );
 
 export default function SerpPreview() {
-  const [title, setTitle] = useState("Fresh Sourdough & Custom Cakes in Pune | Rao's Bakery");
-  const [description, setDescription] = useState("Order sourdough, celebration cakes and pastries baked fresh every morning in Koregaon Park. Same-day pickup, delivery within 5 km.");
-  const [link, setLink] = useState("raosbakery.in/menu");
+  const [title, setTitle] = useState("Invoice Reminder Software for Freelancers | Latewren");
+  const [description, setDescription] = useState("Latewren emails your client when an invoice is late, in your words, and stops the moment they pay. $12 a month for up to 50 invoices.");
+  const [link, setLink] = useState("latewren.example/pricing");
 
   const mTitle = useMeasure(TITLE.font, TITLE.sizePx);
   const mDesc = useMeasure(DESCRIPTION.font, DESCRIPTION.sizePx);

@@ -4,6 +4,7 @@ import { rateLimit, requestKey } from "@/lib/throttle";
 import { ENDED_MESSAGE, isOver } from "@/lib/billing/access";
 import { accessForUser, accessMessage } from "@/lib/billing/gate";
 import { planFor } from "@/lib/billing/meter";
+import { hasWorkingKey, ownKeyDiscountOffered } from "@/lib/billing/own-key";
 import { billingConfig } from "@/lib/billing/polar";
 import { subscriptionRepo } from "@/lib/billing/store";
 import { packFor, packOffered, ugcPlanFor, ugcPlanOffered } from "@/lib/billing/ugc";
@@ -73,6 +74,8 @@ export async function GET(req: NextRequest) {
       manageable: bought(ugcSub),
     },
     pack: { offered: packOffered() && !pack && !ugc?.videos, active: Boolean(pack?.active), until: pack?.until ?? null },
+    /** Their own AI key works, so checkout charges the lower price. */
+    ownKey: ownKeyDiscountOffered() && await hasWorkingKey(session.userId),
     subscribed: Boolean(live),
     // A comped subscription has no Polar customer behind it, so the portal would open on
     // nothing. Offering "Manage billing" for a row we wrote by hand is a button that cannot

@@ -101,6 +101,7 @@ const CHANNEL_NAME: Record<string, string> = {
   linkedin: "LinkedIn",
   x: "X",
   hn: "Hacker News",
+  outreach: "cold email",
 };
 
 /** A channel id written for a reader. Unknown ids fall back to themselves rather than
@@ -117,6 +118,7 @@ const CHANNEL_ACTIONS: Record<string, string[]> = {
   email: ["Send a focused launch email to your list", "Set up a short nurture sequence for new signups"],
   linkedin: ["Ship a founder-led post tied to a specific product insight", "Engage in relevant conversations consistently for two weeks"],
   x: ["Post a build-in-public thread about the launch", "Reply in high-signal conversations daily"],
+  outreach: ["Write to ten businesses of one kind, one at a time", "Send one follow-up after four days, then stop"],
   hn: ["Prepare a Show HN with an honest problem/solution framing", "Time the post for a weekday morning"],
 };
 const DEFAULT_ACTIONS = ["Draft and ship the first asset for this channel", "Review results before scaling it"];

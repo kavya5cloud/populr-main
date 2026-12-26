@@ -1,3 +1,4 @@
+import { keyForThisRequest, streamWith } from "@/lib/own-key/request";
 import { PROVIDERS, SYSTEM_PROMPT_FOR_STREAM, streamConfig, rememberDeadModel } from "./llm";
 import { costUsd, rest, restLeft, tokensUsed, unsaidWait, waitAsked, type TokenUse } from "./ai-capacity";
 
@@ -152,6 +153,22 @@ async function openStream(
 export async function* streamText(prompt: string, opts: { signal?: AbortSignal } = {}): AsyncGenerator<StreamEvent> {
   const { signal } = opts;
   if (signal?.aborted) return;
+
+  const mine = await keyForThisRequest();
+  if (mine) {
+    const pieces = streamWith(mine, { system: SYSTEM_PROMPT_FOR_STREAM, prompt, signal });
+    let chars = 0;
+    for (;;) {
+      const next = await pieces.next();
+      if (signal?.aborted) return;
+      if (!next.done) { chars += next.value.length; yield { type: "text", value: next.value }; continue; }
+      if (next.value === "none") break;   // nothing shown yet, so Populr's own AI answers
+      if (next.value === "cut") yield { type: "error", message: "The response was cut off. Try again." };
+      else yield { type: "done", provider: mine.provider, model: mine.model, chars };
+      return;
+    }
+  }
+
   const cfg = streamConfig();
   if (!cfg.providers.length) {
     yield { type: "error", message: "No AI provider is configured." };

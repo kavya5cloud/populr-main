@@ -1,3 +1,4 @@
+import { keyForThisRequest, writeWith } from "@/lib/own-key/request";
 import { randomUUID } from "node:crypto";
 import { safeFetchText } from "@/lib/net/safe-fetch";
 import { LANGUAGE_CODES, servedBySarvam } from "@/lib/i18n/languages";
@@ -857,6 +858,10 @@ export function streamConfig() {
   };
 }
 
+const siteIntro = (url: string, site: string | null) => site
+  ? `Key page details for ${url} (fetched just now):\n---\n${site}\n---\n\n`
+  : `(Note: ${url} could not be fetched — infer what you can from the domain name.)\n\n`;
+
 /**
  * Generate text for a finished prompt. Checks the analysis cache first, injects
  * scraped URL context when a url is given, walks the provider/model fallback chain,
@@ -930,13 +935,31 @@ export async function generateText(opts: {
   const rawPrompt = opts.prompt;
   const sql = opts.sql ?? db();
   const temperature = typeof opts.temperature === "number" ? opts.temperature : LLM_TEMPERATURE;
-  const cacheKey = buildCacheKey(opts.url || null, rawPrompt, `${opts.needPage ? "page:" : ""}${opts.cacheSalt || ""}`);
+  // Someone who connected their own OpenAI or Claude key is answered with it, and what it wrote
+  // is remembered for them alone.
+  const mine = await keyForThisRequest();
+  const cacheKey = buildCacheKey(opts.url || null, rawPrompt, `${mine ? `own:${mine.userId}:${mine.model}:` : ""}${opts.needPage ? "page:" : ""}${opts.cacheSalt || ""}`);
 
   if (sql) {
     const hit = await getCachedAnalysis(sql, cacheKey, ANALYSIS_TTL_MS);
     if (hit) {
       logEvent("analysis_cache_hit", { requestId, url: opts.url || null, provider: hit.provider, model: hit.model, ageMs: Math.round(hit.ageMs), elapsedMs: Date.now() - started });
       return { ok: true, text: hit.text, provider: hit.provider || "cache", model: hit.model || undefined, cached: true };
+    }
+  }
+
+  if (mine) {
+    const site = opts.url ? await siteSummary(sql, opts.url, requestId) : null;
+    if (opts.url && !site && opts.needPage) return { ok: false, status: 422, error: "page_unreadable", message: "The page couldn't be opened." };
+    const text = await writeWith(mine, {
+      system: opts.json ? `${SYSTEM_PROMPT}\nAnswer with the JSON only, with nothing before or after it.` : SYSTEM_PROMPT,
+      prompt: `${opts.url ? siteIntro(opts.url, site) : ""}${rawPrompt}`,
+      maxTokens: opts.maxTokens, brief: opts.thinkBriefly, signal: opts.signal,
+    });
+    if (opts.signal?.aborted) return { ok: false, status: 499, error: "cancelled", message: "The request was cancelled." };
+    if (text) {
+      if (sql) await putCachedAnalysis(sql, cacheKey, opts.url || null, text, mine.provider, mine.model);
+      return { ok: true, text, provider: mine.provider, model: mine.model, cached: false };
     }
   }
 
@@ -977,14 +1000,13 @@ export async function generateText(opts: {
     if (opts.url) {
       const site = await siteSummary(sql, opts.url, requestId);
       if (!site && opts.needPage) return { ok: false, lastAttempt: null, unreadable: true };
-      sitePrefix = site
-        ? `Key page details for ${opts.url} (fetched just now):\n---\n${site}\n---\n\n`
-        : `(Note: ${opts.url} could not be fetched — infer what you can from the domain name.)\n\n`;
+      sitePrefix = siteIntro(opts.url, site);
     }
     const promptFor = (name: ProviderName): string =>
       sitePrefix + (opts.promptFor?.(name) ?? rawPrompt);
     let lastAttempt: LLMAttempt | null = null;
-    let tried = 0;
+    // Their own key had the first try, so what's left of the time is shared from here.
+    let tried = mine ? 1 : 0;
     const left = () => ANSWER_WITHIN_MS - (Date.now() - started);
 
     const ask = async (provider: ProviderConfig, key: string, model: string, retried: boolean) => {

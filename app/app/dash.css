@@ -134,8 +134,10 @@
 .dash2 .doc-body ul{margin:0 0 14px;padding-left:18px}
 .dash2 .doc-body li{margin:5px 0}
 .doc-paste{margin:18px 0 0;padding:15px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font:13px/1.65 ui-monospace,Menlo,monospace;color:var(--fg);white-space:pre-wrap;overflow-wrap:anywhere}
-.doc-foot{flex:0 0 auto;padding:14px 24px;border-top:1px solid var(--line)}
+.doc-foot{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:8px;padding:14px 24px;border-top:1px solid var(--line)}
 .doc-foot .td-go{margin:0}
+.doc-foot .td-do{min-height:42px;margin:0}
+.doc-foot p{flex:1 0 100%;margin:2px 0 0;color:var(--faint);font-size:13px;line-height:1.5}
 
 /* While it's being read */
 .skl-nav{display:grid;align-content:start;gap:30px;padding:24px 20px;border-right:1px solid var(--line);background:var(--panel)}

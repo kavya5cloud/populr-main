@@ -36,9 +36,9 @@ export default function Page() {
 
       <h2>Writing a title that earns the click</h2>
       <ul>
-        <li><b>Lead with what the page is.</b> &quot;Custom Birthday Cakes in Pune&quot; before &quot;Rao&apos;s Bakery&quot;. People scan the first few words, and so does Google.</li>
+        <li><b>Lead with what the page is.</b> &quot;Invoice reminders for freelancers&quot; before &quot;Latewren&quot;. People scan the first few words, and so does Google.</li>
         <li><b>One page, one title.</b> Every page needs its own. A site where every page is titled &quot;Home | Business&quot; gives Google nothing to tell them apart.</li>
-        <li><b>Your name at the end, if it fits.</b> &quot;| Rao&apos;s Bakery&quot; builds recognition, but it&apos;s the first thing to cut when space runs out.</li>
+        <li><b>Your name at the end, if it fits.</b> &quot;| Latewren&quot; builds recognition, but it&apos;s the first thing to cut when space runs out.</li>
         <li><b>Match the page.</b> A title promising something the page doesn&apos;t deliver gets rewritten by Google, and earns a quick bounce from whoever clicked.</li>
       </ul>
 

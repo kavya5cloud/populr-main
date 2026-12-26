@@ -1,0 +1,38 @@
+/* Your own AI key, on /account. */
+.aik-lead { margin: 0 0 16px; font-size: 14.5px; line-height: 1.5; color: var(--fg); text-wrap: pretty; }
+.acct-card fieldset { min-width: 0; margin: 0 0 14px; padding: 0; border: 0; }
+.acct-card legend, .aik-key > span { display: block; margin-bottom: 7px; padding: 0; font-size: 13px; color: var(--dim); }
+
+.aik-who { display: flex; flex-wrap: wrap; gap: 8px; }
+.aik-who label { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 1px solid var(--edge); border-radius: 10px; font-size: 14px; cursor: pointer; }
+.aik-who label:has(input:checked), .aik-models label[data-on] { border-color: var(--fg); background: var(--panel2); }
+.aik-who label:has(input:focus-visible), .aik-models label:has(input:focus-visible) { outline: 2px solid var(--fg); outline-offset: 2px; }
+.aik-who input, .aik-models input { flex: 0 0 auto; margin: 0; accent-color: var(--fg); }
+
+.aik-models label { display: flex; align-items: center; gap: 11px; padding: 10px 14px; border: 1px solid var(--edge); cursor: pointer; }
+.aik-models label + label { margin-top: -1px; }
+.aik-models label:first-of-type { border-radius: 10px 10px 0 0; }
+.aik-models label:last-of-type { border-radius: 0 0 10px 10px; }
+.aik-models label[data-on] { position: relative; }
+.aik-models span { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 12.5px; line-height: 1.45; color: var(--dim); }
+.aik-models b { font-size: 14px; font-weight: 500; color: var(--fg); }
+.aik-models i { font-style: normal; font-size: 12.5px; color: var(--dim); text-align: right; font-variant-numeric: tabular-nums; }
+.aik-models:disabled { opacity: .6; }
+
+.aik-key { display: block; margin-bottom: 14px; }
+.aik-key input { width: 100%; box-sizing: border-box; min-height: 42px; padding: 0 13px; border: 1px solid var(--edge); border-radius: 10px; background: var(--panel); color: var(--fg); font: inherit; font-size: 16px; }
+.aik-key input:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+
+.aik-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.aik-acts .acct-btn { min-height: 40px; }
+.aik-acts a { font-size: 13px; color: var(--dim); text-underline-offset: 3px; }
+.aik-on { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.aik-on div { display: flex; flex-direction: column; gap: 2px; }
+.aik-on b { font-size: 16px; font-weight: 500; }
+.aik-on span { font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.aik-on em { font-style: normal; font-size: 13px; }
+.aik-on em[data-tone="ok"] { color: var(--acc-text); }
+.aik-on em[data-tone="bad"], .aik-bad { color: var(--redd); }
+.aik-on ~ .acct-dim { margin: 0 0 14px; }
+.aik-bad { margin: 12px 0; font-size: 13.5px; line-height: 1.5; }
+.aik-small { margin: 14px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--faint); text-wrap: pretty; }

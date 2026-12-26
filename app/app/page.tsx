@@ -1297,7 +1297,7 @@ export default function AppPage() {
                   {pendingDrafts.slice(0, 6).map((dr) => (
                     <div className="pq-item" key={dr.id}>
                       <div className="pq-main">
-                        <span className="pq-ch">{(CHANNEL_LABELS as Record<string, string>)[dr.channel] || (dr.channel === "ugc" ? "Video" : dr.channel)}</span>
+                        <span className="pq-ch">{(CHANNEL_LABELS as Record<string, string>)[dr.channel] || (dr.channel === "ugc" ? "Video" : dr.channel === "outreach" ? "Cold email" : dr.channel)}</span>
                         <span className="pq-title">{dr.title}</span>
                       </div>
                       <span className="pq-acts">
@@ -1461,7 +1461,13 @@ export default function AppPage() {
                     <Prose text={doc.body} />
                     {doc.paste && <pre className="doc-paste" tabIndex={0} aria-label="What to paste">{doc.paste}</pre>}
                   </div>
-                  {doc.checked?.link && <div className="doc-foot"><a className="td-go" href={doc.checked.link.href} target={doc.checked.link.href.startsWith("/") ? undefined : "_blank"} rel="noopener noreferrer">{doc.checked.link.label}</a></div>}
+                  {doc.checked?.link && (
+                    <div className="doc-foot">
+                      <a className="td-go" href={doc.checked.link.href} target={/^(?:\/|mailto:)/.test(doc.checked.link.href) ? undefined : "_blank"} rel="noopener noreferrer">{doc.checked.link.label}</a>
+                      {doc.checked.find && <a className="td-do" href={doc.checked.find.href} target="_blank" rel="noopener noreferrer">{doc.checked.find.label}</a>}
+                      {doc.checked.link.href.startsWith("mailto:") && <p>Populr doesn&apos;t send these. They go from your own mailbox, one person at a time. Some countries also want your postal address in the email.</p>}
+                    </div>
+                  )}
                 </>
               )}
           </div>

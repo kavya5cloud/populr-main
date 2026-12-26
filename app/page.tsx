@@ -1,6 +1,7 @@
 import HeroDemo from "./components/HeroDemo";
 import Icon from "./components/Icon";
 import AgentReels from "./components/home/AgentReels";
+import AgentsAtWork from "./components/home/AgentsAtWork";
 import LightField from "./components/home/LightField";
 import Mark from "./components/home/Mark";
 import Site, { Story } from "./components/home/Site";
@@ -15,7 +16,8 @@ import { LANGUAGE_CODES } from "@/lib/i18n/languages";
 import { EMITTED_REFUSAL_REASONS } from "@/lib/refusals/types";
 import { SHOW_CONTENT_ENGINE } from "@/lib/flags";
 import { EXTENSION } from "@/lib/mcp/install";
-import { AI_ACTIONS, FREE_AI_ACTIONS, PRICE, PRO_PLAN, TRIAL_DAYS, UGC_PLAN, VIDEO_PACK, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
+import { ownKeyDiscountOffered } from "@/lib/billing/own-key";
+import { AI_ACTIONS, FREE_AI_ACTIONS, money, OWN_KEY_OFF, PRICE, PRO_PLAN, TRIAL_DAYS, UGC_PLAN, VIDEO_PACK, withOwnKey, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
 import { yearlyOffered } from "@/lib/billing/polar";
 import { packOffered, proPlanOffered, ugcPlanOffered } from "@/lib/billing/ugc";
 import { COMPARE_PATH, OTHER } from "@/lib/compare";
@@ -98,9 +100,15 @@ export default function Landing() {
 
         <Stages stages={STAGES} before="It" joins={[" your site,", " your day and"]} after=" your posts" />
 
+        <section id="team" className="hm-sec">
+          <h2>Watch each agent do its job</h2>
+          <p className="hm-lede">They start by reading your site. We made up this startup to try them on, and this is what they wrote for it, shortened.</p>
+          <AgentsAtWork video={SHOW_CONTENT_ENGINE} />
+        </section>
+
         <section className="hm-sec hm-wallsec">
           <h2>All the small jobs that marketing is made of</h2>
-          <p className="hm-lede">What Populr makes, shown for a bakery we made up.</p>
+          <p className="hm-lede">What Populr makes, shown for a startup we made up.</p>
           <Wall />
         </section>
 
@@ -156,10 +164,10 @@ export default function Landing() {
                 <a href={EXTENSION.cursor} target="_blank" rel="noopener" className="hm-btn hm-btn-quiet">Download for Cursor</a>
               </div>
             </div>
-            <div className="hm-editor" role="img" aria-label="Example: the editor's agent replaces a page title of Home with one that says what the bakery sells and where.">
+            <div className="hm-editor" role="img" aria-label="Example: the editor's agent replaces a page title of Home with one that says what the startup sells and who it is for.">
               <div aria-hidden="true">
                 <p className="ed-tab"><span>layout.tsx</span></p>
-                <pre><i>12</i>{"export const metadata = {\n"}<del><i>13</i>{'  title: "Home",\n'}</del><ins><i>13</i>{"  title: \"Sourdough and brownies in\n"}<i />{"    Indiranagar | Asha's Bakery\",\n"}</ins><ins><i>14</i>{"  description: \"Baked by 7 am.\n"}<i />{"    Order by 9 for the same day.\",\n"}</ins><i>15</i>{"};"}</pre>
+                <pre><i>12</i>{"export const metadata = {\n"}<del><i>13</i>{'  title: "Home",\n'}</del><ins><i>13</i>{"  title: \"Invoice reminders for\n"}<i />{"    freelancers | Latewren\",\n"}</ins><ins><i>14</i>{"  description: \"Emails your client\n"}<i />{"    when an invoice is late.\",\n"}</ins><i>15</i>{"};"}</pre>
                 <div className="ed-chat">
                   <p>Set up Populr SEO for this project</p>
                   <p>2 approved fixes written to <code>layout.tsx</code>. Review the change before you deploy.</p>
@@ -240,6 +248,9 @@ export default function Landing() {
             </div>
           )}
           <p className="hm-small hm-actions-are">An AI action is one thing you ask for: a post, an article, an answer, or a day&apos;s ideas.</p>
+          {ownKeyDiscountOffered() && (
+            <p className="hm-small">Have your own OpenAI or Claude key? Connect it and pay {OWN_KEY_OFF}% less: ${money(withOwnKey(PRICE.monthly))} a month for Populr{pro ? ` and $${money(withOwnKey(PRO_PLAN.monthly))} for Pro` : ""}.</p>
+          )}
           <p className="hm-small">Others can start at ${OTHER.lite} a month. <a href={COMPARE_PATH}>See how we compare</a></p>
         </section>
 

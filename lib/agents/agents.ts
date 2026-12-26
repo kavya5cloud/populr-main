@@ -13,7 +13,6 @@ import { scoreDraft } from "@/lib/content/craft";
 import { auditUrl } from "@/lib/seo/audit";
 import { hasMarketData } from "./context";
 import type { AgentId, AgentOutcome, SharedContext } from "./types";
-import { getWorkspaceTimezone } from "@/lib/i18n/regions";
 
 // The nine agents.
 //
@@ -217,7 +216,6 @@ export const creativeAgent: Agent = {
 export const publishingAgent: Agent = {
   id: "publishing",
   async run(ctx, step) {
-    const engine = socialEngine();
     const connected = ctx.connectedPlatforms.filter((a) => a.status === "connected");
 
     if (step === "platform_optimization") {
@@ -251,34 +249,16 @@ export const publishingAgent: Agent = {
       };
     }
 
-    const accounts = await engine.listAccounts(ctx.tenant).catch(() => []);
-    const usable = accounts.filter((a) => a.status === "connected");
-    const scheduled: string[] = [];
-    const tz = await getWorkspaceTimezone(db(), ctx.tenant);
-    for (const account of usable) {
-      // Idempotency key is the agent's contract with the Publishing Engine: the same
-      // campaign on the same account never double-posts, however often this step re-runs.
-      const job = await engine.schedule(
-        {
-          tenant: ctx.tenant, accountId: account.id, platform: account.platform,
-          content: { text: `${ctx.campaign.title} — ${ctx.brand.oneLiner}`, assetIds: [] },
-          assets: [], idempotencyKey: `agent:publishing:${ctx.launchId}:${ctx.campaignId}:${account.id}`,
-        },
-        ctx.now + 86_400_000,
-        // The workspace's own clock, not UTC. This is the unattended path — nobody is at a
-        // browser to supply a timezone — so a hardcoded "UTC" scheduled every Indian
-        // workspace five and a half hours off its own mid-morning.
-        tz,
-      );
-      scheduled.push(`${platformName(account.platform)} — job ${jobRef(job.id)}`);
-    }
-
+    // This used to schedule `${campaign title} — ${one-liner}` to every connected account: an
+    // internal label, posted as if it were the campaign's copy, because no step before this one
+    // hands over any. Until one does, there is nothing here to send, and saying so is the job.
     return {
-      ok: true,
-      task: `Scheduling across ${plural(usable.length, "platform")}`,
-      reasoning: `Handed ${plural(scheduled.length, "post")} to the Publishing Engine, which owns retries, backoff and the dead-letter queue. Nothing is published from here directly — the adapters do that on their own schedule.`,
-      confidence: clamp(0.6 + usable.length * 0.1),
-      outputs: scheduled,
+      ok: false,
+      task: "Preparing to publish",
+      reasoning: "This campaign has no finished posts attached to it, and a campaign's name is not a post. Write the pieces in Launch, save them, and send them from Publishing.",
+      confidence: 0.9,
+      outputs: [],
+      error: "Nothing is written for this campaign yet. Write its posts in Launch, then send them from Publishing.",
     };
   },
 };

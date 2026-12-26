@@ -113,10 +113,12 @@ describe("the region table", () => {
 });
 
 describe("unattended publishing uses the workspace clock", () => {
-  it("the agent path no longer hardcodes UTC", () => {
+  // It used to schedule on UTC, then on the workspace's clock. Now the team schedules nothing:
+  // what it had to send was the campaign's name. If it ever does again, it needs the clock.
+  it("the agent path schedules nothing, or uses the workspace clock", () => {
     const src = read("lib/agents/agents.ts");
-    expect(src).toContain("getWorkspaceTimezone");
-    expect(src).not.toMatch(/ctx\.now \+ 86_400_000,\s*"UTC"/);
+    if (/\.schedule\(/.test(src)) expect(src).toContain("getWorkspaceTimezone");
+    expect(src).not.toContain('"UTC"');
   });
 
   it("the compose route falls back to the workspace region, not UTC", () => {

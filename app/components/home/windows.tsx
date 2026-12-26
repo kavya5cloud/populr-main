@@ -4,12 +4,12 @@ import type { Stage } from "./Stages";
 // The three screens inside the pinned window. Examples, and each says so: there is no honest
 // way to show someone else's score or plan as if it were the reader's.
 
-// A bakery whose site is in decent shape for Google but says little to AI assistants. All
+// A startup whose site is in decent shape for Google but says little to AI assistants. All
 // fourteen checks with their real points, so the score is the sum of what passes: the same
 // arithmetic a real result uses.
 const CHECKS: { label: string; points: number; found?: string }[] = [
   { label: "Structured data", points: 10, found: "Google has to guess what the business is" },
-  { label: "Business identity", points: 5, found: "No name, address or hours stated" },
+  { label: "Business identity", points: 5, found: "No company name or contact given" },
   { label: "llms.txt for AI assistants", points: 10, found: "No map of the site for AI" },
   { label: "AI crawlers allowed", points: 10, found: "robots.txt keeps out PerplexityBot" },
   { label: "Page title", points: 10 }, { label: "Meta description", points: 10 }, { label: "Main heading", points: 5 },
@@ -40,7 +40,7 @@ export const STAGES: [Stage, Stage, Stage] = [
     word: "checks", name: "Site check", around: ["title", "crawlers", "llms", "preview"],
     window: (
       <>
-        <Head title="A neighbourhood bakery" sub="Home page, robots.txt, llms.txt and sitemap" />
+        <Head title="An invoicing startup" sub="Home page, robots.txt, llms.txt and sitemap" />
         <div className="wn-tiles">
           <div><span>Score</span><b>{SCORE}</b><em>out of 100</em></div>
           <div><span>Passed</span><b>{PASSED.length}</b><em>of {CHECKS.length} checks</em></div>
@@ -48,7 +48,7 @@ export const STAGES: [Stage, Stage, Stage] = [
         </div>
         <ul className="wn-list">
           {FAILED.map((c) => <li key={c.label}><i data-tone="no"><Icon name="close" size={10} /></i><b>{c.label}</b><span>{c.found}</span></li>)}
-          <li><i data-tone="ok"><Icon name="check" size={10} /></i><b>Page title</b><span>Says what and where</span></li>
+          <li><i data-tone="ok"><Icon name="check" size={10} /></i><b>Page title</b><span>Says what it does</span></li>
         </ul>
         <Foot href="/check">Check your own site, free</Foot>
       </>
@@ -77,9 +77,9 @@ export const STAGES: [Stage, Stage, Stage] = [
       <>
         <Head title="LinkedIn post" sub="In your voice, waiting for you" />
         <div className="wn-draft">
-          <p>We stopped offering same-day cakes in March.</p>
-          <p>It felt like turning away money. But same-day orders were a third of our complaints, and the bakers were starting the next morning&apos;s bread at midnight.</p>
-          <p>Now every cake gets two days. Fewer orders on Saturdays, better cakes, and a team that goes home on time.</p>
+          <p>We turned off live chat in March.</p>
+          <p>It felt like hiding. But most chats were the same three questions, and answering them pulled the two of us off the product all day.</p>
+          <p>Now every question gets one proper answer by email, from one of us. We wrote the three common ones into the docs.</p>
         </div>
         <div className="wn-actions">
           <span className="wn-langs"><b>English</b><span lang="hi">हिन्दी</span><span lang="mr">मराठी</span><span lang="fr">Français</span></span>

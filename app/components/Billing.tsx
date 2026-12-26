@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Icon from "./Icon";
-import { AI_ACTIONS, PRICE, PRO_PLAN, UGC_PLAN, VIDEO_PACK, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
+import { AI_ACTIONS, money, OWN_KEY_OFF, PRICE, PRO_PLAN, UGC_PLAN, VIDEO_PACK, withOwnKey, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
 import { SHOW_CONTENT_ENGINE } from "@/lib/flags";
 
 // Subscribing, and managing it afterwards.
@@ -37,6 +37,8 @@ type Status = {
   status: string | null;
   daysLeft: number | null;
   ugc?: { offered: boolean; active: boolean; status: string | null; until: number | null; manageable: boolean };
+  /** Their own AI key works, so a new subscription starts at the lower price. */
+  ownKey?: boolean;
   pack?: { offered: boolean; active: boolean; until: number | null };
   plan?: { tier: string; plan: string; aiUsed: number; aiLimit: number; resetsAt: number; canSubscribeYearly: boolean; canGetPro: boolean };
 };
@@ -82,7 +84,13 @@ export default function Billing() {
     return null;
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    // Connecting or removing an AI key, further down the page, changes the price here.
+    const again = () => void load();
+    window.addEventListener("populr:plan", again);
+    return () => window.removeEventListener("populr:plan", again);
+  }, [load]);
 
   // A failed checkout or portal sends us back with a reason. Read it, say it, then clear it
   // so a refresh does not show a stale complaint.
@@ -148,6 +156,8 @@ export default function Billing() {
     : s.reason === "period_remaining" ? "Access ends"
     : "Renews";
 
+  const price = (n: number) => money(s.ownKey ? withOwnKey(n) : n);
+
   return (
     <div className="bill">
       {/* The price is the headline. The old panel opened with a sentence and left the amount
@@ -155,14 +165,21 @@ export default function Billing() {
           thing they read — and it disappeared entirely once they subscribed. */}
       <div className="bill-head">
         <div className="bill-plan">
-          <span className="bill-amt">${s.plan?.plan === "pro" ? PRO_PLAN.monthly : PRICE.monthly}</span>
-          <span className="bill-per">/month{s.plan?.plan === "pro" ? " for Pro" : s.plan?.canSubscribeYearly ? ` or $${PRICE.yearly}/year` : ""}</span>
+          <span className="bill-amt">${price(s.plan?.plan === "pro" ? PRO_PLAN.monthly : PRICE.monthly)}</span>
+          <span className="bill-per">/month{s.plan?.plan === "pro" ? " for Pro" : s.plan?.canSubscribeYearly ? ` or $${price(PRICE.yearly)}/year` : ""}</span>
         </div>
         <span className={"bill-badge bill-" + badge.tone}>
           <i aria-hidden="true" />
           {badge.text}
         </span>
       </div>
+
+      {s.ownKey && (
+        <p className="bill-until">
+          <span className="bill-until-k">With your own AI key</span>
+          <span className="bill-until-v">{OWN_KEY_OFF}% off{s.manageable ? ", from your next payment" : ""}</span>
+        </p>
+      )}
 
       <p className="bill-state">
         <Icon name={s.allowed ? "check-circle" : "clock"} size={14} />
@@ -224,11 +241,11 @@ export default function Billing() {
         ) : s.canSubscribe ? (
           <>
             <button className="bill-btn bill-pri" onClick={() => go("checkout")} disabled={busy !== null}>
-              {busy === "checkout" ? <span className="btn-spin" aria-label="Starting" /> : `Subscribe — $${PRICE.monthly}/month`}
+              {busy === "checkout" ? <span className="btn-spin" aria-label="Starting" /> : `Subscribe — $${price(PRICE.monthly)}/month`}
             </button>
             {s.plan?.canSubscribeYearly && (
               <button className="bill-btn" onClick={() => go("checkout", "yearly")} disabled={busy !== null}>
-                Yearly — ${PRICE.yearly}, {YEARLY_MONTHS_FREE} months free
+                Yearly — ${price(PRICE.yearly)}, {YEARLY_MONTHS_FREE} months free
               </button>
             )}
             {s.pastPayments && (
@@ -253,7 +270,7 @@ export default function Billing() {
             <span>{AI_ACTIONS.pro.toLocaleString("en-US")} AI actions and {PRO_PLAN.videos} AI UGC videos a month.</span>
           </div>
           <button className="bill-btn" onClick={() => (s.manageable ? go("portal") : go("checkout", "pro"))} disabled={busy !== null}>
-            {s.manageable ? "Change to Pro" : `Get Pro for $${PRO_PLAN.monthly}/month`}
+            {s.manageable ? "Change to Pro" : `Get Pro for $${price(PRO_PLAN.monthly)}/month`}
           </button>
         </div>
       )}

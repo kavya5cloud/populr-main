@@ -802,7 +802,8 @@ html{scroll-padding-top:var(--eab-h,0px)}
 .st-you:hover{color:var(--fg)}
 .st-link{display:flex;align-items:center;gap:11px;min-height:36px;padding:0 10px;border-radius:9px;color:var(--dim);
   text-decoration:none;font-size:13.5px;font-weight:500;transition:background .12s,color .12s;position:relative}
-.st-link:hover{background:var(--panel2);color:var(--fg)}
+/* Pointing at a link and being on its page looked the same, so the menu seemed to be in two places. */
+.st-link:hover{color:var(--fg)}
 .st-link.on{background:var(--panel2);color:var(--fg)}
 .st-link-ic{flex:none;width:17px;height:17px;display:flex;align-items:center;justify-content:center;color:var(--faint);transition:color .12s}
 .st-link:hover .st-link-ic,.st-link.on .st-link-ic{color:var(--fg)}
@@ -873,21 +874,13 @@ html{scroll-padding-top:var(--eab-h,0px)}
 .lw-meta{font-size:12.5px;color:var(--dim);margin-top:6px}
 .lw-list{list-style:none;display:flex;flex-direction:column;gap:8px;margin:0;padding:0;font-size:13.5px;color:var(--dim);line-height:1.5}
 .lw-list b{color:var(--fg);font-weight:500}
-.lw-tag{margin-left:8px;font-family:var(--font);font-size:10px;color:var(--faint);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
 .lw-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .lw-chip{font-size:11.5px;color:var(--dim);border:1px solid var(--line);border-radius:100px;padding:4px 10px;background:var(--bg)}
-.lw-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;vertical-align:1px}
 
 /* recommendations */
-.lw-recs{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:20px}
-.lw-rec{border:1px solid var(--line);border-left-width:3px;border-radius:10px;padding:12px 14px;background:var(--panel)}
 .lw-rec-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 .lw-rec-type{font-family:var(--font);font-size:12px;color:var(--dim)}
-.lw-rec-sev{font-size:10px;color:var(--faint)}
-.lw-rec-msg{font-size:13.5px;color:var(--fg);line-height:1.45}
-.lw-rec-act{font-size:12.5px;color:var(--dim);margin-top:6px}
 .lw-sev-high{border-left-color:var(--redd)}
-.lw-sev-med{border-left-color:var(--amberr)}
 .lw-sev-low{border-left-color:var(--acc)}
 .lw-dot.lw-sev-high{background:var(--redd)}.lw-dot.lw-sev-med{background:var(--amberr)}.lw-dot.lw-sev-low{background:var(--acc)}
 
@@ -905,12 +898,10 @@ html{scroll-padding-top:var(--eab-h,0px)}
 .lw-dep-col{flex:none;min-width:150px;display:flex;flex-direction:column;gap:8px}
 .lw-dep-h{font-family:var(--font);font-size:12px;color:var(--faint)}
 .lw-dep-node{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:12.5px;color:var(--fg)}
-.lw-dep-count{position:absolute;top:-7px;right:-7px;background:var(--acc);color:#fff;font-family:var(--font);font-size:10px;font-weight:500;border-radius:6px;padding:1px 5px}
 
 /* publishing */
 .lw-pipe{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:12px;font-family:var(--font);font-size:12px;color:var(--dim)}
 .lw-pipe-arrow{color:var(--faint);margin:0 4px}
-.lw-slot-day{font-family:var(--font);font-size:10px;color:var(--acc-text);margin-bottom:4px}
 .lw-stage{color:var(--amberr)}
 
 /* experiments + performance + relationships */
@@ -919,9 +910,6 @@ html{scroll-padding-top:var(--eab-h,0px)}
 .lw-perf-target{font-size:22px;font-weight:500;letter-spacing:-.02em;margin:4px 0}
 .lw-rel{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
 .lw-rel-node{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 13px;font-size:12.5px;color:var(--fg)}
-.lw-rel-root{border-color:var(--acc);color:var(--acc-text)}
-.lw-rel-asset{background:var(--bg);color:var(--dim)}
-.lw-rel-arrow{color:var(--faint)}
 @media(max-width:640px){.lw-grid2{grid-template-columns:1fr}}
 
 /* ---- Publishing dashboard helpers (Milestone 9) ---- */
@@ -1028,19 +1016,10 @@ html{scroll-padding-top:var(--eab-h,0px)}
 
 
 /* ---- Launch Workspace actions (command bar, item controls, automation) ---- */
-.lwa-cmd{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
-.lwa-cmd-in{flex:1;min-width:240px}
-.lwa-examples{margin-top:8px}
-.lwa-chip-btn{cursor:pointer;font-family:inherit;transition:border-color .15s ease,color .15s ease}
-.lwa-chip-btn:hover:not(:disabled){border-color:var(--acc);color:var(--fg)}
-.lwa-chip-btn:disabled{opacity:.5;cursor:default}
-.lwa-cmdout,.lwa-note{margin-top:12px}
+.lwa-note{margin-top:12px}
 .lwa-note{font-size:13.5px;color:var(--dim);border-left:3px solid var(--acc)}
-.lwa-summary{display:flex;flex-direction:column;gap:8px;margin-top:16px}
 /* .job-bar is a span sized by its grid parent in the Jobs dashboard; inside a card it
    needs explicit block sizing or the fill's height:100% resolves against an inline box. */
-.lwa-bar{display:block;width:100%;height:6px;margin-top:10px}
-.lwa-summary .lwa-bar{margin-top:0}
 .lwa-cardtop{gap:10px;align-items:flex-start}
 .lwa-cardtop .lw-card-h{margin-bottom:0}
 .lwa-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
@@ -1048,56 +1027,27 @@ html{scroll-padding-top:var(--eab-h,0px)}
   border-radius:6px;padding:5px 10px;cursor:pointer;font-family:inherit;transition:border-color .15s ease,color .15s ease}
 .lwa-btn:hover:not(:disabled){border-color:var(--acc);color:var(--fg)}
 .lwa-btn:disabled{opacity:.5;cursor:default}
-.lwa-h2-btn{margin-left:12px;vertical-align:2px}
-.lwa-rec{color:var(--faint);border-top:1px solid var(--line);padding-top:8px}
 .lwa-detail{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px}
 /* An opened campaign spans the grid so its item rows get room to breathe. */
 .lw-card.lwa-open{grid-column:1/-1}
-.lwa-detail-row{display:grid;grid-template-columns:minmax(140px,1.4fr) minmax(70px,.6fr) auto;align-items:center;gap:10px;font-size:12.5px}
-.lwa-detail-row .lwa-actions{margin-top:0;justify-content:flex-end}
 @media(max-width:720px){.lwa-detail-row{grid-template-columns:1fr auto}.lwa-detail-row .lwa-actions{grid-column:1/-1;justify-content:flex-start}}
-.lwa-assets{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.lwa-item-done{opacity:.55;text-decoration:line-through}
-.lwa-dep{font-size:11.5px;margin-left:8px}
-.lwa-fail{margin-top:14px;border-left:3px solid var(--redd)}
-.lwa-edit{display:flex;flex-direction:column}
-.lwa-edit .mkt-input{width:100%}
 .lwa-row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
-.lwa-narrow{min-width:120px;flex:0 1 160px}
-.lwa-area{width:100%;resize:vertical;line-height:1.5}
 .lwa-toggle{width:40px;height:22px;border-radius:100px;border:1px solid var(--line);background:var(--bg);
   position:relative;cursor:pointer;padding:0;transition:background .18s ease,border-color .18s ease}
-.lwa-toggle.on{background:var(--acc);border-color:var(--acc)}
-.lwa-toggle:disabled{opacity:.5;cursor:default}
-.lwa-knob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--dim);transition:transform .18s ease,background .18s ease}
-.lwa-toggle.on .lwa-knob{transform:translateX(18px);background:#fff}
 @media(max-width:620px){.lwa-detail-row{align-items:flex-start}.lwa-cmd-in{min-width:0}}
 
 /* ---- Live execution (Milestone 14) ---- */
-.lwa-notifs{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-top:14px}
-.lwa-notif{border-left:3px solid var(--line)}
 .lwa-sev-critical{border-left-color:var(--redd)}
 .lwa-sev-warn{border-left-color:var(--amberr)}
 .lwa-sev-info{border-left-color:var(--acc)}
-.lwa-stop{border-left-color:var(--redd);color:var(--fg)}
-.lwa-time{font-family:var(--font);font-size:11.5px;color:var(--faint)}
-.lwa-live{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
-.lwa-recent{margin-top:8px;font-size:12.5px}
 .lwa-select{font-size:11.5px;color:var(--dim);background:var(--bg);border:1px solid var(--line);
   border-radius:6px;padding:5px 8px;font-family:inherit}
 .lwa-select:focus{outline:none;border-color:var(--acc)}
-.lwa-danger{color:var(--redd);border-color:rgba(168,52,31,.4)}
-.lwa-danger:hover:not(:disabled){border-color:var(--redd);color:var(--redd)}
-.lwa-stepnote{grid-column:1/-1;font-size:11.5px}
-.lwa-feed{gap:2px}
-.lwa-feed-row{grid-template-columns:auto auto 1fr;align-items:center;gap:10px}
 /* Feed messages are sentences, not labels — keep their original casing. */
-.lwa-feed-msg{font-weight:400;color:var(--dim);text-transform:none}
-.lwa-adapt{display:flex;flex-direction:column;gap:10px;margin-top:16px}
 /* Subtle: a step that is actually running breathes. Scoped to the execution panels so the
    Jobs and Market dashboards keep their static chips. */
 @keyframes lwa-pulse{0%,100%{opacity:1}50%{opacity:.55}}
-.lwa-live .job-state.job-warn,.lwa-detail .job-state.job-warn{animation:lwa-pulse 2.4s ease-in-out infinite}
+.lwa-detail .job-state.job-warn{animation:lwa-pulse 2.4s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){.lwa-live .job-state.job-warn,.lwa-detail .job-state.job-warn{animation:none}}
 @media(max-width:720px){.lwa-feed-row{grid-template-columns:auto 1fr}.lwa-feed-row .job-state{grid-row:1}}
 
@@ -1106,26 +1056,15 @@ html{scroll-padding-top:var(--eab-h,0px)}
    attributes on the tag still reserve the box before it loads. */
 
 /* ---- AI Team panel (Milestone 15) ---- */
-.lwa-h2-note{font-size:12.5px;font-weight:400;margin-left:12px;letter-spacing:0}
-.agt-graph{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:14px 0 4px}
-.agt-graph-item{display:inline-flex;align-items:center;gap:6px}
 .agt-node{display:inline-flex;align-items:center;gap:6px;font-family:inherit;font-size:12.5px;cursor:pointer;
   color:var(--dim);background:var(--panel);border:1px solid var(--line);border-radius:100px;padding:6px 13px;
   transition:border-color .15s ease,color .15s ease}
-.agt-node:hover,.agt-node.on{border-color:var(--acc);color:var(--fg)}
-.agt-node.job-ok{color:var(--acc-text)}
-.agt-node.job-bad{color:var(--redd);border-color:rgba(168,52,31,.35)}
-.agt-node.job-warn{color:var(--amberr);border-color:rgba(138,90,18,.35)}
-.agt-count{font-family:var(--font);font-size:10px;color:var(--faint);font-weight:500}
-.agt-current{margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
-.agt-task{background:var(--bg);margin-top:8px}
 @media(max-width:620px){.agt-graph{gap:4px}.agt-node{padding:5px 10px;font-size:11.5px}}
 
 /* ---- Content composer + UGC workflow ---- */
 
 
 
-.lw-chip.lwa-chip-btn.on{border-color:var(--acc);color:var(--fg);background:rgba(47,106,76,.1)}
 .ugc-scenes{display:flex;flex-direction:column;gap:10px;margin-top:6px}
 .ugc-scene{display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:start}
 .ugc-at{font-family:var(--font);font-size:11.5px;color:var(--acc-text);padding-top:2px}
@@ -2746,7 +2685,6 @@ html{scroll-padding-top:var(--eab-h,0px)}
   border:1px solid color-mix(in srgb,#a5711e 35%,var(--line));border-radius:9px;
   background:color-mix(in srgb,#a5711e 7%,transparent);
   font-size:12.5px;line-height:1.55;color:var(--dim)}
-.lw-example a{color:var(--acc-text);text-decoration:underline}
 
 /* ---- Tomorrow ------------------------------------------------------------
    One screen, one decision. Deliberately narrow and vertical: this is read top to
@@ -3363,9 +3301,6 @@ html{scroll-padding-top:var(--eab-h,0px)}
 .studio-light{min-height:calc(100vh - var(--eab-h,0px))}
 
 /* The "worked example" note. A line that says none of these numbers are yours must not be hard to read. */
-.studio-light .lw-example{background:#fdf8ec;border-color:#ead9b8;color:#4a3f2a}
-.studio-light .lw-example a{color:#7a4b00}
-.studio-light .lw-example a:hover{color:#5c3800}
 
 /* Preferences — where you sell, and what you sell in.
    Two cards rather than one long form, because they are two different decisions that happen

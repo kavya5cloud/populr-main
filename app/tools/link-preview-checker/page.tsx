@@ -45,11 +45,11 @@ export default function Page() {
       </table>
 
       <h2>The tags to add</h2>
-      <pre className="tl-pre">{`<meta property="og:title" content="Custom cakes in Koregaon Park, Pune">
-<meta property="og:description" content="Birthday and wedding cakes, baked fresh every morning. Order by 6pm for tomorrow.">
-<meta property="og:image" content="https://yourbusiness.com/og/cakes.jpg">
-<meta property="og:site_name" content="Rao's Bakery">
-<meta property="og:url" content="https://yourbusiness.com/cakes">
+      <pre className="tl-pre">{`<meta property="og:title" content="Get paid without chasing">
+<meta property="og:description" content="Emails your client when an invoice is late, and stops the moment they pay.">
+<meta property="og:image" content="https://yourbusiness.com/og/home.jpg">
+<meta property="og:site_name" content="Latewren">
+<meta property="og:url" content="https://yourbusiness.com/">
 <meta name="twitter:card" content="summary_large_image">`}</pre>
       <p>The image address must be a full <code>https://</code> URL that loads for anyone — not a path, and not an image behind a login.</p>
 
