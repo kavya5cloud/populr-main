@@ -31,6 +31,7 @@ export default function Privacy() {
         <li><strong>Google Search Console data</strong> — only if you choose to connect it: read-only access to your Search Console metrics (impressions, clicks, click-through rate, average position, and top queries) and the list of sites you have verified.</li>
         <li><strong>Creator listings</strong> — only if you join at /creators: your name, email, profile link, city, languages, what you film and what you charge. Once approved, businesses using Populr can see all of it except your email. Ask us at any time and we delete it.</li>
         <li><strong>Businesses you write to</strong> — only if you use cold email: for each one, its name, web address, the email address it publishes on its own site, the emails written to it, and whether you say it answered. Only you can see your list, and Populr never sends the emails. If your business is on someone&apos;s list and you want it removed, write to us and we remove it.</li>
+        <li><strong>The Mac app list</strong> — only if you leave your email address at /mac: we use it to tell you when the app can be downloaded. Ask us at any time and we delete it. The app itself sends us nothing.</li>
         <li><strong>Technical data</strong> — standard request and log information needed to operate and secure the Service.</li>
       </ul>
 

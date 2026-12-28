@@ -56,7 +56,7 @@ describe("validateEaInput", () => {
 
   it("exposes a stable interest enum", () => {
     expect(EA_INTERESTS).toContain("ai_creative_studio");
-    expect(EA_INTERESTS.length).toBe(5);
+    expect(EA_INTERESTS.length).toBe(6);
   });
 });
 

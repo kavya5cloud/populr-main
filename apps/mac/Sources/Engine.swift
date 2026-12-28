@@ -9,7 +9,9 @@ struct Report: Codable, Equatable {
     struct Item: Codable, Equatable { var path: String?; var found: String }
     struct Group: Codable, Equatable, Identifiable {
         var id: String; var rule: String; var severity: Severity; var label: String; var why: String; var fix: String
-        var items: [Item]; var prompt: String
+        var items: [Item]; var prompt: String; var readers: [Reader]?
+        /// Where it is, in a few words.
+        var place: String { items.count == 1 ? (items[0].path ?? "Whole site") : "\(items.count) pages" }
     }
     struct Note: Codable, Equatable { var severity: Severity; var label: String; var found: String; var fix: String }
     struct Page: Codable, Equatable, Identifiable {
@@ -18,6 +20,8 @@ struct Report: Codable, Equatable {
         var googleTitle: String; var googleText: String; var borrowed: Bool
         var shareTitle: String; var shareText: String; var image: String?; var reads: String; var problems: [Note]
         var toFix: Int { problems.filter { $0.severity != .tip }.count }
+        var worst: Severity? { Severity.allCases.first { s in problems.contains { $0.severity == s } } }
+        var shown: String { title ?? "" }
     }
     struct Kind: Codable, Equatable { var label: String; var paths: [String]; var severity: Severity }
     struct Text: Codable, Equatable { var path: String; var what: String; var before: String?; var after: String? }
@@ -27,6 +31,14 @@ struct Report: Codable, Equatable {
     var errors: Int; var warnings: Int; var tips: Int
     var groups: [Group]; var prompt: String; var text: String; var pages: [Page]; var changes: Changes?
     var toFix: Int { errors + warnings }
+    var home: Page? { pages.first { $0.path == "/" } ?? pages.first }
+    func toFix(for r: Reader) -> Int { groups.filter { $0.severity != .tip && ($0.readers ?? []).contains(r) }.reduce(0) { $0 + $1.items.count } }
+}
+
+enum Reader: String, Codable, CaseIterable {
+    case google, share, ai
+    var name: String { switch self { case .google: "Google"; case .share: "Shared links"; case .ai: "AI assistants" } }
+    var short: String { switch self { case .google: "Google"; case .share: "Links"; case .ai: "AI" } }
 }
 
 enum Severity: String, Codable, CaseIterable { case error, warning, tip }
@@ -35,6 +47,8 @@ enum Severity: String, Codable, CaseIterable { case error, warning, tip }
 final class Engine: NSObject, WKScriptMessageHandlerWithReply {
     private var view: WKWebView?
     private var progress: ((Int, Int) -> Void)?
+    /// Told each address as it's asked for.
+    var reading: ((URL) -> Void)?
     private let fetcher = Fetcher()
 
     private func ready() async throws -> WKWebView {
@@ -74,6 +88,7 @@ final class Engine: NSObject, WKScriptMessageHandlerWithReply {
     func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
         if message.name == "progress", let n = message.body as? [Int], n.count == 2 { progress?(n[0], n[1]); return (nil, nil) }
         guard message.name == "get", let text = message.body as? String, let url = URL(string: text), ["http", "https"].contains(url.scheme) else { return (nil, nil) }
+        reading?(url)
         return (await fetcher.get(url), nil)
     }
 }

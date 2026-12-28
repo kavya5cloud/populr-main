@@ -27,9 +27,11 @@ export async function POST(req: NextRequest) {
   try {
     const { created } = await saveApplication(sql, v.value);
     // Email is best-effort: the application is already saved, so a missing/failed
-    // provider never blocks the signup. Only email brand-new applicants.
+    // provider never blocks the signup. Only email brand-new applicants, and not someone who
+    // only asked about the Mac app: the page promised them one email, when they can have it.
     let emailed = false;
-    if (created) emailed = await sendWelcomeEmail(v.value.name, v.value.email);
+    const macOnly = v.value.interests.length === 1 && v.value.interests[0] === "mac_app";
+    if (created && !macOnly) emailed = await sendWelcomeEmail(v.value.name, v.value.email);
     console.info(JSON.stringify({ event: "early_access_signup", created, emailed, interests: v.value.interests.length }));
     return NextResponse.json({ ok: true, created, emailed });
   } catch (e) {

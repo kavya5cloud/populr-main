@@ -40,11 +40,12 @@ await Promise.all([...archs.map(compile), draw()]);
 run("xcrun", "lipo", "-create", ...archs.map((a) => path.join(build, `populr-${a}`)), "-output", path.join(inside, "MacOS/Populr SEO"));
 
 cpSync(icon, path.join(inside, "Resources/AppIcon.icns"));
+cpSync(path.join(here, "Resources"), path.join(inside, "Resources"), { recursive: true });
 
 writeFileSync(path.join(inside, "Info.plist"), `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>in.trypopulr.seo</string>
+<key>CFBundleIdentifier</key><string>in.trypopulr.seo${process.env.POPULR_SNAP ? ".test" : ""}</string>
 <key>CFBundleName</key><string>Populr SEO</string>
 <key>CFBundleExecutable</key><string>Populr SEO</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
@@ -66,7 +67,11 @@ if (release) {
   // Outside the project, because of the link to Applications: a tool that follows links would walk into it.
   cpSync(app, path.join(stage, "Populr SEO.app"), { recursive: true, verbatimSymlinks: true });
   run("ln", "-s", "/Applications", path.join(stage, "Applications"));
-  run("hdiutil", "create", "-quiet", "-volname", "Populr SEO", "-srcfolder", stage, "-format", "UDZO", dmg);
+  // macOS sometimes says it's busy just after an app is signed, so this gets three tries.
+  for (let left = 3; left--;) {
+    try { run("hdiutil", "create", "-quiet", "-ov", "-volname", "Populr SEO", "-srcfolder", stage, "-format", "UDZO", dmg); break; }
+    catch (e) { if (!left) throw e; await new Promise((r) => setTimeout(r, 2000)); }
+  }
   unlinkSync(path.join(stage, "Applications"));
   rmSync(stage, { recursive: true });
   if (sign) {

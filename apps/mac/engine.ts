@@ -1,6 +1,6 @@
 import { compare, type Change } from "../../lib/seo/compare";
 import { address } from "../../lib/seo/get-page";
-import { byRule, countOf, googlePreview, indexable, judge, readSite, reportText, SiteCheckError, type Getter, type Got, type Problem, type Report, type Severity } from "../../lib/seo/site-check";
+import { byRule, countOf, googlePreview, indexable, judge, readSite, reportText, SiteCheckError, type Getter, type Got, type Problem, type Report, type RuleId, type Severity } from "../../lib/seo/site-check";
 import { fixPrompt } from "../../extensions/vscode/src/fix";
 
 // The checker inside the Mac app: the same rules as the extension, the pull request check and
@@ -10,9 +10,23 @@ import { fixPrompt } from "../../extensions/vscode/src/fix";
 type Bridge = { webkit: { messageHandlers: { get: { postMessage(m: string): Promise<Got | null> }; progress: { postMessage(m: [number, number]): Promise<unknown> } } } };
 const app = () => (globalThis as unknown as Bridge).webkit.messageHandlers;
 
+// Who each problem gets in the way of. The app shows them as three readers of the same page.
+type Reader = "google" | "ai" | "share";
+const READERS: Record<RuleId, Reader[]> = {
+  "page-broken": ["google", "ai", "share"], "client-only": ["google", "ai"], "noindex": ["google"],
+  "title-missing": ["google", "ai", "share"], "title-long": ["google"], "title-short": ["google"], "title-duplicate": ["google"],
+  "description-missing": ["google", "share"], "description-long": ["google"], "description-short": ["google"], "description-duplicate": ["google"],
+  "h1-missing": ["google", "ai"], "h1-many": ["google"],
+  "canonical-elsewhere": ["google"], "canonical-local": ["google"], "canonical-missing": ["google"],
+  "lang-missing": ["google"], "viewport-missing": ["google"], "og-image-missing": ["share"], "og-image-relative": ["share"],
+  "jsonld-broken": ["google", "ai"], "jsonld-missing": ["google", "ai"], "image-alt": ["google"],
+  "robots-blocks-site": ["google", "ai"], "robots-blocks-ai": ["ai"],
+  "sitemap-missing": ["google"], "sitemap-wrong": ["google"], "sitemap-incomplete": ["google"], "llms-missing": ["ai"],
+};
+
 const item = (p: Problem) => ({ path: p.path, found: p.found });
 const groups = (r: Report, list: Problem[]) => byRule(list).map((g) => ({
-  id: `${g.severity}:${g.rule}`, rule: g.rule, severity: g.severity, label: g.label, why: g.items[0].why, fix: g.items[0].fix,
+  id: `${g.severity}:${g.rule}`, rule: g.rule, readers: READERS[g.rule], severity: g.severity, label: g.label, why: g.items[0].why, fix: g.items[0].fix,
   items: g.items.slice(0, 200).map(item), prompt: fixPrompt(r, g.items, () => null),
 }));
 

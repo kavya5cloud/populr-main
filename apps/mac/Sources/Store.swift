@@ -15,12 +15,44 @@ struct Website: Codable, Identifiable, Equatable {
     var triedAt: Date?
     var report: Report?
     var problem: String?
+    var history: [Past]?
+
+    /// What each check found, so the app can show whether a site is getting better.
+    struct Past: Codable, Equatable { var at: Date; var toFix: Int; var passed: Int; var run: Int; var pages: Int }
+    var name: String { host.hasPrefix("www.") ? String(host.dropFirst(4)) : host }
 }
+
+/// A site's icon, and whether it's a full tile or a mark that needs a white one behind it.
+struct Icon {
+    var image: NSImage; var fills = false
+    init?(_ data: Data) {
+        guard let i = NSImage(data: data), i.isValid, i.size.width > 0,
+              let b = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 32, pixelsHigh: 32, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        image = i
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: b)
+        i.draw(in: NSRect(x: 0, y: 0, width: 32, height: 32))
+        NSGraphicsContext.restoreGraphicsState()
+        fills = [(1, 16), (30, 16), (16, 1), (16, 30)].allSatisfy { (b.colorAt(x: $0.0, y: $0.1)?.alphaComponent ?? 0) > 0.9 }
+    }
+}
+
+enum Tab: String, CaseIterable { case overview = "Overview", issues = "Issues", pages = "Pages" }
 
 @MainActor
 final class Store: ObservableObject {
     @Published private(set) var sites: [Website] = []
-    @Published var selected: Website.ID?
+    @Published var selected: Website.ID? { didSet { if selected != oldValue { page = nil; issue = nil; reader = nil } } }
+    @Published var tab = Tab.overview
+    /// What's open inside a site: a page, a problem, and whose problems are listed.
+    @Published var page: String?
+    @Published var issue: String?
+    @Published var reader: Reader?
+    /// Goes up each time someone asks to find something, which puts the typing there.
+    @Published var asked = 0
+    /// The page being read right now.
+    @Published private(set) var reading: String?
+    @Published private(set) var icons: [Website.ID: Icon] = [:]
     @Published private(set) var progress: [Website.ID: String] = [:]
     @Published private(set) var nearby: [Nearby] = []
     @Published var said: String?
@@ -43,6 +75,9 @@ final class Store: ObservableObject {
             else { try? FileManager.default.moveItem(at: base.appendingPathComponent("sites.json"), to: base.appendingPathComponent("sites-\(Int(Date().timeIntervalSince1970)).json")) }
         }
         selected = sites.first?.id
+        engine.reading = { [weak self] u in self?.reading = u.path.isEmpty ? "/" : u.path }
+        for s in sites { icons[s.id] = (try? Data(contentsOf: iconFile(s.id))).flatMap(Icon.init) }
+        for s in sites where icons[s.id] == nil { if let r = s.report { Task { await findIcon(s.id, r.origin) } } }
         timer = Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { [weak self] _ in Task { @MainActor in self?.checkDue() } }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in try? await Task.sleep(for: .seconds(30)); self?.checkDue() }
@@ -50,6 +85,9 @@ final class Store: ObservableObject {
         checkDue()
     }
 
+    func show(page path: String) { page = path; tab = .pages }
+    func show(issue id: String) { issue = id; reader = nil; tab = .issues }
+    func show(reader r: Reader) { reader = r; issue = nil; tab = .issues }
     var current: Website? { sites.first { $0.id == selected } }
     var toFix: Int { sites.reduce(0) { $0 + ($1.report?.toFix ?? 0) } }
     func isChecking(_ id: Website.ID) -> Bool { progress[id] != nil }
@@ -58,6 +96,7 @@ final class Store: ObservableObject {
         if let d = try? JSONEncoder().encode(sites) { try? d.write(to: folder.appendingPathComponent("sites.json"), options: .atomic) }
     }
     private func rawFile(_ id: Website.ID) -> URL { folder.appendingPathComponent("last-\(id.uuidString).json") }
+    private func iconFile(_ id: Website.ID) -> URL { folder.appendingPathComponent("icon-\(id.uuidString)") }
     private func edit(_ id: Website.ID, _ change: (inout Website) -> Void) {
         guard let i = sites.firstIndex(where: { $0.id == id }) else { return }
         change(&sites[i]); save()
@@ -70,14 +109,15 @@ final class Store: ObservableObject {
         let bare = { (h: String) in h.hasPrefix("www.") ? String(h.dropFirst(4)) : h }
         if let there = sites.first(where: { bare($0.host) == bare(shown) }) { selected = there.id; check(there.id); return nil }
         let site = Website(address: address, host: shown)
-        sites.append(site); selected = site.id; save(); check(site.id)
+        sites.append(site); selected = site.id; tab = .overview; save(); check(site.id)
         return nil
     }
 
     func remove(_ id: Website.ID) {
         guard let i = sites.firstIndex(where: { $0.id == id }) else { return }
         sites.remove(at: i); waiting.removeAll { $0 == id }; progress[id] = nil
-        try? FileManager.default.removeItem(at: rawFile(id))
+        icons[id] = nil
+        for f in [rawFile(id), iconFile(id)] { try? FileManager.default.removeItem(at: f) }
         if selected == id { selected = sites.isEmpty ? nil : sites[min(i, sites.count - 1)].id }
         save()
     }
@@ -105,15 +145,57 @@ final class Store: ObservableObject {
                 if sites.contains(where: { $0.id == id }) {
                     if let report = r.view {
                         try? r.raw?.write(to: rawFile(id), atomically: true, encoding: .utf8)
-                        edit(id) { $0.report = report; $0.host = report.host; $0.checkedAt = Date(); $0.triedAt = Date(); $0.problem = nil }
+                        edit(id) { $0.report = report; $0.host = report.host; $0.checkedAt = Date(); $0.triedAt = Date(); $0.problem = nil
+                            $0.history = (($0.history ?? []) + [.init(at: Date(), toFix: report.toFix, passed: report.passed, run: report.run, pages: report.pages.count)]).suffix(200) }
+                        Task { await findIcon(id, report.origin) }
                         if site.daily { notify(report) }
+                        if id == selected { Tide.shared.pulse() }
                     } else { edit(id) { $0.problem = r.error; $0.triedAt = Date() } }
                 }
             }
-            progress[id] = nil
+            progress[id] = nil; reading = nil
             waiting.removeAll { $0 == id }
         }
     }
+
+    // ── The site's own icon, from the site itself ──
+
+    private func findIcon(_ id: Website.ID, _ origin: String) async {
+        guard let base = URL(string: origin) else { return }
+        let c = URLSessionConfiguration.ephemeral
+        c.timeoutIntervalForRequest = 10; c.httpShouldSetCookies = false
+        let session = URLSession(configuration: c)
+        defer { session.finishTasksAndInvalidate() }
+        var tries: [URL] = []
+        if let (d, r) = try? await session.data(from: base) {
+            let html = String(decoding: d.prefix(400_000), as: UTF8.self)
+            func value(_ name: String, _ tag: Substring) -> String? {
+                guard let m = tag.range(of: "\\b\(name)\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s>]+)", options: [.regularExpression, .caseInsensitive]) else { return nil }
+                return tag[m].drop { $0 != "=" }.dropFirst().trimmingCharacters(in: CharacterSet(charactersIn: "\"' \n\t")).replacingOccurrences(of: "&amp;", with: "&")
+            }
+            var from = html.startIndex, found: [(Bool, URL)] = []
+            while found.count < 12, let m = html.range(of: "<link\\b[^>]*>", options: [.regularExpression, .caseInsensitive], range: from..<html.endIndex) {
+                from = m.upperBound
+                guard let rel = value("rel", html[m])?.lowercased(), rel.contains("icon"), !rel.contains("mask"), let href = value("href", html[m]),
+                      let u = URL(string: href, relativeTo: r.url ?? base)?.absoluteURL, ["http", "https"].contains(u.scheme) else { continue }
+                found.append((rel.contains("apple"), u))
+            }
+            // The one made for phones is the sharpest.
+            tries = found.filter(\.0).map(\.1) + found.filter { !$0.0 }.map(\.1)
+        }
+        tries.append(base.appendingPathComponent("favicon.ico"))
+        for u in tries.prefix(4) {
+            guard let (d, r) = try? await session.data(from: u), (r as? HTTPURLResponse)?.statusCode == 200, d.count < 1_000_000, let i = Icon(d),
+                  sites.contains(where: { $0.id == id }) else { continue }
+            icons[id] = i
+            try? d.write(to: iconFile(id), options: .atomic)
+            return
+        }
+    }
+
+    #if SNAP
+    func pretend(_ id: Website.ID, _ text: String?) { progress[id] = text; reading = text == nil ? nil : "/pricing"; if text != nil { edit(id) { $0.report = nil } } }
+    #endif
 
     // ── The daily check ──
 

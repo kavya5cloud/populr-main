@@ -16,6 +16,7 @@ export const EA_INTERESTS = [
   "motion_graphics",
   "ai_creative_studio",
   "ai_campaigns",
+  "mac_app", // from /mac: wants to know when the Mac app can be downloaded
 ] as const;
 export type EaInterest = (typeof EA_INTERESTS)[number];
 
@@ -113,8 +114,8 @@ export async function saveApplication(sql: Sql, input: EaInput): Promise<{ creat
       marketing_challenge = COALESCE(EXCLUDED.marketing_challenge, early_access.marketing_challenge),
       team_size = COALESCE(EXCLUDED.team_size, early_access.team_size),
       project = COALESCE(EXCLUDED.project, early_access.project),
-      -- keep whichever interest set is non-empty; a repeat submit shouldn't wipe prior picks
-      interests = CASE WHEN jsonb_array_length(EXCLUDED.interests) > 0 THEN EXCLUDED.interests ELSE early_access.interests END
+      -- add to what they picked before; a repeat submit shouldn't wipe prior picks
+      interests = (SELECT COALESCE(jsonb_agg(DISTINCT i), '[]'::jsonb) FROM jsonb_array_elements(early_access.interests || EXCLUDED.interests) AS i)
     RETURNING (xmax = 0) AS created`) as { created: boolean }[];
   return { created: !!rows[0]?.created };
 }
