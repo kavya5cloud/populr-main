@@ -54,9 +54,14 @@ describe("validateEaInput", () => {
     }
   });
 
+  it("keeps everything a company sends from /ai-report", () => {
+    const v = validateEaInput({ email: "head@acme.com", website: "acme.com", project: "AI report. Rivals: Globex, Initech", interests: ["ai_report"] });
+    expect(v).toMatchObject({ ok: true, value: { website: "acme.com", project: "AI report. Rivals: Globex, Initech", interests: ["ai_report"] } });
+  });
+
   it("exposes a stable interest enum", () => {
     expect(EA_INTERESTS).toContain("ai_creative_studio");
-    expect(EA_INTERESTS.length).toBe(6);
+    expect(EA_INTERESTS.length).toBe(7);
   });
 });
 

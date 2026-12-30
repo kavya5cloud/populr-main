@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { requestKey } from "@/lib/throttle";
 import type { Access } from "./access";
 import { accessForUser } from "./gate";
-import { billingConfig, tierOf, yearlyOffered } from "./polar";
+import { billingConfig, tierOf, yearlyOffered } from "./config";
 import { AI_ACTIONS, ANON_AI_ACTIONS, ANON_IP_PER_DAY, FREE_AI_ACTIONS, PRICE, PRO_PLAN, VISITOR_FIXES_PER_NETWORK, VISITOR_SAMPLES, VISITOR_SAMPLES_PER_NETWORK } from "./plans";
 import { subscriptionRepo } from "./store";
 import { packFor, proPlanOffered, ugcPlanFor } from "./ugc";

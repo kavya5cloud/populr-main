@@ -1,3 +1,4 @@
+import { billingConfig } from "@/lib/billing/config";
 import type { Metadata } from "next";
 import Site from "../components/home/Site";
 
@@ -31,6 +32,7 @@ export default function Privacy() {
         <li><strong>Google Search Console data</strong> — only if you choose to connect it: read-only access to your Search Console metrics (impressions, clicks, click-through rate, average position, and top queries) and the list of sites you have verified.</li>
         <li><strong>Creator listings</strong> — only if you join at /creators: your name, email, profile link, city, languages, what you film and what you charge. Once approved, businesses using Populr can see all of it except your email. Ask us at any time and we delete it.</li>
         <li><strong>Businesses you write to</strong> — only if you use cold email: for each one, its name, web address, the email address it publishes on its own site, the emails written to it, and whether you say it answered. Only you can see your list, and Populr never sends the emails. If your business is on someone&apos;s list and you want it removed, write to us and we remove it.</li>
+        <li><strong>AI report requests</strong> — only if you ask for one at /ai-report: your email, your website and the rivals you name. We use them to make your report and answer you. The questions we ask the AIs name your industry and sometimes a rival, never you. Ask us at any time and we delete it.</li>
         <li><strong>The Mac app list</strong> — only if you leave your email address at /mac: we use it to tell you when the app can be downloaded. Ask us at any time and we delete it. The app itself sends us nothing.</li>
         <li><strong>Technical data</strong> — standard request and log information needed to operate and secure the Service.</li>
       </ul>
@@ -70,12 +72,13 @@ export default function Privacy() {
       <ul>
         <li><strong>AI providers (Groq, Sarvam AI, Google Gemini, and optionally OpenAI)</strong> — the site content and prompts you submit are sent to these providers to generate analysis and drafts.</li>
         <li><strong>Your own OpenAI or Claude account</strong>, only if you connect its key — what you ask for, and the site content it needs, go to that company under your agreement with it. We keep the key encrypted, show only its last four characters, and delete it when you remove it.</li>
+        <li><strong>Your own WordPress site</strong>, only if you connect it — the articles you choose to send go there as drafts. We keep the password it made for us encrypted, never show it again, and delete it when you disconnect.</li>
         <li><strong>Neon</strong> — our database, where your account and workspace data are stored.</li>
         <li><strong>Vercel</strong> — application hosting.</li>
         <li><strong>Google</strong> — Search Console data, only if you connect it, and YouTube, which receives what you type when you search it for creators.</li>
         <li><strong>Brave Search</strong> — receives the kind of business and the place you type when you ask Populr to find businesses to write to. Nothing about you.</li>
         <li><strong>BytePlus</strong> — makes AI videos. It receives the shots you approve and your product&apos;s name and description, only when you ask for a video.</li>
-        <li><strong>Polar</strong> — takes payments, if you subscribe. We never see your card.</li>
+        <li><strong>{billingConfig().provider === "dodo" ? "Dodo Payments" : "Polar"}</strong> — takes payments, if you subscribe. We never see your card.</li>
       </ul>
 
       <h2>5. Data retention &amp; deletion</h2>

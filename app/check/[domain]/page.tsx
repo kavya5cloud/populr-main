@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { BADGES, badgeCode, badgeSrc } from "@/lib/check/badge";
 import { DOMAIN_RE, type Check } from "@/lib/check/checks";
 import { checkStore } from "@/lib/check/store";
 import Site, { Band } from "../../components/home/Site";
-import { CheckForm, CopySnippet, RunCheck, ShareBar } from "../CheckClient";
+import { CheckForm, CompareForm, CopySnippet, RunCheck, ShareBar } from "../CheckClient";
 import { OG_DEFAULTS } from "@/lib/seo";
 
 // /check/<domain> — one site's result, made to be shared: a score with every point
@@ -81,7 +82,7 @@ export default async function CheckResultPage({ params }: Props) {
                   <a className="hm-btn" href={`/app?url=${encodeURIComponent(result.url)}`}>{result.passed === result.total ? "Keep it fixed with Populr" : "Fix my site with Populr"}</a>
                   <a className="hm-btn hm-btn-quiet" href="/developers">Use my coding agent</a>
                 </div>
-                <ShareBar domain={domain} score={result.score} />
+                <ShareBar path={`/check/${domain}`} text={`${domain} scores ${result.score}/100 for SEO & AI readiness. Check yours free:`} />
               </div>
             </section>
 
@@ -98,19 +99,26 @@ export default async function CheckResultPage({ params }: Props) {
               })}
             </div>
 
+            <section className="ck-again">
+              <h2>See how you compare</h2>
+              <p>Put a competitor next to {domain} and see what each one gets right.</p>
+              <CompareForm mine={domain} />
+            </section>
+
             {result.score >= 75 && (
               <section className="ck-badge">
                 <h2>Show it off</h2>
-                <p>Scored {result.score}? Add the badge to your site&apos;s footer.</p>
+                <p>Add your score to your site&apos;s footer. It is checked again every week, so it stays true.</p>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/check/${domain}/badge.svg`} alt={`SEO & AI ready — ${result.score}/100, checked by Populr`} width={210} height={28} />
-                <CopySnippet code={`<a href="https://www.trypopulr.in/check/${domain}"><img src="https://www.trypopulr.in/check/${domain}/badge.svg" alt="SEO & AI ready — checked by Populr" width="210" height="28"></a>`} />
+                <img src={badgeSrc(domain, "light")} alt={`Website check by Populr: ${result.score} out of 100`} width={BADGES.light.width} height={BADGES.light.height} />
+                <CopySnippet code={badgeCode(domain, "light")} />
+                <a className="ck-link" href={`/tools/website-badge?site=${domain}`}>See the dark and small ones</a>
               </section>
             )}
 
             <section className="ck-again">
               <h2>Check another site</h2>
-              <p>A competitor, a client, your other business.</p>
+              <p>A client&apos;s, or your other business.</p>
               <CheckForm cta="Check it" />
               <RunCheck domain={domain} label={`Re-check ${domain}`} />
             </section>

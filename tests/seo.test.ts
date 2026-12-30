@@ -78,7 +78,7 @@ describe("per-page metadata", () => {
   // state this site was actually in — every page inherited the root title — so it is worth
   // asserting rather than eyeballing.
   async function collect() {
-    const [root, ea, creators, privacy, terms, dev, mac, devDocs, check, tools, crawlers, llms, schema, serp, research, linkPreview, robotsGen, compare] = await Promise.all([
+    const [root, ea, creators, privacy, terms, dev, mac, devDocs, check, tools, crawlers, llms, schema, serp, research, linkPreview, robotsGen, compare, versus, badge, report, lost] = await Promise.all([
       import("@/app/layout"),
       import("@/app/early-access/layout"),
       import("@/app/creators/page"),
@@ -97,6 +97,10 @@ describe("per-page metadata", () => {
       import("@/app/tools/link-preview-checker/page"),
       import("@/app/tools/robots-txt-generator/page"),
       import("@/app/compare/page"),
+      import("@/app/tools/compare-websites/page"),
+      import("@/app/tools/website-badge/page"),
+      import("@/app/ai-report/page"),
+      import("@/app/lost-sales/page"),
     ]);
     const title = (m: { title?: unknown }) =>
       typeof m.title === "string" ? m.title : String((m.title as { default?: string })?.default ?? "");
@@ -109,6 +113,8 @@ describe("per-page metadata", () => {
       { path: "/terms", title: title(terms.metadata), meta: terms.metadata },
       { path: "/developers", title: title(dev.metadata), meta: dev.metadata },
       { path: "/mac", title: title(mac.metadata), meta: mac.metadata },
+      { path: "/lost-sales", title: title(lost.metadata), meta: lost.metadata },
+      { path: "/ai-report", title: title(report.metadata), meta: report.metadata },
       { path: "/developers/docs", title: title(devDocs.metadata), meta: devDocs.metadata },
       { path: "/check", title: title(check.metadata), meta: check.metadata },
       { path: "/tools", title: title(tools.metadata), meta: tools.metadata },
@@ -119,6 +125,8 @@ describe("per-page metadata", () => {
       { path: "/research/ai-crawlers-india", title: title(research.metadata), meta: research.metadata },
       { path: "/tools/link-preview-checker", title: title(linkPreview.metadata), meta: linkPreview.metadata },
       { path: "/tools/robots-txt-generator", title: title(robotsGen.metadata), meta: robotsGen.metadata },
+      { path: "/tools/compare-websites", title: title(versus.metadata), meta: versus.metadata },
+      { path: "/tools/website-badge", title: title(badge.metadata), meta: badge.metadata },
     ];
   }
 
@@ -129,7 +137,7 @@ describe("per-page metadata", () => {
     expect(pages.map((p) => p.path).sort()).toEqual(
       PUBLIC_ROUTES.map((r) => r.path).filter((p) => p !== "/guides").sort(),
     );
-  });
+  }, 20_000);   // the first to load all twenty pages, which takes a while on a busy computer
 
   it("gives every page a unique title", async () => {
     const titles = (await collect()).map((p) => p.title);

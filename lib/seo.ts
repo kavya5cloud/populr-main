@@ -71,15 +71,19 @@ export const PUBLIC_ROUTES: { path: string; priority: number; changeFrequency: "
   // The free tools. Each answers a search people actually make, and each is linked from the
   // home page, /check and every other tool, so none of them is an orphan.
   { path: "/tools", priority: 0.9, changeFrequency: "monthly" },
+  { path: "/tools/compare-websites", priority: 0.8, changeFrequency: "monthly" },
   { path: "/tools/ai-crawler-checker", priority: 0.8, changeFrequency: "monthly" },
   { path: "/tools/llms-txt-generator", priority: 0.8, changeFrequency: "monthly" },
   { path: "/tools/schema-markup-generator", priority: 0.8, changeFrequency: "monthly" },
   { path: "/tools/serp-preview", priority: 0.8, changeFrequency: "monthly" },
   { path: "/tools/link-preview-checker", priority: 0.8, changeFrequency: "monthly" },
   { path: "/tools/robots-txt-generator", priority: 0.8, changeFrequency: "monthly" },
+  { path: "/tools/website-badge", priority: 0.7, changeFrequency: "monthly" },
   // Original research: what other sites cite and link to.
   { path: "/research/ai-crawlers-india", priority: 0.9, changeFrequency: "monthly" },
   { path: "/compare", priority: 0.9, changeFrequency: "monthly" },
+  { path: "/lost-sales", priority: 0.9, changeFrequency: "monthly" },
+  { path: "/ai-report", priority: 0.9, changeFrequency: "monthly" },
   { path: "/mac", priority: 0.8, changeFrequency: "monthly" },
   { path: "/developers", priority: 0.8, changeFrequency: "monthly" },
   { path: "/developers/docs", priority: 0.7, changeFrequency: "monthly" },

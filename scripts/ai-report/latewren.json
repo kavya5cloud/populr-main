@@ -1,0 +1,96 @@
+{
+  "you": { "name": "Latewren", "site": "latewren.example" },
+  "does": "software that emails clients when an invoice is late",
+  "sample": "Latewren is a startup we made up, so no AI could know its name. Everything else here is real: real questions, real answers, and the real products the AIs named instead.",
+  "country": "US",
+  "rivals": [
+    { "name": "QuickBooks", "also": ["QBO"], "site": "quickbooks.intuit.com" },
+    { "name": "FreshBooks", "site": "freshbooks.com" },
+    { "name": "Xero", "site": "xero.com" },
+    { "name": "Zoho", "site": "zoho.com" },
+    { "name": "Wave", "site": "waveapps.com", "exactCase": true },
+    { "name": "Chaser", "also": ["ChaserHQ"], "site": "chaserhq.com" },
+    { "name": "Paidnice", "site": "paidnice.com" }
+  ],
+  "ask": [
+    { "engine": "open-search", "perGroup": 2 },
+    { "engine": "sarvam" }
+  ],
+  "groups": [
+    {
+      "name": "Looking for a tool",
+      "questions": [
+        "What is the best software to remind clients about late invoices?",
+        "What tools send automatic payment reminders for a small agency?",
+        "What is the best late invoice reminder app for freelancers?",
+        "Which invoice chasing software should a design studio use?",
+        "What do consultants use to follow up on unpaid invoices?",
+        "What is a simple accounts receivable tool for a two person startup?",
+        "What are the most popular payment reminder tools right now?",
+        "Which software can chase unpaid invoices for me?",
+        "What tools help a small business get paid on time?",
+        "Can you recommend an app that emails clients when an invoice is overdue?"
+      ]
+    },
+    {
+      "name": "Has the problem",
+      "questions": [
+        "My clients keep paying me late. What can I do about it?",
+        "I spend hours every month chasing unpaid invoices. How do I stop?",
+        "How do I ask a client for an overdue payment without sounding rude?",
+        "A client is 30 days late on an invoice. What should I do next?",
+        "How can a small agency fix its cash flow when clients pay late?",
+        "How do I keep track of which invoices are overdue?",
+        "What is the best way to follow up on an unpaid invoice?",
+        "How often should I remind a client about a late invoice?",
+        "How do other freelancers deal with clients who don't pay on time?",
+        "I forget to chase late invoices. How can I automate it?"
+      ]
+    },
+    {
+      "name": "Has a need in mind",
+      "questions": [
+        "Which invoice reminder tools stop emailing once the client has paid?",
+        "What tool sends late payment emails from my own email address?",
+        "Which payment reminder software works with Stripe invoices?",
+        "What software sends friendlier reminders first and firmer ones later?",
+        "Which invoice reminder tool lets me approve each email before it goes out?",
+        "What tool can chase late invoices without replacing my accounting software?",
+        "Which tools show me which clients always pay late?",
+        "Is there an invoice reminder tool that works from a spreadsheet?",
+        "What software adds late fees to overdue invoices automatically?",
+        "Which invoice follow up tools can write the reminder emails with AI?"
+      ]
+    },
+    {
+      "name": "Comparing",
+      "questions": [
+        "What are the best alternatives to Chaser for a small team?",
+        "What is a cheaper alternative to Upflow?",
+        "Do I need FreshBooks just to send late invoice reminders?",
+        "Are the invoice reminders in QuickBooks good enough, or should I use another tool?",
+        "Are Xero's invoice reminders good enough, or do I need an add-on?",
+        "Is it better to use accounting software or a separate tool to chase late invoices?",
+        "How do the main invoice chasing tools compare for a small agency?",
+        "Which accounts receivable automation tools suit very small companies best?",
+        "Should I hire a bookkeeper or use software to chase late payments?",
+        "What is a lighter alternative to full accounts receivable software?"
+      ]
+    },
+    {
+      "name": "Price and trust",
+      "questions": [
+        "How much does invoice reminder software cost?",
+        "What is the cheapest tool that sends late invoice reminders automatically?",
+        "Is there a free tool to chase unpaid invoices?",
+        "What late invoice software costs less than $20 a month?",
+        "Is invoice chasing software worth it for 20 invoices a month?",
+        "Will automatic payment reminders annoy my clients?",
+        "Is it safe to connect my email to an invoice reminder tool?",
+        "Does invoice reminder software really get you paid faster?",
+        "Which invoice reminder tools have a free trial?",
+        "Which small companies make good late invoice software?"
+      ]
+    }
+  ]
+}

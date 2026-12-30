@@ -1,7 +1,7 @@
 import { Polar } from "@polar-sh/sdk";
 import { ownKey } from "@/lib/own-key/store";
 import { isOver } from "./access";
-import { billingConfig } from "./polar";
+import { billingConfig } from "./config";
 import { subscriptionRepo } from "./store";
 
 // Less to pay for accounts that bring their own OpenAI or Claude key.
@@ -10,8 +10,11 @@ import { subscriptionRepo } from "./store";
 // that setting the key still works and no discount is mentioned anywhere. How much it is lives in
 // lib/billing/plans.ts (OWN_KEY_OFF) and has to match what was made in Polar.
 
+// Not offered at Dodo yet: changing the discount on a running subscription there has to be tried
+// in their test mode first, and until then nothing on the site may promise it.
 export function ownKeyDiscountId(): string {
-  return billingConfig().configured ? process.env.POLAR_DISCOUNT_ID_OWN_KEY || "" : "";
+  const c = billingConfig();
+  return c.configured && c.provider === "polar" ? process.env.POLAR_DISCOUNT_ID_OWN_KEY || "" : "";
 }
 export const ownKeyDiscountOffered = () => Boolean(ownKeyDiscountId());
 

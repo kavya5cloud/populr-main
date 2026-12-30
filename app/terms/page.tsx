@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Site from "../components/home/Site";
 import { PRICE, PRO_PLAN, UGC_PLAN, VIDEO_PACK } from "@/lib/billing/plans";
-import { yearlyOffered } from "@/lib/billing/polar";
+import { yearlyOffered } from "@/lib/billing/config";
 import { packOffered, proPlanOffered, ugcPlanOffered } from "@/lib/billing/ugc";
 
 export const metadata: Metadata = {

@@ -1,14 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CustomerPortal } from "@polar-sh/nextjs";
 import { getSession } from "@/lib/auth";
-import { billingConfig } from "@/lib/billing/polar";
+import { isOver } from "@/lib/billing/access";
+import { polarConfig } from "@/lib/billing/config";
+import { dodoPortal, isDodoId } from "@/lib/billing/dodo";
+import { subscriptionRepo } from "@/lib/billing/store";
+import { packKey, ugcPlanKey } from "@/lib/billing/ugc";
 import { SITE_URL } from "@/lib/seo";
 
 export const runtime = "nodejs";
 
 // Managing an existing subscription — card, invoices, cancellation.
 //
-// Polar hosts this screen. Building it ourselves would mean handling card details, which is
+// The shop they paid in hosts this screen. Building it ourselves would mean handling card details, which is
 // a compliance burden nobody should take on for a page that already exists.
 //
 // getExternalCustomerId reads the session and nothing else. The adapter's own type allows a
@@ -31,7 +35,20 @@ export async function GET(req: NextRequest) {
   const session = await getSession();
   if (!session) return NextResponse.redirect(new URL("/app?signin=1&next=/account", SITE_URL));
 
-  const cfg = billingConfig();
+  // Which shop: the one they bought from, whichever is open now. Something still running comes
+  // before something that is over.
+  const rows = (await Promise.all([session.userId, ugcPlanKey(session.userId), packKey(session.userId)].map((k) => subscriptionRepo().get(k).catch(() => null))))
+    .filter((r) => r !== null && !r.externalId.startsWith("comp_"));
+  const row = rows.find((r) => r && !isOver(r)) ?? rows[0];
+  if (row && isDodoId(row.externalId)) {
+    try { return NextResponse.redirect(await dodoPortal(row.externalId, `${SITE_URL}/account`)); }
+    catch (e) {
+      console.error(JSON.stringify({ event: "portal_threw", provider: "dodo", detail: String(e).slice(0, 120) }));
+      return back("portal_unavailable");
+    }
+  }
+
+  const cfg = polarConfig();
   if (!cfg.configured) return back("not_configured");
 
   const handler = CustomerPortal({

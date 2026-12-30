@@ -21,6 +21,8 @@ const ROUTE_LABEL: Record<string, string> = {
   "/": "Home",
   "/early-access": "Early Access",
   "/creators": "Film for local businesses",
+  "/lost-sales": "Would an AI buy from you? Ten AI buyers go shopping with pretend money",
+  "/ai-report": "AI visibility report for companies: does AI recommend you or your rival?",
   "/mac": "Populr SEO for Mac",
   "/developers": "Populr MCP server for developers",
   "/developers/docs": "MCP server documentation",

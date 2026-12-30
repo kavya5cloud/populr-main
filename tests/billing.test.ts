@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createHmac } from "node:crypto";
 import { accessFor, ACCESS_MESSAGE, normalizeStatus, GRACE_DAYS, type Subscription } from "@/lib/billing/access";
 import { verifyWebhook, parseSubscriptionEvent, isHandled } from "@/lib/billing/webhook";
@@ -195,14 +195,14 @@ describe("configuration", () => {
   it("treats half-configured billing as off", async () => {
     // A token with no product is a Subscribe button that fails after the click, which is
     // worse than no button.
-    const { billingConfig } = await import("@/lib/billing/polar");
+    const { billingConfig } = await import("@/lib/billing/config");
     process.env.POLAR_ACCESS_TOKEN = "tok";
     delete process.env.POLAR_PRODUCT_ID;
     expect(billingConfig().configured).toBe(false);
   });
 
   it("keeps sandbox and production apart", async () => {
-    const { billingConfig } = await import("@/lib/billing/polar");
+    const { billingConfig } = await import("@/lib/billing/config");
     process.env.POLAR_ENV = "production";
     expect(billingConfig().server).toBe("production");
     process.env.POLAR_ENV = "sandbox";
@@ -210,7 +210,7 @@ describe("configuration", () => {
   });
 
   it("defaults to sandbox, so a missing setting cannot charge a real card", async () => {
-    const { billingConfig } = await import("@/lib/billing/polar");
+    const { billingConfig } = await import("@/lib/billing/config");
     delete process.env.POLAR_ENV;
     expect(billingConfig().server).toBe("sandbox");
   });
@@ -259,7 +259,10 @@ describe("granting access", () => {
     ]) {
       expect(code(p), `${p} writes a subscription`).not.toMatch(/\.upsert\(/);
     }
-    expect(code("app/api/webhooks/polar/route.ts")).toMatch(/\.upsert\(/);
+    // It is written in one place, which only the two webhooks may reach.
+    expect(code("lib/billing/record.ts")).toMatch(/\.upsert\(/);
+    const callers = (readdirSync(new URL("../app", import.meta.url), { recursive: true }) as string[]).filter((p) => /\.tsx?$/.test(p) && /recordSubscription|recordPack/.test(code(`app/${p}`)));
+    expect(callers.sort()).toEqual(["api/webhooks/dodo/route.ts", "api/webhooks/polar/route.ts"]);
   });
 
   it("verification is the adapter's, so there is no hand-rolled signature check", () => {
@@ -268,7 +271,7 @@ describe("granting access", () => {
     // every real payment or accepts forged ones.
     const src = code("app/api/webhooks/polar/route.ts");
     expect(src).toMatch(/Webhooks\(\{/);
-    expect(src).toMatch(/webhookSecret: billingConfig\(\)\.webhookSecret/);
+    expect(src).toMatch(/webhookSecret: polarConfig\(\)\.webhookSecret/);
     expect(src).not.toMatch(/createHmac/);
   });
 
@@ -363,8 +366,8 @@ describe("a browser navigating to billing always gets a page", () => {
   it("the panel can explain every reason the routes send", () => {
     const ui = readFileSync(new URL("../app/components/Billing.tsx", import.meta.url), "utf8");
     const sent = new Set<string>();
-    for (const route of ["app/api/billing/checkout/route.ts", "app/api/billing/portal/route.ts"]) {
-      for (const m of code(route).matchAll(/back\("([a-z_]+)"\)/g)) sent.add(m[1]);
+    for (const route of ["app/api/billing/checkout/route.ts", "app/api/billing/portal/route.ts", "app/api/billing/return/[to]/route.ts"]) {
+      for (const m of code(route).matchAll(/back\("([a-z_]+)"\)|\?billing=([a-z_]+)"/g)) sent.add(m[1] ?? m[2]);
     }
     expect(sent.size).toBeGreaterThan(2);
     for (const reason of sent) {

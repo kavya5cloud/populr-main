@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Logo } from "@/app/components/home/Mark";
 import Billing from "@/app/components/Billing";
 import AiKey from "./AiKey";
+import WordPress from "./WordPress";
 
 type Me = {
   user: { email: string } | null;
@@ -108,6 +109,8 @@ export default function Account() {
             </div>
 
             <AiKey />
+
+            <WordPress />
 
             <div className="acct-card">
               <div className="acct-label">Website</div>

@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import Icon from "./Icon";
 import { AI_ACTIONS, money, OWN_KEY_OFF, PRICE, PRO_PLAN, UGC_PLAN, VIDEO_PACK, withOwnKey, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
-import { SHOW_CONTENT_ENGINE } from "@/lib/flags";
 
 // Subscribing, and managing it afterwards.
 //
@@ -18,7 +17,7 @@ import { SHOW_CONTENT_ENGINE } from "@/lib/flags";
 //   subscribes on day three keeps the rest of its trial — see accessFor, where an active
 //   subscription wins over the trial without shortening it.
 //
-//   It does not assume a return from checkout means a live subscription. Polar's webhook
+//   It does not assume a return from checkout means a live subscription. The webhook
 //   arrives on its own schedule, usually seconds later but not always, so coming back with
 //   ?subscribed=1 starts a short poll rather than declaring success. Telling someone they are
 //   subscribed and then locking them out a moment later is worse than a five-second wait.
@@ -30,9 +29,9 @@ type Status = {
   message: string;
   canSubscribe: boolean;
   subscribed: boolean;
-  /** Subscribed through Polar, so the hosted portal can actually open. */
+  /** Paid for, so the hosted portal can actually open. */
   manageable: boolean;
-  /** An earlier subscription that is over: its receipts are still in Polar's portal. */
+  /** An earlier subscription that is over: its receipts are still in the portal. */
   pastPayments?: boolean;
   status: string | null;
   daysLeft: number | null;
@@ -61,6 +60,7 @@ const BILLING_ERROR: Record<string, string> = {
   ugc_unavailable: "The UGC plan isn't open yet. Nothing was charged.",
   rate_limited: "Too many attempts in a row. Wait a minute and try again.",
   checkout_failed: "We couldn't open checkout. Nothing was charged — try again shortly.",
+  payment_failed: "The payment didn't go through, so nothing has changed. Try again, or use another card.",
   portal_unavailable: "The billing portal isn't available for this account yet.",
 };
 
@@ -126,7 +126,7 @@ export default function Billing() {
     return () => clearInterval(id);
   }, [load]);
 
-  // Both are plain navigations into server routes that redirect on to Polar. No fetch, no
+  // Both are plain navigations into server routes that redirect on to checkout. No fetch, no
   // URL handed to the browser to act on — the identity of the customer is decided on the
   // server and never travels through the client.
   const go = useCallback((action: "checkout" | "portal", plan?: "yearly" | "ugc" | "pro" | "pack") => {
@@ -290,7 +290,7 @@ export default function Billing() {
       )}
 
       {/* Its own subscription, so its own line: having one says nothing about the other. */}
-      {s.ugc && (SHOW_CONTENT_ENGINE || s.ugc.offered || s.ugc.status) && (
+      {s.ugc && (s.ugc.offered || s.ugc.status) && (
         <div className="bill-ugc">
           <div>
             <b>UGC plan</b>
@@ -302,9 +302,7 @@ export default function Billing() {
           </div>
           {s.ugc.status
             ? s.ugc.manageable && !s.manageable && <button className="bill-btn" onClick={() => go("portal")} disabled={busy !== null}>Manage billing</button>
-            : s.ugc.offered
-              ? <button className="bill-btn" onClick={() => go("checkout", "ugc")} disabled={busy !== null}>Add for ${UGC_PLAN.monthly}/month</button>
-              : <span className="bill-soon">Opening soon</span>}
+            : <button className="bill-btn" onClick={() => go("checkout", "ugc")} disabled={busy !== null}>Add for ${UGC_PLAN.monthly}/month</button>}
         </div>
       )}
     </div>

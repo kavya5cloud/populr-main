@@ -48,7 +48,7 @@ export default function CheckPage() {
 
         <Faq items={FAQ} />
 
-        <p className="hm-measure ck-more">Only need one thing? There are <a href="/tools">free tools</a> for llms.txt, robots.txt, structured data, link previews and Google titles.</p>
+        <p className="hm-measure ck-more">Want to see how you stand? <a href="/tools/compare-websites">Compare your site with a competitor&apos;s</a>. Only need one thing? There are <a href="/tools">free tools</a> for llms.txt, robots.txt, structured data, link previews and Google titles.</p>
       </main>
     </Site>
   );

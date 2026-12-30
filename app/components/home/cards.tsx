@@ -83,6 +83,19 @@ export const CARDS = {
       <p className="mk-dim">10 of 14 checks passed</p>
     </Card>
   ),
+  versus: (
+    <Card title="Two sites compared" silk="plum">
+      <Rows rows={[["latewren.example", "65"], ["other.example", "80"]]} />
+      <p className="mk-dim">Behind on two: llms.txt, link previews</p>
+    </Card>
+  ),
+  badge: (
+    <Card title="Score badge" silk="ochre">
+      <p className="mk-dim">SEO &amp; AI ready</p>
+      <p className="mk-big">80<small>/100</small></p>
+      <p className="mk-dim">Checked again every week</p>
+    </Card>
+  ),
   plan: (
     <Card title="Content plan" silk="sky">
       <Rows rows={[["Mon", "Pricing page"], ["Wed", "LinkedIn post"], ["Fri", "Guide: late payers"]]} />

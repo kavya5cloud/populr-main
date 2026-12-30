@@ -20,12 +20,13 @@ const FRESH_MS = 30 * 60_000;
 const NO_STORE = { "Cache-Control": "no-store" };
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => ({}))) as { url?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { url?: unknown; alongside?: unknown };
   const site = siteFrom(typeof body.url === "string" ? body.url.slice(0, 300) : "");
   if (!site) return NextResponse.json({ error: "bad_url", message: "Enter a website address, like example.com." }, { status: 400, headers: NO_STORE });
   // A check is the step before a signup: count it against the channel that brought them.
   const count = () => recordGrowth("check", req.cookies.get(SOURCE_COOKIE)?.value);
-  try { after(count); } catch { void count(); } // after() needs a request scope; tests have none
+  // Comparing two sites is one of those, so the second one of a pair isn't counted again.
+  if (body.alongside !== true) { try { after(count); } catch { void count(); } } // after() needs a request scope; tests have none
 
   const store = checkStore();
   const cached = await store.get(site.domain).catch(() => null);

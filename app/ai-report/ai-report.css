@@ -1,0 +1,31 @@
+/* /ai-report. The page around it is site.css. */
+.ar-top{display:grid;grid-template-columns:1.15fr 1fr;gap:clamp(28px,5vw,64px);align-items:start}
+.ar-top figure{margin:0}
+.ar-big{font-size:17px;color:var(--mute)}
+.ar-big b{display:block;margin-bottom:4px;font-size:clamp(44px,6vw,72px);font-weight:500;line-height:1;letter-spacing:-.03em;color:var(--ink)}
+.ar dl{display:grid;gap:9px;margin:28px 0 0}
+.ar dl div{display:grid;grid-template-columns:92px 1fr;align-items:center;font-size:15px}
+.ar dl dd{display:flex;align-items:center;gap:10px;margin:0;border-left:1px solid #c9cbc1;font-variant-numeric:tabular-nums}
+.ar dl i{height:18px;border-radius:0 4px 4px 0;background:#a9ab9c}
+.ar dl [data-you]{font-weight:600}
+.ar figcaption{margin-top:22px;font-size:14px;color:var(--mute);text-wrap:pretty}
+.ar figcaption a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.ar-ask{scroll-margin-top:96px}
+.ar-ask h2{font-size:28px;font-weight:500;line-height:1.2;letter-spacing:-.02em}
+.ar-ask>p{margin-top:8px;color:var(--mute);text-wrap:pretty}
+.ar-ask label{display:block;margin-top:16px;font-size:15px}
+/* 16px, or iOS zooms the page when the field is tapped. */
+.ar-ask input{display:block;width:100%;min-height:46px;margin-top:6px;padding:10px 14px;border:1px solid #c9cbc1;border-radius:10px;background:#fff;color:var(--ink);font-size:16px}
+.ar-ask input::placeholder{color:#74776f}
+.ar-ask .hm-btn{width:100%;min-height:48px;margin-top:22px;font-size:16px}
+.ar-ask .ar-small{margin-top:12px;font-size:14px}
+.ar-parts{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(20px,3vw,36px);margin-top:clamp(32px,4vw,52px)}
+/* The top of each page, which is the part worth reading at this size. */
+.ar-parts a{display:block;overflow:hidden;aspect-ratio:1/1.12;border-radius:14px;background:#fff;box-shadow:0 0 0 1px var(--rule),0 30px 60px -44px rgba(20,21,19,.45)}
+.ar-parts img{display:block;width:100%;height:auto}
+.ar-parts h3{margin-top:20px;font-size:21px;font-weight:500;letter-spacing:-.015em}
+.ar-parts p{margin-top:6px;color:var(--mute);text-wrap:pretty}
+@media(max-width:900px){
+  .ar-top,.ar-parts{grid-template-columns:1fr}
+  .ar-ask{order:-1}
+}

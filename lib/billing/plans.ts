@@ -88,6 +88,12 @@ export function trialDaysFor(createdAt: number, referred: boolean): number {
 }
 
 /**
+ * The report at /ai-report. Not a plan and not sold through checkout: we agree it by email, make
+ * it with scripts/ai-report.ts and send an invoice.
+ */
+export const AI_REPORT = { price: 500 } as const;
+
+/**
  * What a visitor gets with no account at all: enough for one site analysis, which is three to
  * five model calls and one retry. The sign-in screen appears after that anyway; this is what
  * stops someone skipping it by calling the API.

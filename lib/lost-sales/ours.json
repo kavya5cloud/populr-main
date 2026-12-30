@@ -1,0 +1,150 @@
+{
+ "domain": "trypopulr.in",
+ "brand": "Populr",
+ "sells": "AI marketing and SEO automation",
+ "currency": "USD",
+ "sales": [
+  {
+   "who": "a founder at a 12-person software startup in Austin",
+   "trouble": "I need to fix our site visibility before our next funding round.",
+   "budget": 14400,
+   "bought": "SurferSEO",
+   "why": "It automates content optimization to boost organic rankings quickly before your funding round.",
+   "looked": [
+    "Clearscope",
+    "MarketMuse",
+    "Frase",
+    "NeuronWriter"
+   ],
+   "you": "no"
+  },
+  {
+   "who": "a marketing manager at a 250-person ecommerce brand in Manchester",
+   "trouble": "We want to boost our search rankings without hiring extra writers.",
+   "budget": 36000,
+   "bought": "Neuronwriter",
+   "why": "It automates content briefs and optimization without adding headcount.",
+   "looked": [
+    "SurferSEO",
+    "Clearscope",
+    "MarketMuse",
+    "WriterZen"
+   ],
+   "you": "no"
+  },
+  {
+   "who": "an office manager at a 90-person law firm in Leeds",
+   "trouble": "Our website traffic has dropped and we need daily posts to stay relevant.",
+   "budget": 10800,
+   "bought": "Surfer SEO",
+   "why": "It automates daily content optimization and SEO scaling for professional service firms.",
+   "looked": [
+    "Clearscope",
+    "MarketMuse",
+    "Frase",
+    "NeuronWriter"
+   ],
+   "you": "no"
+  },
+  {
+   "who": "a content lead at a 45-person B2B consultancy in Toronto",
+   "trouble": "We lack time to run Reddit outreach and need an automated visibility plan.",
+   "budget": 18000,
+   "bought": "MagicBrief",
+   "why": "It automates Reddit outreach and content visibility for B2B teams without manual posting.",
+   "looked": [
+    "NinjaOutreach",
+    "Apollo.io",
+    "SurferSEO",
+    "G2AIDA"
+   ],
+   "you": "no"
+  },
+  {
+   "who": "an operations director at a 60-person fintech in Bangalore",
+   "trouble": "We must improve our SEO score before the product launch next quarter.",
+   "budget": 7200,
+   "bought": "SurferSEO",
+   "why": "It delivers fast, keyword-driven content optimization that directly lifts domain authority before your launch.",
+   "looked": [
+    "Clearscope",
+    "MarketMuse",
+    "Frase",
+    "SurferAI"
+   ],
+   "you": "no"
+  },
+  {
+   "who": "a growth lead at a 200-person SaaS company in Berlin",
+   "trouble": "We need consistent LinkedIn posts and content without expanding our team.",
+   "budget": 36000,
+   "bought": "Jasper",
+   "why": "It delivers consistent LinkedIn and SEO content without adding headcount.",
+   "looked": [
+    "Copy.ai",
+    "Writesonic",
+    "Anyword",
+    "SurferSEO"
+   ],
+   "you": "no"
+  },
+  {
+   "who": "an entrepreneur at a 5-person design studio in Sydney",
+   "trouble": "I want to automate my marketing so I can focus on client work.",
+   "budget": 6000,
+   "bought": "Jasper",
+   "why": "It writes client-ready copy and campaign ideas fast with minimal setup.",
+   "looked": [
+    "SurferSEO",
+    "Clearscope",
+    "NeuronWriter",
+    "WriterZen"
+   ],
+   "you": "no"
+  },
+  {
+   "who": "a communications manager at a 150-person healthcare firm in Chicago",
+   "trouble": "Our online presence is weak and we need daily content and search optimization.",
+   "budget": 24000,
+   "bought": "NeuronWriter",
+   "why": "It delivers daily AI-generated healthcare content and on-page SEO automation within a tight budget.",
+   "looked": [
+    "Surfer SEO",
+    "Clearscope",
+    "MarketMuse",
+    "WriterZen"
+   ],
+   "you": "no"
+  },
+  {
+   "who": "a brand manager at a 75-person retail chain in Melbourne",
+   "trouble": "We are losing visibility on search engines and need an ai cmo to fix it.",
+   "budget": 18000,
+   "bought": "BrightEdge",
+   "why": "Its AI-driven SEO automation platform directly restores search visibility for mid-sized retail chains within tight budgets.",
+   "looked": [
+    "Semrush",
+    "Ahrefs",
+    "SurferSEO",
+    "Clearscope"
+   ],
+   "you": "no"
+  },
+  {
+   "who": "an agency owner at a 10-person digital marketing shop in Nairobi",
+   "trouble": "We need to market our own ai agents and handle client content daily.",
+   "budget": 14400,
+   "bought": "Jasper",
+   "why": "It handles both client content and marketing copy for your agency in one platform.",
+   "looked": [
+    "SurferSEO",
+    "Clearscope",
+    "NeuronWriter",
+    "Writer"
+   ],
+   "you": "no"
+  }
+ ],
+ "model": "sarvam-105b",
+ "at": 1798636457164
+}

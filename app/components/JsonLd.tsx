@@ -1,6 +1,6 @@
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, url } from "@/lib/seo";
 import { FREE_AI_ACTIONS, PRICE, PRO_PLAN, TRIAL_DAYS, UGC_PLAN, VIDEO_PACK } from "@/lib/billing/plans";
-import { yearlyOffered } from "@/lib/billing/polar";
+import { yearlyOffered } from "@/lib/billing/config";
 import { packOffered, proPlanOffered, ugcPlanOffered } from "@/lib/billing/ugc";
 
 // Structured data for the public site.

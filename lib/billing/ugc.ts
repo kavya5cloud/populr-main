@@ -1,7 +1,7 @@
 import { seedanceConfigured } from "@/lib/creative/providers/seedance";
 import { accessFor, type Subscription } from "./access";
 import { VIDEO_PACK } from "./plans";
-import { billingConfig } from "./polar";
+import { billingConfig } from "./config";
 import { subscriptionRepo } from "./store";
 
 // The UGC plan: scripts, creators and AI videos, without the rest of Populr.

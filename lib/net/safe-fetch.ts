@@ -107,6 +107,41 @@ export async function safeFetchPrefix(raw: string, opts: SafeFetchOptions & { pr
   throw new UnsafeUrlError("too many redirects");
 }
 
+/** The body as text, with a cap. res.text() would buffer whatever the server sends. */
+async function readCapped(res: Response, maxBytes: number): Promise<string> {
+  const reader = res.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) { await reader.cancel(); throw new UnsafeUrlError("response too large"); }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) { body.set(c, off); off += c.byteLength; }
+  return new TextDecoder().decode(body);
+}
+
+/**
+ * Send something, with a password, to a public address. Two rules safeFetchText doesn't need:
+ * only over https, and a redirect is an error, never followed. Following one would hand the
+ * password to wherever it points.
+ */
+export async function safeSend(raw: string, opts: Omit<SafeFetchOptions, "maxRedirects"> & { method?: "GET" | "POST"; body?: string } = {}): Promise<{ status: number; text: string }> {
+  const u = await assertPublic(raw);
+  if (u.protocol !== "https:") throw new UnsafeUrlError("a password only goes over https");
+  const res = await fetch(u, {
+    method: opts.method ?? "GET", body: opts.body, redirect: "manual", signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000),
+    headers: { "User-Agent": "Mozilla/5.0 (compatible; Populr/1.0; +https://www.trypopulr.in)", ...opts.headers },
+  });
+  if (res.status >= 300 && res.status < 400) { await res.body?.cancel().catch(() => undefined); throw new UnsafeUrlError("redirected"); }
+  return { status: res.status, text: await readCapped(res, opts.maxBytes ?? 1_500_000) };
+}
+
 /** Fetch a public URL and return its body as text. Throws on anything unsafe or oversized. */
 export async function safeFetchText(raw: string, opts: SafeFetchOptions = {}): Promise<{ url: string; status: number; text: string }> {
   const timeoutMs = opts.timeoutMs ?? 6_000;
@@ -130,22 +165,7 @@ export async function safeFetchText(raw: string, opts: SafeFetchOptions = {}): P
       continue;   // re-checked at the top of the loop, not trusted because the first hop was
     }
 
-    // Read with a cap rather than res.text(), which buffers whatever the server sends.
-    const reader = res.body?.getReader();
-    if (!reader) return { url: u.toString(), status: res.status, text: "" };
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > maxBytes) { await reader.cancel(); throw new UnsafeUrlError("response too large"); }
-      chunks.push(value);
-    }
-    const body = new Uint8Array(total);
-    let off = 0;
-    for (const c of chunks) { body.set(c, off); off += c.byteLength; }
-    return { url: u.toString(), status: res.status, text: new TextDecoder().decode(body) };
+    return { url: u.toString(), status: res.status, text: await readCapped(res, maxBytes) };
   }
   throw new UnsafeUrlError("too many redirects");
 }

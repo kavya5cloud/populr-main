@@ -1,29 +1,31 @@
-import { NextRequest } from "next/server";
+import { after, NextRequest } from "next/server";
+import { BADGE_FRESH_MS, badgeStyle, badgeSvg } from "@/lib/check/badge";
 import { DOMAIN_RE } from "@/lib/check/checks";
+import { checkSite } from "@/lib/check/run";
 import { checkStore } from "@/lib/check/store";
+import { rateLimit } from "@/lib/throttle";
 
-// /check/<domain>/badge.svg — "SEO & AI ready · 92 · Populr", for sites to show off.
-// Each badge links back to its result page, so every site that displays one sends the next
-// visitor to check their own.
+// /check/<domain>/badge.svg — a site's score, for it to show in its own footer.
+//
+// The score keeps itself honest: once it is a week old, the next person who sees the badge gets
+// the old one straight away and the site is checked again behind them. Only sites somebody has
+// already checked are ever fetched from here, so a made-up address can't make us call anyone.
 
 export const runtime = "nodejs";
+export const maxDuration = 30;
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+async function again(domain: string, url: string) {
+  // A site that is down keeps the score it had, and is asked again tomorrow, not on every view.
+  try { await checkStore().save(await checkSite({ domain, url })); } catch { /* next time */ }
+}
 
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ domain: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ domain: string }> }) {
   const domain = decodeURIComponent((await params).domain).toLowerCase();
   const result = DOMAIN_RE.test(domain) ? await checkStore().get(domain).catch(() => null) : null;
-  const value = result ? `${result.score}/100` : "not checked";
-  const tone = !result ? "#55574f" : result.score >= 75 ? "#2f6a4c" : result.score >= 50 ? "#8a5a12" : "#a8341f";
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="210" height="28" viewBox="0 0 210 28" role="img" aria-label="SEO and AI ready: ${esc(value)}, checked by Populr">
-  <title>SEO &amp; AI ready: ${esc(value)} — checked by Populr</title>
-  <rect width="210" height="28" rx="6" fill="#141513"/>
-  <rect x="118" width="92" height="28" rx="6" fill="${tone}"/>
-  <rect x="118" width="10" height="28" fill="${tone}"/>
-  <g font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="600">
-    <text x="12" y="18" fill="#fafafa">SEO &amp; AI ready</text>
-    <text x="164" y="18" fill="#ffffff" text-anchor="middle">${esc(value)}</text>
-  </g>
-</svg>`;
-  return new Response(svg, { headers: { "Content-Type": "image/svg+xml; charset=utf-8", "Cache-Control": "public, max-age=3600, s-maxage=3600", "X-Content-Type-Options": "nosniff" } });
+  if (result && Date.now() - result.checkedAt > BADGE_FRESH_MS && rateLimit(`badge:${domain}`, 1, 86_400_000).allowed) {
+    try { after(() => again(domain, result.url)); } catch { void again(domain, result.url); } // after() needs a request scope; tests have none
+  }
+  return new Response(badgeSvg(badgeStyle(req.nextUrl.searchParams.get("style")), result), {
+    headers: { "Content-Type": "image/svg+xml; charset=utf-8", "Cache-Control": "public, max-age=3600, s-maxage=3600", "X-Content-Type-Options": "nosniff" },
+  });
 }

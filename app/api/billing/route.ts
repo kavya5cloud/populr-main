@@ -5,7 +5,7 @@ import { ENDED_MESSAGE, isOver } from "@/lib/billing/access";
 import { accessForUser, accessMessage } from "@/lib/billing/gate";
 import { planFor } from "@/lib/billing/meter";
 import { hasWorkingKey, ownKeyDiscountOffered } from "@/lib/billing/own-key";
-import { billingConfig } from "@/lib/billing/polar";
+import { billingConfig } from "@/lib/billing/config";
 import { subscriptionRepo } from "@/lib/billing/store";
 import { packFor, packOffered, ugcPlanFor, ugcPlanOffered } from "@/lib/billing/ugc";
 import { SITE_URL } from "@/lib/seo";
@@ -56,6 +56,7 @@ export async function GET(req: NextRequest) {
     config: (() => {
       const c = billingConfig();
       return {
+        provider: c.provider,
         server: c.server,
         productId: c.productId ? `${c.productId.slice(0, 8)}…` : null,
         proProductId: c.proProductId ? `${c.proProductId.slice(0, 8)}…` : null,

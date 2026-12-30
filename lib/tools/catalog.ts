@@ -19,6 +19,13 @@ export type FreeTool = {
 
 export const FREE_TOOLS: FreeTool[] = [
   {
+    slug: "compare-websites",
+    name: "Website comparison",
+    title: "Compare Two Websites Side by Side",
+    description: "Put your website next to a competitor's and see what each gets right for Google, ChatGPT and other AI assistants: fourteen checks, two scores. Free.",
+    blurb: "Your site next to a competitor's: fourteen checks, two scores, and what to fix to catch up.",
+  },
+  {
     slug: "ai-crawler-checker",
     name: "AI crawler checker",
     title: "AI Crawler Checker: Is ChatGPT Blocked?",
@@ -59,6 +66,13 @@ export const FREE_TOOLS: FreeTool[] = [
     title: "SERP Preview & Title Length Checker",
     description: "See how your title and meta description will look on Google before you publish. Measures pixel width, not just characters, and shows where Google cuts off.",
     blurb: "See your title and description as Google shows them, and where they get cut off.",
+  },
+  {
+    slug: "website-badge",
+    name: "Website score badge",
+    title: "Free Website Score Badge for Your Footer",
+    description: "Get a badge that shows your website's SEO and AI check score, ready to paste into your footer. It checks your site again each week by itself. Free.",
+    blurb: "Your check score as a small badge for your footer. It checks your site again every week.",
   },
 ];
 

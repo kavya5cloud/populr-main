@@ -38,12 +38,11 @@ describe("links that ask for an account", () => {
 
 describe("the UGC price on the home page", () => {
   const page = read("app/page.tsx");
-  it("shows before it can be bought, and says so", () => {
-    expect(page).toContain("{SHOW_CONTENT_ENGINE && ("); expect(page).toContain('tag={ugcPlan ? undefined : "Opening soon"}');
-  });
-  it("only leads to checkout once it can be", () => {
-    expect(page).toContain('href={ugcPlan ? "/api/billing/checkout?plan=ugc" : "/studio/ugc"}');
-    expect(page).toMatch(/\{pro && \(\s*<Price name="Pro"/);
+  // Dodo Payments refuses a shop that sells what isn't ready, and so would a customer.
+  it("shows only once it can be bought, like Pro and the video pack", () => {
+    expect(page).toMatch(/\{ugcPlan && \(\s*<Price name="UGC only"/); expect(page).toContain('href="/api/billing/checkout?plan=ugc"');
+    expect(page).toMatch(/\{pro && \(\s*<Price name="Pro"/); expect(page).toMatch(/\{pack && \(\s*<div className="hm-pack">/);
+    for (const p of ["app/page.tsx", "app/components/Billing.tsx"]) expect(read(p)).not.toMatch(/(opening|coming) soon/i);
   });
   it("isn't given to search engines as an offer until then", () => expect(read("app/components/JsonLd.tsx")).toContain("ugcPlanOffered() ? [{"));
 });

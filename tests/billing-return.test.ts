@@ -63,7 +63,7 @@ describe("when Polar won't open", () => {
 
 describe("a price nobody can pay", () => {
   it("isn't advertised: yearly shows only once there is a yearly product", async () => {
-    const { yearlyOffered } = await import("@/lib/billing/polar");
+    const { yearlyOffered } = await import("@/lib/billing/config");
     expect(yearlyOffered()).toBe(true);
     vi.stubEnv("POLAR_PRODUCT_ID_YEARLY", ""); expect(yearlyOffered()).toBe(false);
     expect(read("app/page.tsx")).toMatch(/\{yearly \? `or \$\$\{PRICE\.yearly\} a year/);

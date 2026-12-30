@@ -26,6 +26,7 @@ import Icon from "@/app/components/Icon";
 import FirstLook from "./_components/FirstLook";
 import Today, { SiteScore } from "./_components/Today";
 import Piece from "./_components/Piece";
+import SaveToWordPress from "./_components/SaveToWordPress";
 import ReadBack from "./_components/ReadBack";
 import DashboardSkeleton from "./_components/DashboardSkeleton";
 import SeoAudit from "./_components/SeoAudit";
@@ -1073,6 +1074,7 @@ export default function AppPage() {
                   {doc.checked.find && <p>Populr writes a line about each business from its own site. You press send, from your own mailbox.</p>}
                 </div>
               )}
+              {!looking && doc.agent === "articles" && <SaveToWordPress key={doc.title} title={doc.title} text={doc.body} />}
             </>
           )}
       </div>

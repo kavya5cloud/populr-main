@@ -18,7 +18,7 @@ import { SHOW_CONTENT_ENGINE } from "@/lib/flags";
 import { EXTENSION } from "@/lib/mcp/install";
 import { ownKeyDiscountOffered } from "@/lib/billing/own-key";
 import { AI_ACTIONS, FREE_AI_ACTIONS, money, OWN_KEY_OFF, PRICE, PRO_PLAN, TRIAL_DAYS, UGC_PLAN, VIDEO_PACK, withOwnKey, YEARLY_MONTHS_FREE } from "@/lib/billing/plans";
-import { yearlyOffered } from "@/lib/billing/polar";
+import { yearlyOffered } from "@/lib/billing/config";
 import { packOffered, proPlanOffered, ugcPlanOffered } from "@/lib/billing/ugc";
 import { COMPARE_PATH, OTHER } from "@/lib/compare";
 import { isLive } from "@/lib/social/app-credentials";
@@ -56,12 +56,12 @@ const FAQ_LD = {
 
 const many = (n: number) => n.toLocaleString("en-US");
 
-function Price({ name, tag, price, per = "a month", note, has, href, go, silk, quiet }: {
-  name: string; tag?: string; price: number; per?: string; note: string; has: string[]; href: string; go: string; silk?: "hero"; quiet?: boolean;
+function Price({ name, price, per = "a month", note, has, href, go, silk, quiet }: {
+  name: string; price: number; per?: string; note: string; has: string[]; href: string; go: string; silk?: "hero"; quiet?: boolean;
 }) {
   return (
     <div className="hm-price" data-silk={silk}>
-      <h3>{name}{tag && <em>{tag}</em>}</h3>
+      <h3>{name}</h3>
       <p className="hm-amt">${price}<small> {per}</small></p>
       <p>{note}</p>
       <ul>{has.map((t) => <li key={t}><Icon name="check" size={14} />{t}</li>)}</ul>
@@ -71,7 +71,8 @@ function Price({ name, tag, price, per = "a month", note, has, href, go, silk, q
 }
 
 export default function Landing() {
-  // Whether it can be bought today. Until then the price is shown, marked as opening soon.
+  // Whether each can be bought today. One that can't isn't shown at all: a price nobody can pay is
+  // an advert for a disappointment, and payment companies refuse shops that sell what isn't ready.
   const ugcPlan = ugcPlanOffered(), yearly = yearlyOffered(), pro = proPlanOffered(), pack = packOffered();
   return (
     <Site>
@@ -218,34 +219,32 @@ export default function Landing() {
         </section>
 
         <section id="pricing" className="hm-sec hm-pricing">
-          <h2>{SHOW_CONTENT_ENGINE || pro ? "Simple prices." : "One price."} {TRIAL_DAYS} days free.</h2>
-          <div className="hm-prices" data-cards={2 + Number(SHOW_CONTENT_ENGINE) + Number(pro)}>
+          <h2>{ugcPlan || pro ? "Simple prices." : "One price."} {TRIAL_DAYS} days free.</h2>
+          <div className="hm-prices" data-cards={2 + Number(ugcPlan) + Number(pro)}>
             <Price silk="hero" name="Populr" price={PRICE.monthly}
               note={yearly ? `or $${PRICE.yearly} a year, which is ${YEARLY_MONTHS_FREE} months free` : `After ${TRIAL_DAYS} free days, no card needed`}
               has={[`${many(AI_ACTIONS.populr)} AI actions a month`, "Posting to your LinkedIn", "Automatic SEO fixes", "Images and video scripts", "Cancel anytime"]}
               href="/app" go={`Try free for ${TRIAL_DAYS} days`} />
-            {/* Shown once it can be bought. A price nobody can pay is an advert for a disappointment. */}
             {pro && (
               <Price name="Pro" price={PRO_PLAN.monthly} note="Everything in Populr, and the videos"
                 has={[`${many(AI_ACTIONS.pro)} AI actions a month`, `${PRO_PLAN.videos} AI UGC videos a month`, "Finding creators near you", "Cancel anytime"]}
                 href="/api/billing/checkout?plan=pro" go="Get Pro" quiet />
             )}
-            {SHOW_CONTENT_ENGINE && (
-              <Price name="UGC only" tag={ugcPlan ? undefined : "Opening soon"} price={UGC_PLAN.monthly}
-                note={ugcPlan ? "Just the videos, without the rest" : "The studio is free to try today"}
+            {ugcPlan && (
+              <Price name="UGC only" price={UGC_PLAN.monthly} note="Just the videos, without the rest"
                 has={[`${UGC_PLAN.videos} AI UGC videos a month`, "Scripts for people to film", "Finding creators near you", "Cancel anytime"]}
-                href={ugcPlan ? "/api/billing/checkout?plan=ugc" : "/studio/ugc"} go={ugcPlan ? "Get the UGC plan" : "Try the UGC studio"} quiet />
+                href="/api/billing/checkout?plan=ugc" go="Get the UGC plan" quiet />
             )}
             <Price name="Free" price={0} per="for as long as you like" note="Where you land when a trial ends"
               has={["One site", `${FREE_AI_ACTIONS} AI actions a month`, "Site checks and free tools"]}
               href="/tools" go="See the free tools" quiet />
           </div>
-          {SHOW_CONTENT_ENGINE && (
+          {pack && (
             <div className="hm-pack">
-              <h3>Video pack{!pack && <em>Opening soon</em>}</h3>
+              <h3>Video pack</h3>
               <p>{VIDEO_PACK.videos} AI UGC videos and {AI_ACTIONS.pack} AI actions, to use in two weeks. Pay once. It doesn&apos;t renew.</p>
               <p className="hm-amt">${VIDEO_PACK.price}<small> once</small></p>
-              {pack && <a href="/api/billing/checkout?plan=pack" className="hm-btn hm-btn-quiet">Get the pack</a>}
+              <a href="/api/billing/checkout?plan=pack" className="hm-btn hm-btn-quiet">Get the pack</a>
             </div>
           )}
           <p className="hm-small hm-actions-are">An AI action is one thing you ask for: a post, an article, an answer, or a day&apos;s ideas.</p>

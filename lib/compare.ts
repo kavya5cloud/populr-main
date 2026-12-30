@@ -29,7 +29,7 @@ export function compareRows(ours: { price: number; trialDays: number; freeAction
     ...(ours.videos ? [{ what: "AI UGC videos", populr: `${ours.videos.count} a month for ${usd(ours.videos.price)}`, other: `At least 30 a month from Pro, ${usd(OTHER.pro)}`, better: "even" as const }] : []),
     { what: "Fixing your SEO", populr: "One line you paste into your site, or your code editor", other: "Pull requests on GitHub", better: "even" },
     { what: "Languages it writes in", populr: `${ours.languages}, and ${ours.indian} of them Indian`, other: "Not listed on its pricing page", better: "populr" },
-    { what: "Publishing articles for you", populr: "It writes them. You publish them", other: "To WordPress, Webflow, Framer, Wix, HubSpot and others, from Pro", better: "other" },
+    { what: "Publishing articles for you", populr: "To WordPress, as drafts. You press Publish", other: "To WordPress, Webflow, Framer, Wix, HubSpot and others, from Pro", better: "other" },
     { what: "Google and Meta ads", populr: "No", other: "Built and launched for you", better: "other" },
     { what: "Influencer campaigns", populr: "Finds creators. You write to them", other: "Finds them, writes to them and tracks it", better: "other" },
     { what: "Agencies and big teams", populr: "One site per account", other: "Client workspaces, single sign-on and audit logs", better: "other" },

@@ -22,6 +22,8 @@ const ART: Record<string, { silk: Silk; card: CardName }> = {
   "link-preview-checker": { silk: "clay", card: "preview" },
   "robots-txt-generator": { silk: "indigo", card: "robots" },
   "serp-preview": { silk: "teal", card: "title" },
+  "compare-websites": { silk: "plum", card: "versus" },
+  "website-badge": { silk: "ochre", card: "badge" },
 };
 
 const CHECK = { href: "/check", name: "SEO & AI visibility check", blurb: "Fourteen checks on your home page, with a score you can share.", card: "score" as CardName };

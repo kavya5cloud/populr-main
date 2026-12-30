@@ -137,7 +137,7 @@ a platform SDK or a database directly. They go through the engine that owns it.
 | `lib/learning/` | Performance ingestion → patterns, Brand DNA. |
 | `lib/market/` | Market research and Market Memory. |
 | `lib/automation/` | Recurring schedules, the queue, the daily topic rotation. |
-| `lib/billing/` | Access decisions, Polar subscriptions, webhooks. |
+| `lib/billing/` | Access decisions, subscriptions (Polar, then Dodo Payments), webhooks. |
 | `lib/refusals/` | What was declined and why. **Read this one first.** |
 
 If you find yourself importing `neon` outside a store, or `fetch`ing a model provider outside
@@ -190,6 +190,35 @@ Read the JSON body, not the tick. This is written on the workflow too, because i
 people out.
 
 ---
+
+### The paid AI report
+
+Run by hand, not on a schedule. `scripts/ai-report.ts` puts about fifty buyer questions to
+several AIs and draws the PDF a company pays for. Copy `scripts/ai-report/latewren.json`, change
+the company, the rivals and the questions, save it in `ai-reports/`, then:
+
+    node --env-file=.env.local scripts/ai-report.ts ai-reports/<company>.json
+
+`ai-reports/` is ignored by git because this repository is public. Keep customers' briefs there.
+The script prints names that came up often and aren't in the brief: add the real rivals and run
+it again, which asks nothing twice. Read the whole report before anyone is sent it.
+
+### Ten AI buyers (/lost-sales)
+
+A visitor types a website. One AI call reads the home page and invents ten buyers; ten more calls,
+one per buyer, each pick something to buy without ever hearing the company's name. Everything
+that decides anything is in `lib/lost-sales/shop.ts`. It uses Sarvam on purpose, so a busy day
+can't use up Groq's free allowance, which is what writes for signed-in people. The caps are at the
+top of `app/api/lost-sales/route.ts`. A receipt made from what a visitor typed, because the site
+turned our reader away, is never saved under that site's name. Populr's own receipt on the page is
+`lib/lost-sales/ours.json`: a real run, with only the grammar tidied.
+
+Sarvam's first plan answers 60 questions a minute, which is about five runs. So only four start each
+minute and everyone else waits in a queue the page handles by itself. If Sarvam's plan goes up, raise
+`LOST_SALES_A_MINUTE`.
+
+`scripts/ai-shoppers.ts` is the big version, a hundred buyers in one industry, for a study or for
+writing to the companies in it.
 
 ## 7. Environment
 

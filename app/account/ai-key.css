@@ -36,3 +36,8 @@
 .aik-on ~ .acct-dim { margin: 0 0 14px; }
 .aik-bad { margin: 12px 0; font-size: 13.5px; line-height: 1.5; }
 .aik-small { margin: 14px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--faint); text-wrap: pretty; }
+
+/* Connecting WordPress, in the same card. */
+.wp-steps { margin: 0 0 16px; padding-left: 20px; font-size: 14px; line-height: 1.55; color: var(--fg); }
+.wp-steps li + li { margin-top: 6px; }
+.wp-steps a { color: inherit; text-underline-offset: 3px; }

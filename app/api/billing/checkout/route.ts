@@ -3,10 +3,11 @@ import { Checkout } from "@polar-sh/nextjs";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
 import { hasWorkingKey, ownKeyDiscountId } from "@/lib/billing/own-key";
-import { billingConfig, tierOf } from "@/lib/billing/polar";
+import { billingConfig, tierOf } from "@/lib/billing/config";
 import { isOver } from "@/lib/billing/access";
+import { dodoCheckout, dodoCustomer, isDodoId } from "@/lib/billing/dodo";
 import { subscriptionRepo } from "@/lib/billing/store";
-import { packFor, packOffered, proPlanOffered, ugcPlanFor, ugcPlanKey, ugcPlanOffered } from "@/lib/billing/ugc";
+import { packFor, packKey, packOffered, proPlanOffered, ugcPlanFor, ugcPlanKey, ugcPlanOffered } from "@/lib/billing/ugc";
 import { SITE_URL } from "@/lib/seo";
 
 export const runtime = "nodejs";
@@ -45,6 +46,15 @@ function back(reason: string) {
   return NextResponse.redirect(url);
 }
 
+/** Their customer at Dodo, so a second purchase joins the first on one billing page. */
+async function knownCustomer(userId: string): Promise<string | null> {
+  try {
+    const rows = await Promise.all([userId, ugcPlanKey(userId), packKey(userId)].map((k) => subscriptionRepo().get(k)));
+    const bought = rows.find((r) => r && isDodoId(r.externalId));
+    return bought ? await dodoCustomer(bought.externalId) : null;
+  } catch { return null; }   // a second customer record is untidy; a refused sale is worse
+}
+
 export async function GET(req: NextRequest) {
   // The one thing the caller may choose, and only between these five.
   const plan = req.nextUrl.searchParams.get("plan");
@@ -52,7 +62,7 @@ export async function GET(req: NextRequest) {
 
   const session = await getSession();
   if (!session) {
-    // Logging in carries on to Polar with the plan they picked. They already clicked Subscribe
+    // Logging in carries on to checkout with the plan they picked. They already clicked Subscribe
     // once and shouldn't have to find the button again.
     const next = `/api/billing/checkout${ugc || yearly || pro || pack ? `?plan=${plan}` : ""}`;
     return NextResponse.redirect(new URL(`/app?signin=1&next=${encodeURIComponent(next)}`, SITE_URL));
@@ -78,9 +88,25 @@ export async function GET(req: NextRequest) {
   }
 
   // Already paying for this, or for the plan it would replace: a second checkout would charge
-  // them twice a month. Polar's own page is where a plan is changed and a failed card fixed.
+  // them twice a month. The shop's own page is where a plan is changed and a failed card fixed.
   const has = pack ? null : await subscriptionRepo().get(ugc ? ugcPlanKey(session.userId) : session.userId).catch(() => null);
   if (has && !isOver(has) && !has.externalId.startsWith("comp_")) return NextResponse.redirect(new URL("/api/billing/portal", SITE_URL));
+
+  if (cfg.provider === "dodo") {
+    try {
+      const url = await dodoCheckout({
+        productId, userId: session.userId, email: session.email, plan: ugc || pro || pack ? plan! : undefined,
+        customerId: await knownCustomer(session.userId),
+        returnUrl: `${SITE_URL}/api/billing/return/${ugc || pack ? "ugc" : "app"}`,
+        cancelUrl: `${SITE_URL}/account`,
+      });
+      console.info(JSON.stringify({ event: "checkout_started", provider: "dodo", userId: session.userId }));
+      return NextResponse.redirect(url);
+    } catch (e) {
+      console.error(JSON.stringify({ event: "checkout_threw", provider: "dodo", server: cfg.server, productId, detail: String(e).slice(0, 120) }));
+      return back("checkout_failed");
+    }
+  }
 
   // Rebuilt from scratch. Whatever else arrived in the query string is dropped.
   const url = new URL(req.url);

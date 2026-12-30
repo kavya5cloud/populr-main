@@ -410,13 +410,23 @@ describe("every route that spends AI asks", () => {
     expect(readFileSync(`app/api/${route}/route.ts`, "utf8")).toMatch(/await aiGate\(req/);
   });
 
+  // Open to people with no account, so it can't ask what plan they're on. It has a number for each
+  // visitor and one for everybody together instead.
+  it("lost-sales counts itself, and before any AI is called", () => {
+    const src = readFileSync("app/api/lost-sales/route.ts", "utf8"), post = src.slice(src.indexOf("export async function POST"));
+    expect(post).toMatch(/rateLimit\(visitor, PER_VISITOR, DAY_MS\)/);
+    expect(post).toMatch(/> aMinute\(\)/);
+    expect(post).toMatch(/today > EVERYBODY_A_DAY/);
+    expect(post.indexOf("EVERYBODY_A_DAY")).toBeLessThan(post.indexOf("marketFor("));
+  });
+
   it("the routes that call a model directly are all on the list", () => {
     const walk = (d: string): string[] => readdirSync(d).flatMap((e) => { const p = `${d}/${e}`; return statSync(p).isDirectory() ? walk(p) : e === "route.ts" ? [p] : []; });
     const direct = walk("app/api")
       .filter((f) => /lib\/services\/llm(-stream)?"/.test(readFileSync(f, "utf8")))
       .filter((f) => !/\/(cron|llm|webhooks)\//.test(f))
       .map((f) => f.replace("app/api/", "").replace("/route.ts", ""));
-    expect(direct.filter((r) => !metered.includes(r) && !/^(content|providers|market|agents)\//.test(r))).toEqual([]);
+    expect(direct.filter((r) => r !== "lost-sales" && !metered.includes(r) && !/^(content|providers|market|agents)\//.test(r))).toEqual([]);
   });
 
   it("the background jobs check before they spend", () => {

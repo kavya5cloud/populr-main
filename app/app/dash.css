@@ -168,6 +168,8 @@
 .doc-foot .td-go{margin:0}
 .doc-foot .td-do{min-height:42px;margin:0}
 .doc-foot p{flex:1 0 100%;margin:2px 0 0;color:var(--faint);font-size:13px;line-height:1.5}
+.doc-foot p[data-tone="ok"]{color:var(--acc-text)}
+.doc-foot p[data-tone="bad"]{color:var(--redd)}
 
 /* While it's being read */
 .skl-nav{display:grid;align-content:start;gap:30px;padding:24px 20px;border-right:1px solid var(--line);background:var(--panel)}

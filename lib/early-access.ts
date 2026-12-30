@@ -17,6 +17,7 @@ export const EA_INTERESTS = [
   "ai_creative_studio",
   "ai_campaigns",
   "mac_app", // from /mac: wants to know when the Mac app can be downloaded
+  "ai_report", // from /ai-report: a company asking for the free first look
 ] as const;
 export type EaInterest = (typeof EA_INTERESTS)[number];
 

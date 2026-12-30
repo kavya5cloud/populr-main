@@ -33,3 +33,6 @@ npm-debug.log*
 # TypeScript incremental build cache
 tsconfig.tsbuildinfo
 .vercel
+
+# Paid reports: a brief says who a customer is worried about, and this repository is public.
+/ai-reports/

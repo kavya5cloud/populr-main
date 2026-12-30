@@ -45,6 +45,12 @@ export function rateLimit(caller: string, limit: number, windowMs = 60_000) {
   return { allowed: true, retryAfter: 0, remaining: Math.max(0, limit - current.count) };
 }
 
+/** Hands one back, for a request that was turned away through no fault of the caller. */
+export function giveBack(caller: string, limit: number, windowMs = 60_000) {
+  const b = buckets.get(`${caller}|${limit}|${windowMs}`);
+  if (b && b.count > 0) b.count -= 1;
+}
+
 export function requestKey(headers: Headers, fallback = "anon") {
   const ip = headers.get("x-forwarded-for")?.split(",")[0]?.trim() || headers.get("x-real-ip")?.trim() || fallback;
   return ip || fallback;

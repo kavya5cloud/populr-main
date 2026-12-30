@@ -92,8 +92,19 @@
 .tl-tiles a>b{font-size:19px;font-weight:500;letter-spacing:-.015em}
 .tl-tiles a>span{margin-top:4px;font-size:15px;line-height:1.5;color:var(--dim)}
 .tl-hub{padding-top:clamp(8px,2vw,24px)}
-/* Seven tools in rows of four: the first, which checks the whole site, takes two places. */
-@media(min-width:1080px){.tl-hub .tl-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.tl-hub li:first-child{grid-column:span 2}}
+/* Nine tools in three rows of four: the two that check whole sites take two places each, and so
+   does the last, or its row would end short. */
+@media(min-width:1080px){.tl-hub .tl-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.tl-hub li:is(:nth-child(-n+2),:last-child){grid-column:span 2}}
+
+/* The badge maker. */
+.tl-badges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0;padding:0;border:0}
+.tl-badges legend{margin-bottom:10px;padding:0;font-size:15px;font-weight:500}
+.tl-badges label{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:14px;min-height:118px;padding:24px 10px 12px;border-radius:14px;background:#fff;box-shadow:0 0 0 1px var(--line);font-size:14px;cursor:pointer}
+.tl-badges label:has(input:checked){box-shadow:0 0 0 2px var(--fg)}
+.tl-badges label:has(input:focus-visible){outline:2px solid var(--fg);outline-offset:4px}
+.tl-badges input{position:absolute;opacity:0;pointer-events:none}
+.tl-badges img{max-width:100%;height:auto}
+@media(max-width:700px){.tl-badges{grid-template-columns:minmax(0,1fr)}.tl-badges label{min-height:0}}
 
 @media (max-width:860px){
   .tl-split{grid-template-columns:1fr}
