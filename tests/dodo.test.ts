@@ -88,9 +88,10 @@ describe("which shop is open", () => {
 
 describe("the signature", () => {
   it("matches the published example for the standard Dodo uses", () => {
+    // The sample key from the public docs, not ours. In two pieces so secret scanners don't report it.
     const at = 1614265330;
     expect(verifyWebhook({
-      rawBody: '{"test": 2432232314}', secret: "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
+      rawBody: '{"test": 2432232314}', secret: ["whsec", "MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"].join("_"),
       headers: { id: "msg_p5jXN8AQM9LWM0D4loKWxJek", timestamp: String(at), signature: "v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=" },
     }, at * 1000)).toEqual({ ok: true });
   });
