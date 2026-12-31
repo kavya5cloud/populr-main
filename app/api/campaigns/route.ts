@@ -5,6 +5,7 @@ import { rateLimit, requestKey, isSafePublicUrl } from "@/lib/throttle";
 import { workspaceKey } from "@/lib/intel";
 import { validateCampaignInput } from "@/lib/services/campaign-validate";
 import { createCampaign, listCampaigns } from "@/lib/services/campaigns";
+import { logId } from "@/lib/log-id";
 
 export const runtime = "nodejs";
 
@@ -39,7 +40,7 @@ export async function POST(req: NextRequest) {
   try {
     const actor = session ? "user:" + session.userId : "anon";
     const { id, tasks } = await createCampaign(sql, key, url, body.profile ?? {}, v.value, actor);
-    console.info(JSON.stringify({ event: "campaign_created", campaignId: id, wsKey: key, goal: v.value.goal, tasks: tasks.length }));
+    console.info(JSON.stringify({ event: "campaign_created", campaignId: id, wsKey: logId(key), goal: v.value.goal, tasks: tasks.length }));
     return NextResponse.json({ ok: true, id, tasks });
   } catch (e) {
     console.info(JSON.stringify({ event: "campaign_create_error", detail: String(e).slice(0, 200) }));

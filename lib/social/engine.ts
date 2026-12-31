@@ -15,6 +15,7 @@ import {
   type ConnectedAccount, type Draft, type OAuthToken, type PostContent, type PublishJob,
   type PublishRequest, type QueueMetrics, type SocialPlatform, type Asset, type ConnectionCheck,
 } from "./types";
+import { logId } from "@/lib/log-id";
 
 // Cross-Platform Publishing Engine — the facade. Owns the queue and orchestrates accounts,
 // OAuth, drafts, publishing, scheduling, retry (exponential backoff), the dead-letter queue
@@ -96,7 +97,7 @@ export class SocialPublishingEngine {
     };
     await this.accounts.save(account);
     await this.credentials.save(sealToken(id, platform, token)); // token stored ENCRYPTED
-    console.info(JSON.stringify({ event: "social_connect", tenant, platform, account: id }));
+    console.info(JSON.stringify({ event: "social_connect", tenant: logId(tenant), platform, account: id }));
     return account;
   }
 

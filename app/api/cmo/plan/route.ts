@@ -9,6 +9,7 @@ import { planDecision, generateCandidates } from "@/lib/cmo/planner";
 import { refusalsFromPlan } from "@/lib/refusals/from-plan";
 import { refusalRepo } from "@/lib/refusals/store";
 import type { CmoRequest } from "@/lib/cmo/contracts";
+import { logId } from "@/lib/log-id";
 
 export const runtime = "nodejs";
 
@@ -44,15 +45,15 @@ export async function POST(req: NextRequest) {
         await refusalRepo().record(r);
       }
     } catch (e) {
-      console.info(JSON.stringify({ event: "cmo_refusal_record_error", workspace, detail: String(e).slice(0, 200) }));
+      console.info(JSON.stringify({ event: "cmo_refusal_record_error", workspace: logId(workspace), detail: String(e).slice(0, 200) }));
     }
     console.info(JSON.stringify({
-      event: "cmo_plan_api", workspace, intent: routed.intent, planId: plan.decisionId,
+      event: "cmo_plan_api", workspace: logId(workspace), intent: routed.intent, planId: plan.decisionId,
       recommended: plan.recommendedStrategy?.channel, candidates: plan.alternativeStrategies.length + 1,
     }));
     return NextResponse.json({ ok: true, plan });
   } catch (e) {
-    console.info(JSON.stringify({ event: "cmo_plan_error", workspace, detail: String(e).slice(0, 200) }));
+    console.info(JSON.stringify({ event: "cmo_plan_error", workspace: logId(workspace), detail: String(e).slice(0, 200) }));
     return NextResponse.json({ error: "plan_failed" }, { status: 502 });
   }
 }

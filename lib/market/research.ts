@@ -7,6 +7,7 @@ import { KeywordService } from "./keywords";
 import { AudienceInsightService } from "./audience";
 import { OpportunityEngine } from "./opportunities";
 import type { MarketQuery, ResearchBrief, Opportunity, Trend, CompetitorProfile, KeywordInsight } from "./types";
+import { logId } from "@/lib/log-id";
 
 // ResearchService — runs one full intelligence pass and (optionally) writes the narrative
 // through the EXISTING LLM orchestration (lib/services/llm). No second orchestration layer
@@ -77,7 +78,7 @@ export class ResearchService {
 
     if (opts.withNarrative) brief.narrative = await this.narrate(brief);
     console.info(JSON.stringify({
-      event: "market_research", tenant: query.tenant, signals: signals.length,
+      event: "market_research", tenant: logId(query.tenant), signals: signals.length,
       trends: trends.length, opportunities: opportunities.length, degraded: collection.failed.length,
     }));
     return brief;

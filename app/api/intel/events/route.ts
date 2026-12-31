@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
 import { workspaceKey, logRecEvent, logContentAsset, REC_EVENTS, type RecEvent } from "@/lib/intel";
+import { logId } from "@/lib/log-id";
 
 export const runtime = "nodejs";
 
@@ -54,7 +55,7 @@ export async function POST(req: NextRequest) {
         String(body.asset.title), String(body.asset.body)
       );
     }
-    console.info(JSON.stringify({ event: "intel_rec_event", recId, transition: event, wsKey: key }));
+    console.info(JSON.stringify({ event: "intel_rec_event", recId, transition: event, wsKey: logId(key) }));
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.info(JSON.stringify({ event: "intel_event_error", detail: String(e).slice(0, 200) }));

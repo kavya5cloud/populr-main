@@ -5,6 +5,7 @@ import { rateLimit, requestKey } from "@/lib/throttle";
 import { workspaceKey } from "@/lib/intel";
 import { logAssetEvent } from "@/lib/services/assets";
 import { ASSET_EVENTS, type AssetEvent } from "@/lib/services/asset-validate";
+import { logId } from "@/lib/log-id";
 
 export const runtime = "nodejs";
 
@@ -58,7 +59,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       metadata: body.metadata && typeof body.metadata === "object" ? body.metadata : {},
     });
     if (!result) return NextResponse.json({ error: "not_found" }, { status: 404 });
-    console.info(JSON.stringify({ event: "asset_event", assetId: id, transition: event, newVersion: result.version || null, wsKey: key }));
+    console.info(JSON.stringify({ event: "asset_event", assetId: id, transition: event, newVersion: result.version || null, wsKey: logId(key) }));
     return NextResponse.json({ ok: true, id: result.id, version: result.version || undefined });
   } catch (e) {
     return NextResponse.json({ error: "log_failed", detail: String(e).slice(0, 150) }, { status: 502 });

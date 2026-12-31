@@ -13,6 +13,7 @@ import { buildAnalysisPrompt } from "@/lib/services/analysis-engine";
 import { generateText } from "@/lib/services/llm";
 import { sanitizeCmoText } from "@/lib/cmo/renderer";
 import { aiGate, giveBack } from "@/lib/billing/meter";
+import { logId } from "@/lib/log-id";
 
 export const runtime = "nodejs";
 
@@ -96,7 +97,7 @@ export async function POST(req: NextRequest) {
     // Generate server-side (single round-trip). The URL is only used for context on the
     // very first analysis; here the state is already assembled, so we skip re-scraping.
     const gen = await generateText({ prompt, sql });
-    console.info(JSON.stringify({ event: "cmo_ask", wsKey: key, intent: routed.intent, asset: routed.asset, confidence, generated: gen.ok }));
+    console.info(JSON.stringify({ event: "cmo_ask", wsKey: logId(key), intent: routed.intent, asset: routed.asset, confidence, generated: gen.ok }));
     if (!gen.ok) {
       // Fall back to returning the prompt so the client can still try /api/generate.
       return NextResponse.json({ ok: true, prompt, intent: routed.intent, asset: routed.asset, reasoning, confidence, nudge: routed.intent === "campaign" ? "/app/campaigns" : null });

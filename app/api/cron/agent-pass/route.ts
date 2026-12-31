@@ -9,6 +9,7 @@ import { assembleContext } from "@/lib/agents/context";
 import { AGENT_PROFILES, TEAM_ORDER } from "@/lib/agents/registry";
 import { teamPlatform } from "@/lib/agents/shared";
 import { lastAgentPass, recordAgentPass } from "@/lib/agents/pass-log";
+import { logId } from "@/lib/log-id";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -101,7 +102,7 @@ export async function GET(req: NextRequest) {
       await recordAgentPass(tenant, now);
       ran.push({ tenant, agents, failed });
 
-      console.info(JSON.stringify({ event: "agent_pass", tenant, agents, failed }));
+      console.info(JSON.stringify({ event: "agent_pass", tenant: logId(tenant), agents, failed }));
     }
 
     return NextResponse.json({ ok: true, at: now, tenants: ran.length, skipped, ran });

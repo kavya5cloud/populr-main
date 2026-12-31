@@ -3,6 +3,7 @@ import {
   MarketError, type MarketQuery, type MarketSignal, type MarketSourceId, type SourceHealth,
 } from "./types";
 import { idFrom } from "./util";
+import { logId } from "@/lib/log-id";
 
 // SignalAggregator — collects from every source and returns one deduplicated, ordered
 // signal set. Owns the cross-cutting concerns so no individual service repeats them:
@@ -114,7 +115,7 @@ export class SignalAggregator {
     const signals = dedupe(all).sort(
       (a, b) => b.strength * b.velocity - a.strength * a.velocity || a.id.localeCompare(b.id)
     );
-    console.info(JSON.stringify({ event: "market_collect", tenant: q.tenant, signals: signals.length, ok: ok.length, failed: failed.length }));
+    console.info(JSON.stringify({ event: "market_collect", tenant: logId(q.tenant), signals: signals.length, ok: ok.length, failed: failed.length }));
     return { signals, ok, failed, cached, collectedAt: this.now() };
   }
 

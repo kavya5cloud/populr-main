@@ -2,6 +2,7 @@ import { generateText, configuredProviderNames } from "@/lib/services/llm";
 import { mentionContext, mentionsBrand, namedProducts } from "./detect";
 import { buyerQueries, queryIsFair, type QueryFacts } from "./queries";
 import type { CitationCheck, CitationReport } from "./types";
+import { logId } from "@/lib/log-id";
 
 // Running the check.
 //
@@ -103,7 +104,7 @@ export async function runCitationCheck(
 
   console.info(JSON.stringify({
     event: "geo_check",
-    tenant: input.tenant,
+    tenant: logId(input.tenant),
     queries: checks.length,
     mentioned: checks.filter((c) => c.outcome === "mentioned").length,
     engine: checks[0].engine,

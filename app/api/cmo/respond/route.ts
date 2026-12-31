@@ -16,6 +16,7 @@ import { generateText } from "@/lib/services/llm";
 import { projectBusinessGraph } from "@/lib/business-graph";
 import { fingerprint, persistGraph, persistDecision, appendDecisionEvent, readCachedCmoResponse, writeCachedCmoResponse } from "@/lib/cmo/store";
 import { aiGate, giveBack } from "@/lib/billing/meter";
+import { logId } from "@/lib/log-id";
 
 export const runtime = "nodejs";
 
@@ -98,7 +99,7 @@ export async function POST(req: NextRequest) {
     const cleaned = scrubIdentity(sanitizeCmoText(gen.text));
     if (cleaned.findings.length) {
       console.warn(JSON.stringify({
-        event: "identity_scrubbed", workspace, intent: routed.intent,
+        event: "identity_scrubbed", workspace: logId(workspace), intent: routed.intent,
         codes: cleaned.findings.map((f) => f.code),
       }));
     }
@@ -114,15 +115,15 @@ export async function POST(req: NextRequest) {
     await writeCachedCmoResponse(sql, cacheKey, workspace, graphVersion, response);
 
     console.info(JSON.stringify({
-      event: "cmo_plan", workspace, intent: routed.intent, planId: plan.decisionId,
+      event: "cmo_plan", workspace: logId(workspace), intent: routed.intent, planId: plan.decisionId,
       recommended: plan.recommendedStrategy?.channel, score: plan.recommendedStrategy?.score.total,
       alternatives: plan.alternativeStrategies.map((s) => s.channel), candidates: plan.alternativeStrategies.length + 1,
       expectedImpact: plan.expectedImpact, confidence: plan.confidence, missing: plan.missingInformation.length,
     }));
-    console.info(JSON.stringify({ event: "cmo_response", workspace, intent: routed.intent, decision: decision.status, confidence: response.confidence, evidence: response.evidence.length, graphVersion: graphVersion.slice(0, 12), decisionId, model: model || "none", cached: false }));
+    console.info(JSON.stringify({ event: "cmo_response", workspace: logId(workspace), intent: routed.intent, decision: decision.status, confidence: response.confidence, evidence: response.evidence.length, graphVersion: graphVersion.slice(0, 12), decisionId, model: model || "none", cached: false }));
     return NextResponse.json(response);
   } catch (error) {
-    console.info(JSON.stringify({ event: "cmo_response_error", workspace, detail: String(error).slice(0, 200) }));
+    console.info(JSON.stringify({ event: "cmo_response_error", workspace: logId(workspace), detail: String(error).slice(0, 200) }));
     await giveBack(req);
     return NextResponse.json({ error: "cmo_response_failed" }, { status: 502 });
   }

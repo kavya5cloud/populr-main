@@ -8,6 +8,7 @@ import type { SocialPlatform } from "@/lib/social/types";
 import { compose, buildSchedule, FORMAT_META, type ComposeInput, type ComposedContent, type PlatformVariant , cleanHashtags } from "./compose";
 import { assembleGenerationContext, contextToPrompt, type GenerationContext } from "./generation-context";
 import { dayKey, recordComposedAngle } from "./generation-log";
+import { logId } from "@/lib/log-id";
 
 /**
  * Sampling for copy, as opposed to analysis.
@@ -408,7 +409,7 @@ export async function composeWithAi(
   // code, a mode and a reason string are enough to answer both questions.
   console.info(JSON.stringify({
     event: "generation_routed",
-    tenant: input.tenant,
+    tenant: logId(input.tenant),
     language: languageCode(input.language),
     mode: opts.mode ?? "interactive",
     preferProvider: route.preferProvider ?? null,
@@ -429,7 +430,7 @@ export async function composeWithAi(
   });
   console.info(JSON.stringify({
     event: "generation_result",
-    tenant: input.tenant,
+    tenant: logId(input.tenant),
     language: languageCode(input.language),
     mode: opts.mode ?? "interactive",
     preferProvider: route.preferProvider ?? null,

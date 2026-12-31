@@ -12,6 +12,7 @@ import { beginPass, endPass, recordHeartbeat } from "@/lib/autopilot/heartbeat";
 import { TOO_LATE_MS } from "@/lib/social/scheduler";
 import type { Automation, QueueItem } from "@/lib/automation/types";
 import { backgroundAllowed } from "@/lib/billing/meter";
+import { logId } from "@/lib/log-id";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -159,7 +160,7 @@ async function runPass(phases: Phases): Promise<NextResponse> {
       const stalled = reclaimStalled(queue, { now });
       queue = stalled.queue;
       if (stalled.reclaimed.length) {
-        console.warn(JSON.stringify({ event: "publish_reclaimed", tenant, slots: stalled.reclaimed.length }));
+        console.warn(JSON.stringify({ event: "publish_reclaimed", tenant: logId(tenant), slots: stalled.reclaimed.length }));
       }
 
       // Retries first: a slot whose backoff has elapsed rejoins this same run.
@@ -211,7 +212,7 @@ async function runPass(phases: Phases): Promise<NextResponse> {
         onOptimized: (slotId, result) => {
           scheduledTexts.push(result.optimization.optimized.text);
           console.info(JSON.stringify({
-            event: "prepublish", tenant, slot: slotId,
+            event: "prepublish", tenant: logId(tenant), slot: slotId,
             source: result.optimization.source, provider: result.optimization.provider,
             applied: result.optimization.applied,
             errors: result.validation.errors.map((e) => e.code),
@@ -244,7 +245,7 @@ async function runPass(phases: Phases): Promise<NextResponse> {
           // The angle is the reason this post says what it says. Logging it makes a run
           // reviewable — "seven posts, seven angles" is checkable; "seven posts" is not.
           console.info(JSON.stringify({
-            event: "slot_topic", tenant, slot: slot.id, platform: slot.platform,
+            event: "slot_topic", tenant: logId(tenant), slot: slot.id, platform: slot.platform,
             day: new Date(slot.at).toISOString().slice(0, 10),
             angle: angleKeyFor(slot, settings?.goal),
             form: formKeyFor(slot),
@@ -287,7 +288,7 @@ async function runPass(phases: Phases): Promise<NextResponse> {
       });
 
       for (const o of run.outcomes) {
-        console.info(JSON.stringify({ event: "automation_publish", tenant, slot: o.slotId, ok: o.ok, state: o.state, message: o.message }));
+        console.info(JSON.stringify({ event: "automation_publish", tenant: logId(tenant), slot: o.slotId, ok: o.ok, state: o.state, message: o.message }));
       }
     }
 

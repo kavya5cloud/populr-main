@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey, isSafePublicUrl } from "@/lib/throttle";
 import { workspaceKey, logRecommendations, type RecInput } from "@/lib/intel";
 import { CACHE_VERSION } from "@/lib/ai-cache";
+import { logId } from "@/lib/log-id";
 
 export const runtime = "nodejs";
 
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
       model: body.model ? String(body.model).slice(0, 80) : null,
       snapshotVersion: CACHE_VERSION,
     });
-    console.info(JSON.stringify({ event: "intel_recommendations_logged", wsKey: key, url, count: items.length }));
+    console.info(JSON.stringify({ event: "intel_recommendations_logged", wsKey: logId(key), url, count: items.length }));
     return NextResponse.json({ ok: true, ids });
   } catch (e) {
     console.info(JSON.stringify({ event: "intel_recommendations_error", detail: String(e).slice(0, 200) }));

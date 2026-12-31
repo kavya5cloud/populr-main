@@ -5,6 +5,7 @@ import { rateLimit, requestKey } from "@/lib/throttle";
 import { workspaceKey } from "@/lib/intel";
 import { logCampaignEvent } from "@/lib/services/campaigns";
 import { CAMPAIGN_EVENTS, type CampaignEvent } from "@/lib/services/contracts";
+import { logId } from "@/lib/log-id";
 
 export const runtime = "nodejs";
 
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const metadata = body.metadata && typeof body.metadata === "object" ? body.metadata : {};
     const ok = await logCampaignEvent(sql, key, id, event, actor, metadata);
     if (!ok) return NextResponse.json({ error: "not_found" }, { status: 404 });
-    console.info(JSON.stringify({ event: "campaign_event", campaignId: id, transition: event, wsKey: key }));
+    console.info(JSON.stringify({ event: "campaign_event", campaignId: id, transition: event, wsKey: logId(key) }));
     return NextResponse.json({ ok: true });
   } catch (e) {
     return NextResponse.json({ error: "log_failed", detail: String(e).slice(0, 150) }, { status: 502 });

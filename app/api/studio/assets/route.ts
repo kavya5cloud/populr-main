@@ -6,6 +6,7 @@ import { workspaceKey } from "@/lib/intel";
 import { validateAssetGraph } from "@/lib/services/asset-validate";
 import { createAssetGraph, listAssets } from "@/lib/services/assets";
 import { ensureCampaignTables } from "@/lib/services/campaigns";
+import { logId } from "@/lib/log-id";
 
 export const runtime = "nodejs";
 
@@ -56,7 +57,7 @@ export async function POST(req: NextRequest) {
   try {
     const actor = session ? "user:" + session.userId : "anon";
     const ids = await createAssetGraph(sql, key, campaignId, v.value, actor);
-    console.info(JSON.stringify({ event: "asset_graph_created", campaignId, wsKey: key, count: v.value.length }));
+    console.info(JSON.stringify({ event: "asset_graph_created", campaignId, wsKey: logId(key), count: v.value.length }));
     return NextResponse.json({ ok: true, ids });
   } catch (e) {
     console.info(JSON.stringify({ event: "asset_graph_error", detail: String(e).slice(0, 200) }));
