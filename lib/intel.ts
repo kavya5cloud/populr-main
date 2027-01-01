@@ -166,6 +166,13 @@ export async function ensureIntelTables(sql: Sql) {
   intelReady = true;
 }
 
+/** The website this workspace looked at last, which is the one its posts are written from until it says otherwise. */
+export async function latestWebsite(sql: Sql, wsKey: string): Promise<string | null> {
+  await ensureIntelTables(sql);
+  const rows = (await sql`SELECT url FROM websites WHERE workspace_key = ${wsKey} ORDER BY last_analyzed_at DESC LIMIT 1`) as { url: string }[];
+  return rows[0]?.url ?? null;
+}
+
 function hostOf(u: string): string {
   try {
     return new URL(u).hostname.replace(/^www\./, "");

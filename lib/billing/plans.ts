@@ -41,6 +41,9 @@ export const AI_ACTIONS = {
 } as const;
 export const FREE_AI_ACTIONS = AI_ACTIONS.free;
 
+/** Pictures an account may have drawn by AI in a month. About $1 of them at 3.4 cents each. */
+export const PICTURES_A_MONTH = 30;
+
 /** AI videos with the main plan, or before paying. None: see COSTS. */
 export const PLAN_VIDEOS = 0;
 export const TRIAL_VIDEOS = 0;

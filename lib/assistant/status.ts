@@ -1,6 +1,7 @@
 import type { QueueItem } from "@/lib/automation/types";
 import type { AssistantStatus } from "./types";
 import { earlyAccessAmong } from "./plan";
+import { TOO_LATE_MS } from "@/lib/social/scheduler";
 import type { SocialPlatform } from "@/lib/social/types";
 
 // The one screen's worth of facts.
@@ -43,6 +44,7 @@ export function buildStatus(
     // Approvals are counted across the whole queue, not just this week: something waiting on
     // the user from ten days out is still waiting on the user.
     awaitingApproval: queue.filter((q) => q.state === "waiting_approval").length,
+    toRead: queue.filter((q) => q.state === "waiting_approval" && q.written && q.at >= now - TOO_LATE_MS).length,
     earlyAccessPlatforms: earlyAccessAmong(opts.platforms),
   };
 }

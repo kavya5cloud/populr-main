@@ -7,6 +7,8 @@ import { angleKeyFor, formKeyFor, topicForSlot } from "@/lib/automation/topic";
 import { assistantStore } from "@/lib/assistant/shared";
 import { loadCanonicalProfile } from "@/lib/services/cmo-context";
 import { db } from "@/lib/db";
+import { latestWebsite } from "@/lib/intel";
+import { isSafePublicUrl } from "@/lib/throttle";
 import { recordGeneration } from "@/lib/content/generation-log";
 import { beginPass, endPass, recordHeartbeat } from "@/lib/autopilot/heartbeat";
 import { TOO_LATE_MS } from "@/lib/social/scheduler";
@@ -184,6 +186,7 @@ async function runPass(phases: Phases): Promise<NextResponse> {
       // reader for it; a browser-supplied profile is never trusted here.
       const sql = db();
       const profile = due && sql ? await loadCanonicalProfile(sql, tenant).catch(() => null) : null;
+      const website = settings?.website ?? (due && sql ? await latestWebsite(sql, tenant).catch(() => null) : null);
       const audience = (profile?.audience || "").trim() || "founders";
 
       // Recently written openings, so today is told what not to repeat. fromAiQueue saves
@@ -239,6 +242,7 @@ async function runPass(phases: Phases): Promise<NextResponse> {
             audience,
             now,
             signal: abort.signal,
+            site: website && isSafePublicUrl(website) ? { website, brand: settings?.brand ?? profile?.name, recent: [...scheduledTexts, ...recentTexts] } : undefined,
           });
           if (resolved) provenance.set(slot.id, resolved);
 
@@ -253,7 +257,7 @@ async function runPass(phases: Phases): Promise<NextResponse> {
             resolved: !!resolved,
           }));
 
-          return resolved ? { text: resolved.text, assetIds: resolved.assetIds } : null;
+          return resolved;
         },
       });
       queue = run.queue;

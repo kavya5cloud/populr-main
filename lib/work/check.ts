@@ -102,6 +102,7 @@ export function faultsIn(text: string, agent: Writer, opts: { site: string; bran
   }
   if (agent === "x" && text.length > 280) out.push({ kind: "form", said: `${text.length} characters`, fix: "X allows 280. Cut it to under 260." });
   if (agent === "linkedin" && said.split(/\s+/).length > 220) out.push({ kind: "form", said: "too long", fix: "Keep it under 180 words." });
+  if ((agent === "instagram" || agent === "facebook") && said.split(/\s+/).length > 130) out.push({ kind: "form", said: "too long", fix: "Keep it under 90 words." });
   return out;
 }
 

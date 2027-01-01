@@ -73,7 +73,7 @@ const READS: [path: string, query?: string][] = [
   ["learning/patterns"], ["learning/brand"], ["learning/dashboard"], ["learning/insights"],
   ["market/memory"], ["market/trends", "terms=x"], ["market/keywords", "terms=x"], ["market/competitors", "terms=x"],
   ["market/opportunities", "terms=x"], ["market/graph", "terms=x"],
-  ["connectors/events", "limit=200"], ["characters"], ["assistant"], ["tomorrow"], ["intelligence"], ["brief"],
+  ["connectors/events", "limit=200"], ["characters"], ["assistant"], ["live/autopilot"], ["tomorrow"], ["intelligence"], ["brief"],
   ["learning/memory"], ["creative-memory"], ["jobs"],
 ];
 
@@ -212,8 +212,8 @@ describe("no route falls back to a shared workspace", () => {
     const using = (name: string) => files(join(root, "app/api"))
       .filter((p) => p.endsWith("route.ts") && new RegExp(`\\b${name}\\(`).test(code(p)))
       .map((p) => relative(join(root, "app/api"), p).replace(/\/route\.ts$/, "")).sort();
-    // These two only ever answer someone signed in, who always has a workspace.
-    const signedInOnly = ["assistant", "tomorrow"];
+    // These only ever answer someone signed in, who always has a workspace.
+    const signedInOnly = ["assistant", "live/autopilot", "live/post", "tomorrow"];
     expect(using("workspaceToRead")).toEqual(READS.map(([p]) => p).sort());
     expect(using("noWorkspace").filter((p) => !signedInOnly.includes(p))).toEqual(WRITES.map(([p]) => p).sort());
   });

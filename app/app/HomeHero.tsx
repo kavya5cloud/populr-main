@@ -128,7 +128,7 @@ export default function HomeHero({ company, left, reading }: { company?: string;
             <strong>Needs you:</strong>{" "}
             {status!.awaitingApproval} {status!.awaitingApproval === 1 ? "post" : "posts"} waiting for approval
           </p>
-          <a className="home-cta" href="/studio/social">Review</a>
+          <a className="home-cta" href={status!.toRead ? "/app/live" : "/studio/social"}>Review</a>
         </div>
       )}
 

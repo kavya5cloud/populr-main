@@ -124,7 +124,8 @@ export function reorder(queue: QueueItem[], id: string, newOrder: number): Queue
 const ALLOWED: Record<QueueState, QueueState[]> = {
   upcoming: ["publishing", "cancelled", "waiting_approval", "skipped"],
   waiting_approval: ["upcoming", "cancelled", "skipped"],
-  publishing: ["published", "failed"],
+  // Written, and something in it is for the owner to say yes to first.
+  publishing: ["published", "failed", "waiting_approval"],
   failed: ["retrying", "cancelled"],
   retrying: ["publishing", "failed", "cancelled"],
   published: [],

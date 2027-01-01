@@ -16,7 +16,7 @@ export type IconName =
   | "palette" | "megaphone" | "library" | "clapper" | "cast" | "camera"
   | "search" | "doc" | "pen" | "queue" | "package" | "clock"
   // status
-  | "check" | "check-circle" | "close" | "circle" | "pause" | "gear"
+  | "check" | "check-circle" | "close" | "circle" | "pause" | "gear" | "alert"
   // controls
   | "plus" | "minus";
 
@@ -46,6 +46,7 @@ const PATHS: Record<IconName, React.ReactNode> = {
   circle: <><circle cx="12" cy="12" r="7.4" /></>,
   pause: <><path d="M9.4 5.5v13M14.6 5.5v13" /></>,
   gear: <><circle cx="12" cy="12" r="3.2" /><path d="M12 2.8l1.1 2.3 2.5-.6.4 2.5 2.4.9-1.2 2.3 1.6 2-2 1.6.5 2.5-2.5.3-.9 2.4-2.3-1.1-2 1.6-1.4-2.1-2.5.2-.2-2.5-2.4-.8.9-2.4-1.7-1.9 2-1.5-.3-2.5 2.5-.4.8-2.4z" /></>,
+  alert: <><circle cx="12" cy="12" r="8.4" /><path d="M12 7.6v5M12 16.2v.1" /></>,
   plus: <><path d="M12 5.5v13M5.5 12h13" /></>,
   minus: <><path d="M5.5 12h13" /></>,
 };

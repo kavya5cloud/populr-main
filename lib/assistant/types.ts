@@ -102,6 +102,9 @@ export type AssistantSetup = {
 
 export type AssistantSettings = AssistantSetup & {
   tenant: string;
+  /** The site the posts are written from and checked against, and what the business calls itself. */
+  website?: string;
+  brand?: string;
   /** Paused means nothing new is planned or published; existing plans keep their history. */
   paused: boolean;
   createdAt: number;
@@ -122,6 +125,8 @@ export type AssistantStatus = {
   nextPublishPlatform: SocialPlatform | null;
   /** How many pieces are waiting on the user. This is the only thing they must act on. */
   awaitingApproval: number;
+  /** Of those, the ones already written. They are read and answered on the wall. */
+  toRead: number;
   /** Platforms chosen that cannot publish yet, so the screen can be honest about it. */
   earlyAccessPlatforms: SocialPlatform[];
 };

@@ -302,10 +302,11 @@ export type PrePublishResult = {
  */
 export async function prePublish(
   content: PrePublishContent,
-  ctx: OptimizeContext & { scheduledTexts?: string[] },
+  /** `asWritten`: it was checked word for word, or the owner said yes to these words. Nothing rewrites it. */
+  ctx: OptimizeContext & { scheduledTexts?: string[]; asWritten?: boolean },
 ): Promise<PrePublishResult> {
   const before = validate(content, { platform: ctx.platform, scheduledTexts: ctx.scheduledTexts });
-  const optimization = await optimize(content, ctx);
+  const optimization = ctx.asWritten ? deterministicOptimize(content, ctx.platform) : await optimize(content, ctx);
   const validation = validate(optimization.optimized, { platform: ctx.platform, scheduledTexts: ctx.scheduledTexts });
 
   return {

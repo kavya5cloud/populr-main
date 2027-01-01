@@ -161,7 +161,7 @@ export default function Assistant() {
           </dl>
 
           <div className="asst-actions">
-            <a className="asst-cta" href="/studio/social">Review</a>
+            <a className="asst-cta" href={status.toRead ? "/app/live" : "/studio/social"}>Review</a>
             <button className="asst-secondary" disabled={saving} onClick={togglePause}>
               {status.paused ? "Resume marketing" : "Pause marketing"}
             </button>

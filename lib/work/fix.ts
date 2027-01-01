@@ -31,7 +31,7 @@ async function writeMeta(site: SiteRead, kind: keyof typeof FITS, brand: string,
   const r = await generateText({ prompt, preferProvider: "groq", thinkBriefly: true, json: true, maxTokens: 900, temperature: 0.4, cacheSalt: `work:meta:${kind}`, signal }).catch(() => null);
   if (!r?.ok) return null;
   let options: string[] = [];
-  try { options = (extractJson<{ options?: unknown[] }>(r.text).options ?? []).filter((o): o is string => typeof o === "string").map((o) => unfancy(o).replace(/\s+/g, " ").trim()); } catch { return null; }
+  try { options = (extractJson<{ options?: unknown[] }>(r.text).options ?? []).filter((o): o is string => typeof o === "string").map((o) => unfancy(o).replace(/\s*[—–]\s*/g, ", ").replace(/\s+/g, " ").trim()); } catch { return null; }
   const told = `${allText(site)}\n${brand}`;
   const good = options.filter((o) => o.length >= min && o.length <= max && !slopIn(o) && withoutBackstage(o, { brief: "", told }) === o);
   const best = good.find((o) => !toConfirm(faultsIn(o, "x", { site: told, brand })).length) ?? good[0];

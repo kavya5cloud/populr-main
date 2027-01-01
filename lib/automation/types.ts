@@ -1,4 +1,4 @@
-import type { SocialPlatform } from "@/lib/social/types";
+import type { Asset, SocialPlatform } from "@/lib/social/types";
 
 // Automated publishing contracts.
 //
@@ -59,6 +59,8 @@ export type Automation = {
   release: ReleaseMode;
   /** Paused automations produce no new slots but keep their history. */
   active: boolean;
+  /** Another plan took this one's place, so "resume" leaves it off. */
+  replaced?: boolean;
   createdAt: number;
   updatedAt: number;
 };
@@ -95,6 +97,11 @@ export type QueueItem = {
    * Null in every other state.
    */
   claimedAt?: number | null;
+  /**
+   * The post itself, once it's written: what the owner reads while it waits for them, and what
+   * goes out when they say yes or when a failed send is tried again. Pictures are kept as keys.
+   */
+  written?: { text: string; assets: Asset[] };
   /** How many times it has been tried again. The note can't hold this: each failure rewrites it. */
   tries?: number;
 };

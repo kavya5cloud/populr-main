@@ -1,6 +1,6 @@
 import { createAdapterRegistry } from "@/lib/social/registry";
 import { TOO_LATE_MS } from "@/lib/social/scheduler";
-import type { ConnectedAccount, SocialPlatform } from "@/lib/social/types";
+import type { Asset, ConnectedAccount, SocialPlatform } from "@/lib/social/types";
 import { materialize, setState } from "./engine";
 import { prePublish, type PrePublishResult } from "./prepublish";
 import type { Automation, QueueItem } from "./types";
@@ -101,12 +101,18 @@ export type PublishPort = {
   listAccounts(tenant: string): Promise<ConnectedAccount[]>;
   publishNow(req: {
     tenant: string; accountId: string; platform: SocialPlatform;
-    content: { text: string; assetIds: string[] }; assets: never[]; idempotencyKey: string;
+    content: { text: string; assetIds: string[] }; assets: Asset[]; idempotencyKey: string;
   }): Promise<{ id: string; state: string; error: string | null }>;
 };
 
 /** Where a slot's text comes from. Supplied by the caller so sources stay swappable. */
-export type ContentPort = (slot: QueueItem) => Promise<{ text: string; assetIds: string[] } | null>;
+export type ContentPort = (slot: QueueItem) => Promise<{
+  text: string; assetIds: string[]; assets?: Asset[];
+  /** Read against the website, so it goes out word for word. */
+  checked?: boolean;
+  /** Why the owner has to say yes first. It is kept and waits. */
+  hold?: string | null;
+} | null>;
 
 export type RunOptions = {
   now: number;
@@ -194,7 +200,15 @@ export async function runDue(
       continue;
     }
 
-    const body = await opts.content(slot).catch(() => null);
+    // Already written: the owner said yes to it, or it's being sent again after a failure.
+    const kept = slot.written;
+    const body = kept ? { text: kept.text, assetIds: kept.assets.map((a) => a.id), assets: kept.assets, checked: true, hold: null } : await opts.content(slot).catch(() => null);
+    if (body?.checked && !kept) working = working.map((q) => (q.id === slot.id ? { ...q, written: { text: body.text, assets: body.assets ?? [] } } : q));
+    if (body?.hold) {
+      working = setState(working, slot.id, "waiting_approval", body.hold).queue;
+      outcomes.push({ slotId: slot.id, ok: false, jobId: null, state: "waiting_approval", message: body.hold });
+      continue;
+    }
     const check = preflight(slot, accounts, { hasMedia: Boolean(body?.assetIds.length), now: opts.now });
 
     if (!check.ok) {
@@ -222,8 +236,8 @@ export async function runDue(
     // Every slot goes through the one pre-publish pipeline, whatever wrote it. A draft
     // and a generated post are held to the same limits, links and accessibility rules.
     const pipeline = await prePublish(
-      { text: body.text, assetIds: body.assetIds },
-      { platform: slot.platform as SocialPlatform, contextPrompt: opts.contextPrompt, scheduledTexts: opts.scheduledTexts, signal: opts.signal },
+      { text: body.text, assetIds: body.assetIds, altText: Object.fromEntries((body.assets ?? []).map((a) => [a.id, a.altText ?? ""])) },
+      { asWritten: body.checked, platform: slot.platform as SocialPlatform, contextPrompt: opts.contextPrompt, scheduledTexts: opts.scheduledTexts, signal: opts.signal },
     ).catch(() => null);
 
     if (pipeline) opts.onOptimized?.(slot.id, pipeline);
@@ -244,7 +258,7 @@ export async function runDue(
       const job = await opts.engine.publishNow({
         tenant, accountId: check.account.id, platform: slot.platform,
         content: { text: finalContent.text, assetIds: finalContent.assetIds },
-        assets: [],
+        assets: body.assets ?? [],
         // The slot id is the idempotency key: the Publishing Engine will not run the
         // same key twice, whatever happens to this process in between.
         idempotencyKey: `automation:${slot.id}`,

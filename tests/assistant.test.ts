@@ -192,7 +192,7 @@ describe("the status screen", () => {
   });
 
   it("reads the state in plain words", () => {
-    const base = { plannedThisWeek: 0, nextPublishAt: null, nextPublishPlatform: null, awaitingApproval: 0, earlyAccessPlatforms: [] };
+    const base = { plannedThisWeek: 0, nextPublishAt: null, nextPublishPlatform: null, awaitingApproval: 0, toRead: 0, earlyAccessPlatforms: [] };
     expect(headline({ ...base, configured: false, paused: false })).toBe("Not set up yet");
     expect(headline({ ...base, configured: true, paused: true })).toBe("Paused");
     expect(headline({ ...base, configured: true, paused: false })).toBe("Working");

@@ -23,7 +23,7 @@ const SITE_CHARS = 5_800;
 
 const PROFILE = `"profile":{"name":"business name","oneLiner":"what it sells and where, one plain sentence","audience":"who buys it, under 12 words","positioning":"what makes it different according to the site, 2 sentences","competitors":["3 or 4 real businesses its buyers would also consider"],"voice":"3 adjectives","description":"3 plain sentences: what they sell, who buys it, one concrete detail"}`;
 
-export function ideasPrompt(site: SiteRead, writers: Writer[], opts: { avoid?: string[]; about?: string; profile?: boolean } = {}): string {
+export function ideasPrompt(site: SiteRead, writers: Writer[], opts: { avoid?: string[]; about?: string; profile?: boolean; insist?: boolean } = {}): string {
   const avoid = opts.avoid ?? [];
   return [
     `You plan marketing for the business that owns ${site.domain}${site.pages[0].title ? ` ("${site.pages[0].title}")` : ``}. Everything you know about it is what its own site says below. If the site shows a made-up shop or a sample screen to explain a product, the business is the one selling the product, not the sample.`,
@@ -48,7 +48,7 @@ export function ideasPrompt(site: SiteRead, writers: Writer[], opts: { avoid?: s
     `- Example businesses, sample screens and demo data on the site are illustrations, not customers. Never use them.`,
     `- The business speaks as the one that makes and sells it, never as somebody who chose or tried it. Never say it improves, increases or ensures something unless the quote says exactly that.`,
     `- Plain words. No "leverage", "engage", "showcase", "highlight", "boost", "elevate".`,
-    `- If one of these places suits this business badly, give no ideas for it and put it in "skip" with an honest reason of under 15 words.`,
+    opts.insist ? `- The owner has asked for these places, so give ideas for every one of them.` : `- If one of these places suits this business badly, give no ideas for it and put it in "skip" with an honest reason of under 15 words.`,
     avoid.length ? `- They have already had these, so give different ones: ${avoid.slice(0, 16).join(" / ")}` : ``,
     ``,
     `GOOD TITLES, for a knife sharpener in Leeds. ugc: "Slice a tomato before and after the wet stone". x: "Why we sharpen at 15 degrees, not 20". linkedin: "Why we turn away serrated knives". outreach: "Email restaurant kitchens about knives going blunt mid-week", with the search "restaurants in Leeds". reddit: "How often should kitchen knives be sharpened?". articles: "Knife sharpening cost in Leeds". Write yours about this business, in that plain way.`,
@@ -127,15 +127,15 @@ export function keepReal(raw: Raw, site: SiteRead, writers: Writer[], avoid: str
 
 export type Ideas = { jobs: Job[]; skipped: Skip[]; /** As the model wrote it, for normalizeProfile. */ profile?: unknown; missing?: "busy" | "no_text" };
 
-export async function ideasFor(site: SiteRead, opts: { avoid?: string[]; about?: string; profile?: boolean; signal?: AbortSignal; salt?: string } = {}): Promise<Ideas> {
+export async function ideasFor(site: SiteRead, opts: { avoid?: string[]; about?: string; profile?: boolean; signal?: AbortSignal; salt?: string; /** One agent at work, not the whole board. */ only?: Writer[]; /** They want it there whatever we think of the place. */ insist?: boolean } = {}): Promise<Ideas> {
   const told = allText(site);
   const software = isSoftware(told);
   const skipped: Skip[] = software ? [] : [{ agent: "hn", why: "It's for people who build software. Your customers aren't there." }];
   const thin = `${told}${opts.about ?? ""}`.replace(/\s/g, "").length < 120;
   if (thin) return { jobs: [], skipped, missing: "no_text" };
-  const writers = WRITERS.filter((w) => w !== "hn" || software);
+  const writers = (opts.only ?? WRITERS).filter((w) => w !== "hn" || software);
   const r = await generateText({
-    prompt: ideasPrompt(site, writers, opts), preferProvider: "groq", thinkBriefly: true, json: true, maxTokens: opts.profile ? 2_850 : 2_450, temperature: 0.5,
+    prompt: ideasPrompt(site, writers, opts), preferProvider: "groq", thinkBriefly: true, json: true, maxTokens: opts.only ? 900 : opts.profile ? 2_850 : 2_450, temperature: 0.5,
     cacheSalt: `work:${opts.salt ?? ""}`, signal: opts.signal,
   }).catch(() => null);
   if (!r?.ok) return { jobs: [], skipped, missing: "busy" };

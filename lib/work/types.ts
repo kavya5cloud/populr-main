@@ -6,12 +6,12 @@
 // job here now comes from one of two places: something measured on the site, or an idea tied
 // to a line quoted from it, and the server checks that the line is really there.
 
-export const WORK_AGENTS = ["seo", "geo", "ugc", "x", "linkedin", "outreach", "reddit", "articles", "hn"] as const;
+export const WORK_AGENTS = ["seo", "geo", "ugc", "x", "linkedin", "outreach", "reddit", "articles", "hn", "instagram", "facebook"] as const;
 export type WorkAgent = (typeof WORK_AGENTS)[number];
 
-/** The agents that write something from an idea. The other two fix what was measured. */
+/** The agents on the board that write something from an idea. Two fix what was measured, and the two below are on the wall. */
 export const WRITERS = ["ugc", "x", "linkedin", "outreach", "reddit", "articles", "hn"] as const satisfies readonly WorkAgent[];
-export type Writer = (typeof WRITERS)[number];
+export type Writer = (typeof WRITERS)[number] | "instagram" | "facebook";
 
 export type Job = {
   id: string;

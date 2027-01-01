@@ -1,7 +1,8 @@
 import { composeWithAi } from "@/lib/content/ai";
 import { socialEngine } from "@/lib/social/shared";
 import { ugcRepo } from "@/lib/ugc/shared";
-import type { SocialPlatform } from "@/lib/social/types";
+import type { Asset, SocialPlatform } from "@/lib/social/types";
+import { canWriteFor, writeChecked } from "./checked";
 import type { ContentSource, QueueItem } from "./types";
 import { db } from "@/lib/db";
 import { getWorkspaceLanguage } from "@/lib/i18n/languages";
@@ -28,6 +29,11 @@ export type ResolvedContent = {
   confidence: number | null;
   /** Set when the resolver persisted a draft, so the slot can be traced back to it. */
   draftId?: string;
+  assets?: Asset[];
+  /** Read against the website. What was checked is what goes out, so nothing rewrites it after this. */
+  checked?: boolean;
+  /** Why the owner has to see it first. */
+  hold?: string | null;
 };
 
 export type ResolveDeps = {
@@ -44,6 +50,8 @@ export type ResolveDeps = {
    * slow call took the whole pass down with it.
    */
   signal?: AbortSignal;
+  /** The owner's website, when there is one. Posts are then written from it and checked against it. */
+  site?: { website: string; brand?: string; recent: string[] };
 };
 
 /** The oldest draft that can go to this platform. Drafts are consumed oldest-first. */
@@ -195,5 +203,9 @@ export async function resolveContent(slot: QueueItem, deps: ResolveDeps): Promis
   })().catch(() => null);
 
   if (direct) return direct;
-  return fromAiQueue(slot, deps);
+  if (!deps.site || !canWriteFor(slot.platform)) return fromAiQueue(slot, deps);
+  const made = await writeChecked(slot, { ...deps.site, language: await getWorkspaceLanguage(db(), slot.tenant), signal: deps.signal });
+  // Kept as a draft too: the drafts are how the next post knows what has been said.
+  if (made) await socialEngine().createDraft(slot.tenant, `Automated · ${slot.platform} · ${new Date(slot.at).toISOString().slice(0, 10)}`, [slot.platform], { text: made.text, assetIds: made.assetIds }).catch(() => undefined);
+  return made;
 }

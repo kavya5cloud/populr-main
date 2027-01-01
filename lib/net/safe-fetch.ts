@@ -48,18 +48,22 @@ export function isPrivateAddress(ip: string): boolean {
   );
 }
 
+/** The address a public host answers at. Throws when any of its addresses is private. */
+export async function publicAddress(hostname: string): Promise<string> {
+  const host = hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".internal")) throw new UnsafeUrlError("private host");
+  const addrs = isIP(host) ? [host] : (await lookup(host, { all: true })).map((r) => r.address);
+  if (!addrs.length || addrs.some(isPrivateAddress)) throw new UnsafeUrlError("resolves to a private address");
+  return addrs.find((a) => isIP(a) === 4) ?? addrs[0];
+}
+
 async function assertPublic(raw: string): Promise<URL> {
   let u: URL;
   try { u = new URL(raw); } catch { throw new UnsafeUrlError("not a valid URL"); }
   if (u.protocol !== "http:" && u.protocol !== "https:") throw new UnsafeUrlError(`${u.protocol} is not allowed`);
   if (u.username || u.password) throw new UnsafeUrlError("credentials in a URL are not allowed");
 
-  const host = u.hostname.replace(/^\[|\]$/g, "");
-  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".internal")) {
-    throw new UnsafeUrlError("private host");
-  }
-  const addrs = isIP(host) ? [host] : (await lookup(host, { all: true })).map((r) => r.address);
-  if (!addrs.length || addrs.some(isPrivateAddress)) throw new UnsafeUrlError("resolves to a private address");
+  await publicAddress(u.hostname);
   return u;
 }
 
