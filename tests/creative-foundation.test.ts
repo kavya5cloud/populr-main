@@ -79,7 +79,8 @@ describe("content rules", () => {
   it("accepts only the media types the engine actually stores", () => {
     expect(checkContent("video/mp4", 1000).ok).toBe(true);
     expect(checkContent("video/mp4; codecs=avc1", 1000).ok).toBe(true);
-    for (const bad of ["text/html", "application/json", "image/png", "video/quicktime", ""]) {
+    for (const picture of ["image/png", "image/jpeg"]) { expect(checkContent(picture, 1000).ok).toBe(true); expect(checkContent(picture, 9 * 1024 * 1024)).toMatchObject({ ok: false, reason: "too_large" }); }
+    for (const bad of ["text/html", "application/json", "image/svg+xml", "video/quicktime", ""]) {
       const r = checkContent(bad, 1000);
       expect(r.ok, bad).toBe(false);
       if (!r.ok) expect(r.reason).toContain("unsupported_media_type");

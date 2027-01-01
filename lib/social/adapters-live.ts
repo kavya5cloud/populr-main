@@ -5,6 +5,8 @@ import type {
   SocialAdapter, SocialPlatform,
 } from "./types";
 import { appCredential } from "./app-credentials";
+import { LINKEDIN_VERSION } from "./linkedin-pages";
+import { loadPicture, type LoadPicture } from "./pictures";
 
 // Live adapters for LinkedIn and X.
 //
@@ -19,8 +21,6 @@ import { appCredential } from "./app-credentials";
 // Text limits are NOT re-checked here beyond the shared constraint check — the composer and
 // pre-publish pipeline already fit text to the platform, and duplicating the rule in two
 // places is how the two drift apart.
-
-const LINKEDIN_VERSION = "202401";
 
 /** Shared constraint validation. Adapter owns platform rules; this is the same check the
  *  reference adapter runs, so behaviour does not change when a platform goes live. */
@@ -50,21 +50,46 @@ const noAnswer = (r: HttpResult) => r.status === 0 && !!r.error?.startsWith("no 
 // ---------------------------------------------------------------- LinkedIn
 
 /**
- * LinkedIn member posts via the Posts API.
+ * Words as LinkedIn wants them. Its post text is a small markup language, and a bracket, an @ or
+ * an underscore sent as it is gets read as part of that. A plain #word stays, so it's a hashtag.
+ */
+export const littleText = (text: string): string =>
+  text.replace(/[\\|{}@[\]()<>#*_~]/g, (c, i: number) => (c === "#" && /(?:^|\s)$/.test(text.slice(0, i)) && /^[\p{L}\p{N}]/u.test(text.slice(i + 1)) ? c : `\\${c}`));
+
+/** The access token goes with the picture, so the picture only goes to LinkedIn. */
+const isLinkedIn = (url: string) => { try { const u = new URL(url); return u.protocol === "https:" && /(?:^|\.)linkedin\.com$/.test(u.hostname); } catch { return false; } };
+
+/**
+ * LinkedIn posts via the Posts API, with words and one picture.
  *
- * Media is deliberately not supported yet: images require a separate registerUpload →
- * binary PUT → attach dance, and a half-built version that silently drops the image is
- * worse than one that says it cannot. Text and link posts work.
+ * A picture goes up first and the post names it. If the picture doesn't make it, nothing is
+ * posted: a post that quietly lost its picture can't be taken back. Several pictures and video
+ * each need a different kind of post, so they are refused.
  */
 export class LinkedInAdapter implements SocialAdapter {
   readonly platform: SocialPlatform = "linkedin";
-  constructor(private now: () => number = Date.now) {}
+  constructor(private now: () => number = Date.now, private load: LoadPicture = loadPicture) {}
 
   constraints(): PlatformConstraints {
-    // Media is not implemented, so advertise zero assets rather than LinkedIn's real 9.
-    // The scheduler validates against this, which stops a post with an image from being
-    // queued and failing at the last moment.
-    return { platform: this.platform, ...CONSTRAINTS.linkedin, maxAssets: 0, allowsVideo: false };
+    // What this can send, not LinkedIn's real 9. The scheduler validates against it, which stops
+    // a post with five pictures from being queued and failing at the last moment.
+    return { platform: this.platform, ...CONSTRAINTS.linkedin, maxAssets: 1, allowsVideo: false };
+  }
+
+  /** Puts the picture on LinkedIn. Nothing has been posted yet, so any failure here is safe to try again. */
+  private async upload(req: PublishRequest, owner: string, token: OAuthToken): Promise<{ id: string } | { error: string; again: boolean }> {
+    const picture = await this.load(req.tenant, req.assets[0]).catch(() => null);
+    if (!picture) return { error: "the picture for this post is missing, so nothing was posted", again: false };
+    const start = await request("https://api.linkedin.com/rest/images?action=initializeUpload", {
+      method: "POST", headers: this.headers(token), body: JSON.stringify({ initializeUploadRequest: { owner } }),
+    });
+    if (!start.ok) return { error: `LinkedIn didn't take the picture: ${describeError(start)}`, again: isRetryable(start.status) };
+    const { uploadUrl, image } = ((start.body as { value?: { uploadUrl?: unknown; image?: unknown } } | null)?.value ?? {});
+    if (typeof uploadUrl !== "string" || typeof image !== "string" || !isLinkedIn(uploadUrl)) return { error: "LinkedIn gave nowhere to put the picture", again: true };
+    const sent = await request(uploadUrl, {
+      method: "PUT", headers: { Authorization: `Bearer ${token.accessToken}`, "Content-Type": picture.mime }, body: new Blob([picture.bytes as BlobPart]), timeoutMs: 30_000,
+    });
+    return sent.ok ? { id: image } : { error: `LinkedIn didn't take the picture: ${describeError(sent)}`, again: isRetryable(sent.status) };
   }
 
   private headers(token: OAuthToken): Record<string, string> {
@@ -78,7 +103,8 @@ export class LinkedInAdapter implements SocialAdapter {
 
   async publish(req: PublishRequest, token: OAuthToken): Promise<PublishResult> {
     const at = this.now();
-    const err = checkConstraints(this.platform, req);
+    const err = checkConstraints(this.platform, req)
+      ?? (req.assets.length > 1 ? "Populr can put one picture on a LinkedIn post" : req.assets.some((a) => a.kind !== "image") ? "only a picture can go on a LinkedIn post" : null);
     if (err) return failure(this.platform, at, err, false);
     if (!token.externalId) return failure(this.platform, at, "account is missing its LinkedIn member id — reconnect", false);
 
@@ -89,13 +115,17 @@ export class LinkedInAdapter implements SocialAdapter {
       ? `urn:li:organization:${token.organizationId}`
       : `urn:li:person:${token.externalId}`;
 
+    const picture = req.assets.length ? await this.upload(req, author, token) : null;
+    if (picture && "error" in picture) return failure(this.platform, at, picture.error, picture.again);
+
     const body = {
       author,
-      commentary: req.content.text,
+      commentary: littleText(req.content.text),
       visibility: "PUBLIC",
       distribution: { feedDistribution: "MAIN_FEED", targetEntities: [], thirdPartyDistributionChannels: [] },
       lifecycleState: "PUBLISHED",
       isReshareDisabledByAuthor: false,
+      ...(picture ? { content: { media: { id: picture.id, altText: (req.assets[0].altText ?? "").slice(0, 300) } } } : {}),
     };
 
     const res = await request("https://api.linkedin.com/rest/posts", {

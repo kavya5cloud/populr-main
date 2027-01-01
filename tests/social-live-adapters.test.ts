@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LinkedInAdapter, XAdapter, createLiveAdapters } from "@/lib/social/adapters-live";
+import { LinkedInAdapter, XAdapter, createLiveAdapters, littleText } from "@/lib/social/adapters-live";
+import { LINKEDIN_VERSION } from "@/lib/social/linkedin-pages";
 import { describeError, isRetryable, redact } from "@/lib/social/http";
 import { appCredential, isLive, redirectUri } from "@/lib/social/app-credentials";
 import { buildAuthUrl, createPkce, liveScopes, supportsLiveOAuth } from "@/lib/social/oauth-live";
@@ -113,9 +114,9 @@ describe("LinkedIn adapter", () => {
     expect(await new LinkedInAdapter().delete("urn:li:share:1", token)).toEqual({ ok: true });
   });
 
-  it("advertises no media, because media is not implemented", () => {
+  it("offers one picture and no video, which is what it can send", () => {
     const c = new LinkedInAdapter().constraints();
-    expect(c.maxAssets).toBe(0);
+    expect(c.maxAssets).toBe(1);
     expect(c.allowsVideo).toBe(false);
     expect(c.maxText).toBe(3000);
   });
@@ -236,7 +237,7 @@ describe("registry swap", () => {
     vi.unstubAllEnvs();
   });
 
-  it("reports the real LinkedIn limit through the live adapter, with media switched off", async () => {
+  it("reports the real LinkedIn limit through the live adapter, with the one picture it can send", async () => {
     vi.stubEnv("LINKEDIN_CLIENT_ID", "id");
     vi.stubEnv("LINKEDIN_CLIENT_SECRET", "secret");
 
@@ -244,9 +245,50 @@ describe("registry swap", () => {
     const c = createAdapterRegistry(() => 1).get("linkedin")!.constraints();
 
     expect(c.maxText).toBe(3000);
-    expect(c.maxAssets).toBe(0);   // reference says 9; live says 0 until upload is built
+    expect(c.maxAssets).toBe(1);   // reference says 9; live says what it can really send
 
     vi.unstubAllEnvs();
+  });
+});
+
+describe("a picture on a LinkedIn post", () => {
+  const asset = { id: "a", kind: "image" as const, uri: "creative/x", mime: "image/png", altText: "Nine days" };
+  const withPicture = { ...req("Nine days."), assets: [asset] };
+  const bytes = { bytes: new Uint8Array([1, 2, 3]), mime: "image/png" };
+  const start = { status: 200, body: { value: { uploadUrl: "https://www.linkedin.com/dms-uploads/1", image: "urn:li:image:9" } } };
+  const adapter = (load = async () => bytes as typeof bytes | null) => new LinkedInAdapter(() => 1, load);
+
+  it("goes up first, and the post names it", async () => {
+    const calls: { url: string; init?: RequestInit }[] = [];
+    stubFetch((url, init) => { calls.push({ url, init }); return url.includes("initializeUpload") ? start : url.includes("dms-uploads") ? { status: 201, body: "" } : { status: 201, body: "", headers: { "x-restli-id": "urn:li:share:7" } }; });
+    expect(await adapter().publish(withPicture, { ...token, organizationId: "55" })).toMatchObject({ ok: true, externalId: "urn:li:share:7" });
+    expect(calls.map((c) => c.init?.method)).toEqual(["POST", "PUT", "POST"]);
+    expect(JSON.parse(String(calls[0].init?.body)).initializeUploadRequest.owner, "the Page owns it when the Page posts").toBe("urn:li:organization:55");
+    expect(JSON.parse(String(calls[2].init?.body)).content).toEqual({ media: { id: "urn:li:image:9", altText: "Nine days" } });
+  });
+  it("posts nothing when the picture doesn't make it", async () => {
+    for (const [load, answer] of [[async () => null, start], [async () => bytes, { status: 403, body: { message: "no" } }], [async () => bytes, { status: 200, body: { value: { uploadUrl: "https://evil.example/take", image: "urn:li:image:9" } } }]] as const) {
+      const spy = stubFetch(() => answer);
+      expect((await adapter(load).publish(withPicture, token)).ok).toBe(false);
+      expect(spy.mock.calls.map((c) => String(c[0])).filter((u) => u.endsWith("/rest/posts") || u.includes("evil"))).toEqual([]);
+      vi.restoreAllMocks();
+    }
+  });
+  it("refuses two pictures or a video rather than dropping one", async () => {
+    const spy = stubFetch(() => start);
+    expect((await adapter().publish({ ...withPicture, assets: [asset, { ...asset, id: "b" }] }, token)).error).toMatch(/one picture/);
+    expect((await adapter().publish({ ...withPicture, assets: [{ ...asset, kind: "video" }] }, token)).ok).toBe(false);
+    expect(spy).not.toHaveBeenCalled();
+  });
+  it("sends words LinkedIn won't read as markup", () => {
+    expect(littleText("Ask us (free) @ shop_one [now] #1 * ~")).toBe("Ask us \\(free\\) \\@ shop\\_one \\[now\\] #1 \\* \\~");
+    expect(littleText("It costs $15 a month. Done by 9:30, 50% off.")).toBe("It costs $15 a month. Done by 9:30, 50% off.");
+    expect(littleText("#weddings C#")).toBe("#weddings C\\#");
+  });
+  it("names a version LinkedIn still answers", () => {
+    // LinkedIn keeps each one for at least a year. This fails two months before ours can go.
+    const [y, m] = [Number(LINKEDIN_VERSION.slice(0, 4)), Number(LINKEDIN_VERSION.slice(4))];
+    expect(Date.now(), "move LINKEDIN_VERSION in lib/social/linkedin-pages.ts to the newest one").toBeLessThan(Date.UTC(y, m - 1 + 10, 1));
   });
 });
 

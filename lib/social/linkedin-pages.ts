@@ -19,10 +19,18 @@ export type LinkedInPage = {
 
 const API = "https://api.linkedin.com/rest";
 
+/**
+ * The month of LinkedIn's API this is written against. LinkedIn turns each one off about a year
+ * later and then refuses every call that names it. This said 202401 until January 2027, long
+ * after that version had gone. 202611 is good until 16 November 2027.
+ * https://learn.microsoft.com/linkedin/marketing/integrations/migrations
+ */
+export const LINKEDIN_VERSION = "202611";
+
 function headers(accessToken: string): Record<string, string> {
   return {
     Authorization: `Bearer ${accessToken}`,
-    "LinkedIn-Version": "202401",
+    "LinkedIn-Version": LINKEDIN_VERSION,
     "X-Restli-Protocol-Version": "2.0.0",
   };
 }

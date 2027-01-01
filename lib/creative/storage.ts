@@ -65,6 +65,10 @@ export function assetKey(workspaceKey: string, jobId: string, ext: string): stri
   return `creative/${ws}/${job}/${randomUUID()}.${clean}`;
 }
 
+/** Whether a key is one of this workspace's. For a key that came back from a browser. */
+export const ownsKey = (workspaceKey: string, key: string): boolean =>
+  isValidKey(key) && key.split("/")[1] === createHash("sha256").update(workspaceKey).digest("hex").slice(0, 16);
+
 const KEY_RE = /^creative\/[0-9a-f]{16}\/[0-9a-f]{12}\/[0-9a-f-]{36}\.[a-z0-9]{1,8}$/;
 
 /**
@@ -86,14 +90,19 @@ export function isValidKey(key: string): boolean {
 export type ContentRejection = { ok: false; reason: string };
 export type ContentAcceptance = { ok: true };
 
+/** Pictures for posts. Kept apart from CREATIVE_LIMITS, which says what a video maker may hand back. */
+export const PICTURE_MIMES = ["image/png", "image/jpeg"] as const;
+export const PICTURE_MAX_BYTES = 8 * 1024 * 1024;
+
 /** Enforced before an upload starts, so a wrong or oversized file never reaches storage. */
 export function checkContent(contentType: string, bytes: number): ContentAcceptance | ContentRejection {
   const mime = contentType.split(";")[0].trim().toLowerCase();
-  if (!(CREATIVE_LIMITS.allowedMimes as readonly string[]).includes(mime)) {
+  const picture = (PICTURE_MIMES as readonly string[]).includes(mime);
+  if (!picture && !(CREATIVE_LIMITS.allowedMimes as readonly string[]).includes(mime)) {
     return { ok: false, reason: `unsupported_media_type:${mime || "unknown"}` };
   }
   if (!Number.isFinite(bytes) || bytes <= 0) return { ok: false, reason: "empty_body" };
-  if (bytes > CREATIVE_LIMITS.maxAssetBytes) return { ok: false, reason: "too_large" };
+  if (bytes > (picture ? PICTURE_MAX_BYTES : CREATIVE_LIMITS.maxAssetBytes)) return { ok: false, reason: "too_large" };
   return { ok: true };
 }
 
