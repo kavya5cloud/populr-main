@@ -5,6 +5,7 @@ import { createSession } from "@/lib/auth";
 import { baseUrl } from "@/lib/base-url";
 import { safeNext, signedInUrl } from "@/lib/auth-next";
 import { SOURCE_COOKIE } from "@/lib/growth/attribution";
+import { noteJoined } from "@/lib/growth/people";
 import { recordGrowth } from "@/lib/growth/store";
 
 export const runtime = "nodejs";
@@ -53,7 +54,7 @@ export async function GET(req: NextRequest) {
       userId = crypto.randomUUID();
       // OAuth users have no usable password hash; password login simply won't match.
       await sql`INSERT INTO users (id, email, password_hash) VALUES (${userId}, ${email}, ${"oauth:google"})`;
-      const count = () => recordGrowth("signup", req.cookies.get(SOURCE_COOKIE)?.value);
+      const cookie = req.cookies.get(SOURCE_COOKIE)?.value, id = userId, count = () => Promise.all([recordGrowth("signup", cookie), noteJoined(id, cookie)]);
       try { after(count); } catch { void count(); } // after() needs a request scope; tests have none
     }
     await createSession(userId, email);

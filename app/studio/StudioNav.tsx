@@ -29,6 +29,11 @@ const DAY: Item[] = [
     icon: svg(<><path d="M4 11l8-6 8 6" /><path d="M6 10v9h12v-9" /></>),
   },
   {
+    // Outside the studio: the agents get the whole screen.
+    href: "/app/live", label: "Watch them work",
+    icon: svg(<><rect x="3.5" y="4" width="7" height="7" rx="1.8" /><rect x="13.5" y="4" width="7" height="7" rx="1.8" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.8" /><path d="M14 14l7 2.6-3 1.2-1.3 3z" /></>),
+  },
+  {
     href: "/studio/learning", label: "Results",
     icon: svg(<><path d="M4 19V5M4 19h16" /><path d="M8 16l4-6 3 3 5-7" /></>),
     // Opportunities and performance are both "how is it going", so they live together.

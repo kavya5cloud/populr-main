@@ -54,6 +54,9 @@ const nextConfig: NextConfig = {
       // here needs to know.
       // People type it. Prices are on the home page, so this isn't permanent: it may be a page one day.
       { source: "/pricing", destination: "/#pricing", permanent: false },
+      // People type these too, and every one of them was a page that isn't there.
+      ...["/login", "/signin", "/sign-in"].map((source) => ({ source, destination: "/app?signin=1", permanent: false })),
+      ...["/signup", "/sign-up", "/register"].map((source) => ({ source, destination: "/app?signup=1", permanent: false })),
       { source: "/compare/okara", destination: "/compare", permanent: true },
       { source: "/privacy-policy", destination: "/privacy", permanent: true },
       { source: "/terms-of-service", destination: "/terms", permanent: true },

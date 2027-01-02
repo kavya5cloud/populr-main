@@ -2676,6 +2676,8 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
 
 /* Planning, always reachable from the dashboard. Quiet once marketing is running: it is a
    way back, not a call to action, and a loud button here would imply something is wrong. */
+.home-watch{display:inline-flex;align-items:center;gap:8px;min-height:40px;margin-top:16px;padding:8px 16px;border-radius:9px;background:var(--fg);color:#fff;font-size:14px;text-decoration:none}
+.home-watch:hover{background:#33352f}
 .home-plan{display:flex;flex-wrap:wrap;align-items:center;gap:18px;margin-top:18px}
 .home-plan-link{font-size:12.5px;color:var(--dim);text-decoration:none;
   border-bottom:1px solid var(--line);padding-bottom:2px;transition:color .15s,border-color .15s}
@@ -3964,6 +3966,18 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
 .appui .gr-of{color:var(--dim);font-size:13px}
 .appui .gr-bar{height:10px;border-radius:100px;background:var(--panel2);overflow:hidden}
 .appui .gr-bar i{display:block;height:100%;min-width:4px;border-radius:inherit;background:var(--green-ink)}
+.appui .pp-today{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:16px 20px;margin:14px 0 0}
+.appui .pp-today>div{display:flex;flex-direction:column}
+.appui .pp-today dt{order:2;font-size:14px}.appui .pp-today dd{margin:0;order:3;font-size:12.5px;color:var(--dim)}
+.appui .pp-today dt+dd{order:1;font-size:34px;line-height:1.15;letter-spacing:-.02em;color:var(--fg);font-variant-numeric:tabular-nums}
+.appui .pp-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.appui .pp-head input{min-height:40px;width:min(260px,100%);padding:0 12px;border:1px solid var(--line);border-radius:9px;background:#fff;font:inherit;font-size:16px}
+.appui .pp-list{list-style:none;margin:10px 0 0;padding:0}
+.appui .pp-list li{padding:14px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.5;color:var(--dim);overflow-wrap:anywhere}
+.appui .pp-list a{color:inherit;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
+.appui .pp-who{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.appui .pp-who b{font-size:16px;font-weight:500;color:var(--fg)}
+.appui .pp-who i{font-style:normal;font-size:12px;padding:1px 9px;border-radius:99px;background:#edeee7;color:var(--fg)}.appui .pp-who i[data-on]{background:#e0f0e6;color:#1f5138}
+.appui .pp-more{min-height:40px;margin-top:8px;padding:0;border:0;background:none;color:var(--dim);font:inherit;font-size:14px;text-decoration:underline;text-underline-offset:3px}
 .appui .gr-days{list-style:none;margin:0;padding:0;display:flex;align-items:flex-end;gap:3px;height:120px;overflow-x:auto}
 .appui .gr-days li{flex:1 0 14px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
 .appui .gr-days i{display:block;width:100%;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--green-ink) 70%,var(--bg))}

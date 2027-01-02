@@ -5,6 +5,7 @@ import { rateLimit, requestKey } from "@/lib/throttle";
 import { normalizeCode } from "@/lib/referrals";
 import { creditReferral } from "@/lib/referrals-store";
 import { SOURCE_COOKIE } from "@/lib/growth/attribution";
+import { noteJoined } from "@/lib/growth/people";
 import { recordGrowth } from "@/lib/growth/store";
 
 export const runtime = "nodejs";
@@ -47,8 +48,8 @@ export async function POST(req: NextRequest) {
     // deliberately unable to fail the request: a lost referral credit is an annoyance, a
     // lost signup is not recoverable.
     if (ref) await creditReferral(ref, id).catch(() => ({ credited: false }));
-    // Which channel brought this signup — a count per channel, nothing about the person.
-    const count = () => recordGrowth("signup", req.cookies.get(SOURCE_COOKIE)?.value);
+    // Which channel brought this signup: one more for the channel, and a note beside the account.
+    const cookie = req.cookies.get(SOURCE_COOKIE)?.value, count = () => Promise.all([recordGrowth("signup", cookie), noteJoined(id, cookie)]);
     try { after(count); } catch { void count(); } // after() needs a request scope; tests have none
 
     await createSession(id, email);

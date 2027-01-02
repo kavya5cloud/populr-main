@@ -1,5 +1,6 @@
 import { AGENTS } from "@/app/app/_lib/catalog";
 import type { App } from "@/lib/live/types";
+import { FROM_OWNER } from "@/lib/work/types";
 
 // How each window looks: its name, its colour, and where the owner takes the piece when Populr
 // can't post it for them.
@@ -21,6 +22,8 @@ export const LOOKS: Record<App, Look> = {
   blog: { name: "Blog", does: "Plans a page that answers what buyers ask.", agent: "Blog agent", colour: "#5c4aa8", mark: ours("articles"), address: "A page for your website", limit: 20_000 },
 };
 
-export const nice = (u: string) => u.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+/** No website: the agents work from what the owner wrote. */
+export const told = (u: string) => u === FROM_OWNER;
+export const nice = (u: string) => told(u) ? "What you told us" : u.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 /** "Offer on all orders | T&Cs apply" is a banner. Only its first part is worth reading out. */
 export const spoken = (q: string) => q.split(" | ")[0];

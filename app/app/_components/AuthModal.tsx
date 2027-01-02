@@ -5,6 +5,9 @@ import { clearReferral, readReferral } from "@/lib/referral-client";
 import { TRIAL_DAYS } from "@/lib/billing/plans";
 import Icon from "@/app/components/Icon";
 
+/** The browser inside Facebook, Instagram and the like. Google says it can turn sign-ins away there. */
+const INSIDE_AN_APP = /FBAN|FBAV|FB_IAB|Instagram|LinkedInApp|Snapchat|musical_ly|BytedanceWebview|; wv\)/i;
+
 /* ---------- auth modal ---------- */
 export const AUTH_ERR: Record<string, string> = {
   email_taken: "That email is already registered — try signing in.",
@@ -31,6 +34,10 @@ export function AuthModal({ onClose, next, start = "login", carries }: { onClose
   useEffect(() => {
     fetch("/api/auth/providers").then((r) => r.json()).then(setProviders).catch(() => {});
   }, []);
+  // Decided after the page is up, because the server can't know. Email goes first there, because
+  // it works in every one of them, and the other buttons follow it.
+  const [inApp, setInApp] = useState(false);
+  useEffect(() => { setInApp(INSIDE_AN_APP.test(navigator.userAgent)); }, []);
   const anySocial = providers.google || providers.facebook || providers.x;
 
   async function submit() {
@@ -73,41 +80,45 @@ export function AuthModal({ onClose, next, start = "login", carries }: { onClose
     }
   }
 
+  const others = anySocial && (
+      <div className="social">
+        {inApp && <div className="social-or"><span>or</span></div>}
+        {providers.google && (
+          <a className="social-btn" href={`/api/auth/google${ret}`}>
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.56c2.08-1.92 3.28-4.74 3.28-8.09z" /><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.56-2.76c-.98.66-2.23 1.06-3.72 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z" /><path fill="#FBBC05" d="M5.84 14.11a6.6 6.6 0 0 1 0-4.22V7.05H2.18a11 11 0 0 0 0 9.9l3.66-2.84z" /><path fill="#EA4335" d="M12 4.75c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.5 14.97.5 12 .5A11 11 0 0 0 2.18 7.05l3.66 2.84C6.71 6.68 9.14 4.75 12 4.75z" /></svg>
+            Continue with Google
+          </a>
+        )}
+        {providers.facebook && (
+          <a className="social-btn" href={`/api/auth/facebook${ret}`}>
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="#1877F2" aria-hidden="true"><path d="M24 12a12 12 0 1 0-13.88 11.85v-8.38H7.08V12h3.04V9.36c0-3 1.79-4.67 4.53-4.67 1.31 0 2.68.24 2.68.24v2.95h-1.51c-1.49 0-1.95.92-1.95 1.87V12h3.32l-.53 3.47h-2.79v8.38A12 12 0 0 0 24 12z" /></svg>
+            Continue with Facebook
+          </a>
+        )}
+        {providers.x && (
+          <a className="social-btn" href={`/api/auth/x${ret}`}>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M17.2 3h3l-6.6 7.6L21.5 21h-6.1l-4.8-6.2L5.1 21h-3l7.1-8.1L2.5 3h6.2l4.3 5.7L17.2 3z" /></svg>
+            Continue with X
+          </a>
+        )}
+        {!inApp && <div className="social-or"><span>or</span></div>}
+      </div>
+  );
+
   return (
     <div className="authwrap" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="authcard">
         <button className="xclose" aria-label="Close" onClick={onClose}><Icon name="close" size={15} /></button>
         <h3>{mode === "signup" ? "Create a free account" : "Welcome back"}</h3>
-        <div className="authsub">{mode === "signup" ? `Free for ${TRIAL_DAYS} days, no card.${carries ? " Your plan and what you've written come with you." : ""}` : "Log in to your Populr workspace."}</div>
-        {anySocial && (
-          <div className="social">
-            {providers.google && (
-              <a className="social-btn" href={`/api/auth/google${ret}`}>
-                <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.56c2.08-1.92 3.28-4.74 3.28-8.09z" /><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.56-2.76c-.98.66-2.23 1.06-3.72 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z" /><path fill="#FBBC05" d="M5.84 14.11a6.6 6.6 0 0 1 0-4.22V7.05H2.18a11 11 0 0 0 0 9.9l3.66-2.84z" /><path fill="#EA4335" d="M12 4.75c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.5 14.97.5 12 .5A11 11 0 0 0 2.18 7.05l3.66 2.84C6.71 6.68 9.14 4.75 12 4.75z" /></svg>
-                Continue with Google
-              </a>
-            )}
-            {providers.facebook && (
-              <a className="social-btn" href={`/api/auth/facebook${ret}`}>
-                <svg viewBox="0 0 24 24" width="17" height="17" fill="#1877F2" aria-hidden="true"><path d="M24 12a12 12 0 1 0-13.88 11.85v-8.38H7.08V12h3.04V9.36c0-3 1.79-4.67 4.53-4.67 1.31 0 2.68.24 2.68.24v2.95h-1.51c-1.49 0-1.95.92-1.95 1.87V12h3.32l-.53 3.47h-2.79v8.38A12 12 0 0 0 24 12z" /></svg>
-                Continue with Facebook
-              </a>
-            )}
-            {providers.x && (
-              <a className="social-btn" href={`/api/auth/x${ret}`}>
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M17.2 3h3l-6.6 7.6L21.5 21h-6.1l-4.8-6.2L5.1 21h-3l7.1-8.1L2.5 3h6.2l4.3 5.7L17.2 3z" /></svg>
-                Continue with X
-              </a>
-            )}
-            <div className="social-or"><span>or</span></div>
-          </div>
-        )}
+        <div className="authsub">{mode === "signup" ? `Free for ${TRIAL_DAYS} days, no card.${carries ? " Your plan and what you've written come with you." : next === "/app/live" ? " What the agents wrote goes into your drafts." : ""}` : "Log in to your Populr workspace."}</div>
+        {!inApp && others}
         <label>Email</label>
         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} placeholder="you@company.com" autoComplete="email" />
         <label>Password</label>
         <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} placeholder={mode === "signup" ? "at least 8 characters" : "••••••••"} autoComplete={mode === "signup" ? "new-password" : "current-password"} />
         {err && <div className="autherr">{err}</div>}
         <button className="submit" onClick={submit} disabled={busy}>{busy ? "…" : mode === "signup" ? "Create account" : "Log in"}</button>
+        {inApp && others}
         <div className="toggle">
           {mode === "signup" ? "Already have an account? " : "New here? "}
           <button onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setErr(""); }}>

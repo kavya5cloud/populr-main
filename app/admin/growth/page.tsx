@@ -70,7 +70,7 @@ export default function Growth() {
           <div>
             <p className="mu-eyebrow">Admin</p>
             <h1>Growth</h1>
-            <p className="mu-sub">Accounts toward the goal, and the channels that bring them. Channel counts only — nothing about anyone.</p>
+            <p className="mu-sub">Accounts toward the goal, and the channels that bring them. <a href="/admin/people">See the people</a></p>
           </div>
           <div className="mu-range" role="group" aria-label="Window">
             {[7, 30, 90].map((d) => (

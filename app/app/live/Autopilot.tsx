@@ -3,12 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { describeWhen } from "@/lib/assistant/status";
 import { APPS, postsItself, type App } from "@/lib/live/types";
+import { TRIAL_DAYS } from "@/lib/billing/plans";
 import { workspaceId } from "@/lib/store";
-import { LOOKS, nice } from "./apps";
+import { LOOKS, nice, told } from "./apps";
 import { clean, type Piece, type Ready, type Sent } from "./feed";
 
 // The one button: send today's pieces now, and write and post one every day after this. It says
 // exactly what will happen, and as whom, before anything does.
+
+const BACK = encodeURIComponent("/app/live");
+/** Signing up, and coming back here to what was made. */
+export const JOIN = `/app?signup=1&next=${BACK}`;
 
 export type Account = { id: string; platform: App; handle: string };
 type Held = { id: string; platform: string; at: number; why: string | null; text: string; picture: string | null };
@@ -66,18 +71,19 @@ export default function Autopilot({ pieces, working, made, site, brand, pilot, l
   const plan = pilot?.plan, on = !!plan?.on, everyDay = on && plan!.cadence === "daily" && !plan!.reviewsAll;
   // Already running just like this, so there is nothing to start again.
   const from = plan?.website ? nice(plan.website) : "", same = everyDay && from === nice(site) && !!pilot?.accounts.every((a) => plan!.platforms.includes(a.platform));
-  const back = encodeURIComponent("/app/live");
+  // Daily posts are written from a website. Without one, there is only today.
+  const own = told(site), visitor = !!pilot && !pilot.signedIn;
 
   const yes = async () => {
     setNote("");
     const posted: App[] = [];
     for (const [app] of going) { setBusy(`Posting to ${LOOKS[app].name}…`); if ((await send(app)).ok) posted.push(app); }
-    if (!same) setBusy("Turning on daily posts…");
-    const r = same ? { ok: true, hint: "" } : await ask({ op: "on", url: site, brand, posted });
+    if (!same && !own) setBusy("Turning on daily posts…");
+    const r = same || own ? { ok: true, hint: "" } : await ask({ op: "on", url: site, brand, posted });
     await load(); setBusy("");
     const missed = going.filter(([a]) => !posted.includes(a)).map(([a]) => LOOKS[a].name);
     if (r.ok && !missed.length) box.current?.close();
-    else setNote([missed.length ? `${list(missed)} didn't go out. Open it to see why.` : "", r.ok ? "Daily posts are on." : `Daily posts are not on. ${r.hint}`].filter(Boolean).join(" "));
+    else setNote([missed.length ? `${list(missed)} didn't go out. Open it to see why.` : "", r.ok ? (own ? "" : "Daily posts are on.") : `Daily posts are not on. ${r.hint}`].filter(Boolean).join(" "));
   };
   const off = async () => { setBusy("Turning it off…"); const r = await ask({ op: "off" }); await load(); setBusy(""); if (!r.ok) setNote(r.hint ?? ""); };
 
@@ -86,15 +92,15 @@ export default function Autopilot({ pieces, working, made, site, brand, pilot, l
     <>
       <div className="wl-strip">
         <div role="status">
-          <b>{working ? `${made} of ${APPS.length} done` : everyDay ? "Posting every day is on" : done ? `${ready.length} pieces are ready` : "Eight agents, one website"}</b>
-          <span>{working ? "Every window is a real agent working on your site right now." : busy && !box.current?.open ? busy
+          <b>{working ? `${made} of ${APPS.length} done` : everyDay ? "Posting every day is on" : done ? `${ready.length} pieces are ready` : "Eight agents, one business"}</b>
+          <span>{working ? own ? "Every window is a real agent working from what you wrote." : "Every window is a real agent working on your site right now." : busy && !box.current?.open ? busy
             : everyDay ? plan!.nextAt ? `Next: ${describeWhen(plan!.nextAt)} on ${list(plan!.platforms.map(nameOf))}.` : `On ${list(plan!.platforms.map(nameOf))}.`
-              : done ? "Open any window to read it, change it or write another." : "They read it together, then each one makes something for its own app."}</span>
+              : done ? visitor ? `An account saves them to your drafts and can write new ones every day. ${TRIAL_DAYS} days free, no card.` : "Open any window to read it, change it or write another." : "They read the same thing, then each one makes something for its own app."}</span>
         </div>
         <div className="wl-do">
           {working && <><button type="button" className="wl-plain" onClick={onHurry}>Skip ahead</button><button type="button" className="wl-plain" onClick={onStop}>Stop</button></>}
           {everyDay && !working && <button type="button" className="wl-plain" onClick={off} disabled={!!busy}>Turn off</button>}
-          {(working || done) && !(everyDay && !going.length) && <button type="button" className="wl-go" disabled={!done || !!busy} onClick={() => { setNote(""); box.current?.showModal(); }}>{everyDay ? "Approve today's posts" : "Approve today and post every day"}</button>}
+          {done && visitor ? <a className="wl-go" href={JOIN}>Save these, free</a> : (working || done) && !visitor && !(everyDay && !going.length) && <button type="button" className="wl-go" disabled={!done || !!busy} onClick={() => { setNote(""); box.current?.showModal(); }}>{everyDay || own ? "Approve today's posts" : "Approve today and post every day"}</button>}
         </div>
       </div>
       {note && !box.current?.open && <p className="lv-warn">{note}</p>}
@@ -105,21 +111,21 @@ export default function Autopilot({ pieces, working, made, site, brand, pilot, l
           {!pilot?.signedIn ? <>
             <h2 id="wl-ask-h">First, an account</h2>
             <p>Populr has to know whose posts these are before it can send any. What the agents made stays here while you sign up.</p>
-            <footer><a className="lv-btn" href={`/app?signup=1&next=${back}`}>Create an account</a><a className="lv-btn quiet" href={`/app?signin=1&next=${back}`}>Log in</a><button type="button" className="lv-link" onClick={() => box.current?.close()}>Not now</button></footer>
+            <footer><a className="lv-btn" href={JOIN}>Create an account</a><a className="lv-btn quiet" href={`/app?signin=1&next=${BACK}`}>Log in</a><button type="button" className="lv-link" onClick={() => box.current?.close()}>Not now</button></footer>
           </> : !pilot.accounts.length ? <>
             <h2 id="wl-ask-h">Connect an account to post to</h2>
             <p>{pilot.live.length ? `Populr can post by itself to ${list(pilot.live.map(nameOf))}. Connect it once, come back, and press the button again. What the agents made stays here.` : "Posting isn't switched on here yet. You can still open each window, copy the words and post them yourself."}</p>
             <footer>{pilot.live.length > 0 && <a className="lv-btn" href="/studio/integrations">Connect {list(pilot.live.map(nameOf))}</a>}<button type="button" className="lv-link" onClick={() => box.current?.close()}>Not now</button></footer>
           </> : <>
-            <h2 id="wl-ask-h">{everyDay ? "Send today's posts?" : "Send today's posts, and one every day?"}</h2>
+            <h2 id="wl-ask-h">{everyDay || own ? "Send today's posts?" : "Send today's posts, and one every day?"}</h2>
             <dl className="wl-what">
               <div><dt>Right now</dt><dd>{going.length ? <ul>{going.map(([a, p]) => <li key={a}>{LOOKS[a].name}, as {account(a)!.handle}{p.chosen >= 0 && a !== "x" ? ", with the picture" : ""}</li>)}</ul> : "Nothing goes out today."}</dd></div>
-              <div><dt>Every day</dt><dd>At about {daily()}, Populr writes a new post from {nice(site)} and sends it to {list(pilot.accounts.map((a) => `${nameOf(a.platform)} as ${a.handle}`))}. If your website doesn&apos;t back up something in it, it waits here for your yes.{on && plan && !everyDay ? ` This takes the place of the plan you have now: ${CADENCE[plan.cadence] ?? "your plan"} on ${list(plan.platforms.map(nameOf))}${plan.reviewsAll ? ", each one waiting for you" : ""}.` : everyDay && from && from !== nice(site) ? ` Until now they were written from ${from}.` : ""}</dd></div>
+              <div><dt>Every day</dt><dd>{own ? "Not yet. Daily posts are written from a website, so this starts when you have one." : <>At about {daily()}, Populr writes a new post from {nice(site)} and sends it to {list(pilot.accounts.map((a) => `${nameOf(a.platform)} as ${a.handle}`))}. If your website doesn&apos;t back up something in it, it waits here for your yes.{on && plan && !everyDay ? ` This takes the place of the plan you have now: ${CADENCE[plan.cadence] ?? "your plan"} on ${list(plan.platforms.map(nameOf))}${plan.reviewsAll ? ", each one waiting for you" : ""}.` : everyDay && from && from !== nice(site) ? ` Until now they were written from ${from}.` : ""}</>}</dd></div>
               {unsure.length > 0 && <div><dt>Not yet</dt><dd>Read {unsure.length === 1 ? "this one" : "these"} first: {unsure.map(([a], i) => <span key={a}>{i > 0 && ", "}<button type="button" className="lv-link" onClick={() => { box.current?.close(); onOpen(a); }}>{LOOKS[a].name}</button></span>)}.</dd></div>}
               {yours.length > 0 && <div><dt>Yours to send</dt><dd>{list(yours.map(([a]) => LOOKS[a].name))}. Open the window, copy it, and post it yourself.</dd></div>}
             </dl>
-            <footer><button type="button" className="lv-btn" onClick={yes} disabled={!!busy}>{busy || (everyDay ? "Yes, post now" : going.length ? "Yes, post now and every day" : "Yes, post every day")}</button>{!busy && <button type="button" className="lv-link" onClick={() => box.current?.close()}>Not now</button>}</footer>
-            <p className="lv-small">You can turn daily posts off here whenever you like.</p>
+            <footer><button type="button" className="lv-btn" onClick={yes} disabled={!!busy || (own && !going.length)}>{busy || (everyDay || own ? "Yes, post now" : going.length ? "Yes, post now and every day" : "Yes, post every day")}</button>{!busy && <button type="button" className="lv-link" onClick={() => box.current?.close()}>Not now</button>}</footer>
+            {!own && <p className="lv-small">You can turn daily posts off here whenever you like.</p>}
             {note && <p className="lv-warn" role="alert">{note}</p>}
           </>}
         </div>

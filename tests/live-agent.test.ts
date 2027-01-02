@@ -19,6 +19,7 @@ import { APPS, type App, type WallEvent } from "@/lib/live/types";
 import type { AgentBrowser } from "@/lib/live/browser";
 import { startGuardProxy } from "@/lib/net/guard-proxy";
 import type { SiteRead } from "@/lib/work/site";
+import { FROM_OWNER } from "@/lib/work/types";
 
 const LINE = "We alter every wedding dress by hand in Pune, and it takes nine days.", FIT = "A fitting takes forty minutes.", SELL = "We sell to bridal shops that have no tailor of their own.";
 const HOME = `<html><head><title>Latewren | Dress alterations</title></head><body><p>${LINE}</p><p>${FIT} Bring the shoes you will wear, because the hem depends on them.</p><p>${SELL}</p></body></html>`;
@@ -115,6 +116,17 @@ describe("the wall", () => {
     generate.mockImplementation(async (a: { prompt: string }) => { stop.abort(); return was(a); });
     const { seen, done } = await watch(site(), { stop });
     expect(done).toBe(0); expect(seen.some((e) => e.t === "draft" || e.t === "done")).toBe(false);
+  });
+  it("works from the owner's own words when there is no website", async () => {
+    answers({ linkedin: { text: `${POST} We have altered 4,200 dresses.` }, blog: null });
+    const { done, seen, get } = await watch(FROM_OWNER, { words: { name: "Latewren", about: `${LINE} ${FIT} ${SELL}` } });
+    expect(fetchText, "nothing is opened").not.toHaveBeenCalled();
+    expect(seen.find((e) => e.t === "read")).toMatchObject({ brand: "Latewren" });
+    for (const p of asks()) { expect(p).toContain("which has no website"); expect(p).not.toContain("about:your-business"); }
+    expect(get("google", "pass")).toMatchObject({ fine: true }); expect(done).toBeGreaterThanOrEqual(6);
+    const post = get("linkedin", "done")!.made; expect(post.quote?.text).toBe(LINE);
+    expect(JSON.stringify(post.work)).not.toMatch(/your site/i); expect(post.work.confirm.join()).toContain("4,200");
+    expect(get("blog", "fail")!.message).not.toMatch(/your site/i);
   });
   it("doesn't put the same line on every picture", () => {
     const read = { url: "https://l.example/", domain: "l.example", pages: [{ url: "https://l.example/", title: "Latewren", description: "", text: `${LINE}\n${FIT}\n${SELL}` }] } as unknown as SiteRead;

@@ -17,7 +17,7 @@ export default function Privacy() {
     <Site first="paper">
     <main className="legal hm-plain">
       <h1>Privacy Policy</h1>
-      <div className="updated">Last updated: 23 December 2026</div>
+      <div className="updated">Last updated: 2 January 2027</div>
 
       <p>
         This Privacy Policy explains how Populr (&quot;Populr&quot;, &quot;we&quot;, &quot;us&quot;) collects, uses, and protects
@@ -27,7 +27,7 @@ export default function Privacy() {
 
       <h2>1. Information we collect</h2>
       <ul>
-        <li><strong>Account information</strong> — your email address and a securely hashed version of your password.</li>
+        <li><strong>Account information</strong> — your email address, a securely hashed version of your password, when you last opened Populr, and the site or advert that first brought you here. We use the last two to see whether Populr is useful and which of our posts work.</li>
         <li><strong>Usage data</strong> — the website URLs you ask us to analyze, the marketing content generated for you, chat messages you send to the AI CMO, and your workspace state.</li>
         <li><strong>Google Search Console data</strong> — only if you choose to connect it: read-only access to your Search Console metrics (impressions, clicks, click-through rate, average position, and top queries) and the list of sites you have verified.</li>
         <li><strong>Creator listings</strong> — only if you join at /creators: your name, email, profile link, city, languages, what you film and what you charge. Once approved, businesses using Populr can see all of it except your email. Ask us at any time and we delete it.</li>

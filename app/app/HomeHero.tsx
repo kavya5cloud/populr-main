@@ -82,6 +82,8 @@ export default function HomeHero({ company, left, reading }: { company?: string;
           : `${COUNT[left]} worth doing today.`}
       </h1>
 
+      {company && !reading && <a className="home-watch" href="/app/live">Watch the agents do today&apos;s posts</a>}
+
       {/* What moved, before what is queued.
           Activity is the easier thing to show and the less valuable thing to read: a founder
           renews because something changed, not because a queue is full. This sits directly

@@ -65,3 +65,6 @@ export type Work = {
   /** The other half of the job, when there is one: finding who to send it to. `search` is who. */
   find?: { href: string; label: string; search: string };
 };
+
+/** Stands where a website's address would, for a business that has none: its owner typed the words. */
+export const FROM_OWNER = "about:your-business";

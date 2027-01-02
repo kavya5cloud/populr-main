@@ -6,7 +6,7 @@ import { withoutBackstage } from "./backstage";
 import { faultsIn, pretendsIn, SHORT_ARTICLE, toConfirm, type Fault, unfancy } from "./check";
 import { coldEmail, mailLink } from "./email";
 import { checkFacts, factSheet, statements, without } from "./facts";
-import { allText, recruits, type SiteRead } from "./site";
+import { allText, fromOwner, recruits, whose, type SiteRead } from "./site";
 import type { Job, Work, Writer } from "./types";
 
 // The finished piece: written from the pages that matter, read back against the site, sent
@@ -79,12 +79,12 @@ const SHEET: Record<Exclude<Writer, "ugc">, number> = { x: 4_600, instagram: 4_6
 
 export function writePrompt(site: SiteRead, job: Job, agent: Exclude<Writer, "ugc">, brand: string, lang?: string, sheet = factSheet(site, job, SHEET[agent])): string {
   return [
-    `You write for one business: ${brand}, which owns ${site.domain}. Everything you know about it is what its own site says below.`,
+    whose(site, brand),
     ``,
     sheet,
     ``,
     `WRITE THIS: ${job.title}`,
-    job.quote ? `It comes from this line on their site: "${job.quote.text}"` : ``,
+    job.quote ? `It comes from this line ${fromOwner(site) ? "of what the owner said" : "on their site"}: "${job.quote.text}"` : ``,
     brief(site, agent, brand, lang),
     ``,
     agent === "articles" ? // It writes about a quarter less than it is asked for, so this asks for more than a page needs.
@@ -93,8 +93,10 @@ export function writePrompt(site: SiteRead, job: Job, agent: Exclude<Writer, "ug
   ].filter(Boolean).join("\n");
 }
 
+/** The same lead-in, halfway through a sentence. */
+const AND_IT_SAYS = /(,? (?:and|but|because|so) |, )(?:the|their|our) (?:web ?)?(?:site|page) (?:\w+ly )?(?:says|states|mentions|notes|explains|confirms)(?: that)? /gi;
 /** "The site says setup takes a minute", on that very site. The fact is fine and the lead-in isn't. */
-const SITE_SAYS = /(^|[.!?:]\s+|\n|[-*•]\s+)(?:the|their|our) (?:web ?)?(?:site|page) (?:says|states|mentions|notes|explains|confirms)(?: that)? (\p{L})/giu;
+const SITE_SAYS = /(^|[.!?:]\s+|\n|[-*•]\s+)(?:the|their|our) (?:web ?)?(?:site|page) (?:\w+ly )?(?:says|states|mentions|notes|explains|confirms)(?: that)? (\p{L})/giu;
 
 export const clean = (text: string, agent: Writer) => {
   const t = text.trim().replace(/^```\w*\n?|\n?```$/g, "").replace(/^(?:here(?:'s| is)[^\n:]*:)\s*/i, "").trim();
@@ -103,7 +105,7 @@ export const clean = (text: string, agent: Writer) => {
   // A gap says what to add. A remark in square brackets is the writer talking to us.
   const noted = agent === "articles" ? bare.replace(/[ \t]*\[(?!\s*(?:add|insert|your|say|name|list|link|price|date)\b)[^\]\n]*\](?!\()/gi, "") : bare;
   // "$74 a month (annual pricing not listed)" is a note to us too.
-  const said = noted.replace(/[ \t]*\([^()\n]*\bnot (?:listed|stated|given|specified|shown|mentioned|published|provided)\b[^()\n]*\)/gi, "").replace(SITE_SAYS, (_, before: string, next: string) => before + next.toUpperCase()).split("\n").map((l) => plain(l)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  const said = noted.replace(/[ \t]*\([^()\n]*\bnot (?:listed|stated|given|specified|shown|mentioned|published|provided)\b[^()\n]*\)/gi, "").replace(SITE_SAYS, (_, before: string, next: string) => before + next.toUpperCase()).replace(AND_IT_SAYS, "$1").split("\n").map((l) => plain(l)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
   const flat = said.replace(/\*\*([^*]+)\*\*/g, "$1");
   return agent === "articles" ? flat : flat.replace(/^#{1,4}\s+/gm, "").replace(agent === "hn" ? /(?!)/g : /(?:^|\s)#[a-z]\w+/gi, "").trim();
 };

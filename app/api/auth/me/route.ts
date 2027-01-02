@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { db, ensureSchema } from "@/lib/db";
+import { noteSeen } from "@/lib/growth/people";
 import { bonusDaysFor } from "@/lib/referrals-store";
 import { accessForUser, trialEndsAt } from "@/lib/billing/gate";
 import { planFor } from "@/lib/billing/meter";
@@ -23,6 +24,9 @@ export async function GET() {
   const session = await getSession();
   const sql = db();
   if (!session) return NextResponse.json({ user: null, accountsEnabled: !!sql });
+
+  const seen = () => noteSeen(session.userId);
+  try { after(seen); } catch { void seen(); } // after() needs a request scope; tests have none
 
   let createdAt: string | null = null;
   let trial: { endsAt: string; daysLeft: number; active: boolean; bonusDays: number } | null = null;

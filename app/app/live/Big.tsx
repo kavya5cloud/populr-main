@@ -5,7 +5,7 @@ import { postsItself, type App, type Picture, type PictureKind } from "@/lib/liv
 import { mailLink } from "@/lib/work/email";
 import type { Work } from "@/lib/work/types";
 import type { Account } from "./Autopilot";
-import { LOOKS } from "./apps";
+import { LOOKS, told } from "./apps";
 import type { Choice, Ready } from "./feed";
 
 // One finished piece, big enough to read and change. What is here is what goes out.
@@ -32,7 +32,7 @@ export default function Big({ app, piece, brand, site, account, busy, onChange, 
   app: App; piece: Ready; brand: string; site: string; account?: Account; busy: boolean;
   onChange: (p: Partial<Ready>) => void; onSend: () => void; onAgain: () => void; onClose: () => void;
 }) {
-  const look = LOOKS[app], box = useRef<HTMLDialogElement>(null), [drawing, setDrawing] = useState(false), [note, setNote] = useState("");
+  const look = LOOKS[app], noSite = told(site), box = useRef<HTMLDialogElement>(null), [drawing, setDrawing] = useState(false), [note, setNote] = useState("");
   useEffect(() => { box.current?.showModal(); }, []);
   const { made, text, pictures, chosen, sent, full } = piece, { work } = made, picture = chosen >= 0 ? pictures[chosen] : undefined, pictured = app === "linkedin" || app === "instagram" || app === "facebook";
   const over = text.length > look.limit, mine = !!account && postsItself(app);
@@ -68,9 +68,9 @@ export default function Big({ app, piece, brand, site, account, busy, onChange, 
               <label className="wl-edit"><span className="sr">The words</span><textarea value={text} onChange={(e) => onChange({ text: e.target.value })} readOnly={sent?.ok} /></label>
             )}
             {over && <p className="lv-warn" role="alert">{look.name} takes {look.limit.toLocaleString("en")} characters. This is {text.length.toLocaleString("en")}.</p>}
-            {work.confirm.length > 0 && <div className="lv-warn"><b>Is this true?</b> Your site doesn&apos;t say it: {work.confirm.map((c) => `“${c}”`).join(", ")}</div>}
-            {work.unchecked && <div className="lv-warn"><b>Read it closely.</b> The check against your site couldn&apos;t be made this time.</div>}
-            {(work.cut?.length ?? 0) > 0 && <details className="wl-cut"><summary>Left out {work.cut!.length === 1 ? "one line" : `${work.cut!.length} lines`} your site doesn&apos;t say</summary><ul>{work.cut!.map((c) => <li key={c.said}>{c.said}</li>)}</ul></details>}
+            {work.confirm.length > 0 && <div className="lv-warn"><b>Is this true?</b> {noSite ? "You didn't say it" : "Your site doesn't say it"}: {work.confirm.map((c) => `“${c}”`).join(", ")}</div>}
+            {work.unchecked && <div className="lv-warn"><b>Read it closely.</b> The check against {noSite ? "what you wrote" : "your site"} couldn&apos;t be made this time.</div>}
+            {(work.cut?.length ?? 0) > 0 && <details className="wl-cut"><summary>Left out {work.cut!.length === 1 ? "one line" : `${work.cut!.length} lines`} {noSite ? "you didn't say" : "your site doesn't say"}</summary><ul>{work.cut!.map((c) => <li key={c.said}>{c.said}</li>)}</ul></details>}
           </div>
 
           {pictured && <div>
@@ -93,10 +93,10 @@ export default function Big({ app, piece, brand, site, account, busy, onChange, 
         {sent && <p className={sent.ok ? "lv-ok" : "lv-warn"} role="status">{sent.text} {sent.link && <a href={sent.link} target="_blank" rel="noopener noreferrer">See it</a>}</p>}
         <footer>
           {mine ? !sent?.ok && <button type="button" className="lv-btn" onClick={onSend} disabled={busy || over || !text.trim()}>{busy ? "Posting…" : "Approve and post"}</button>
-            : app === "blog" && !full ? <button type="button" className="lv-btn" onClick={whole} disabled={drawing}>{drawing ? "Writing the page…" : "Write the whole page"}</button>
+            : app === "blog" && !full && !noSite ? <button type="button" className="lv-btn" onClick={whole} disabled={drawing}>{drawing ? "Writing the page…" : "Write the whole page"}</button>
               : app === "google" ? work.paste && <Copy text={work.paste} label="Copy the fix" />
                 : <Copy text={text} label="Copy the words" />}
-          {mine || (app === "blog" && !full) ? <Copy text={text} label="Copy the words" /> : null}
+          {mine || (app === "blog" && !full && !noSite) ? <Copy text={text} label="Copy the words" /> : null}
           {save}
           {link && !mine && <a className="lv-btn quiet" href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a>}
           {work.find && <a className="lv-btn quiet" href={work.find.href}>{work.find.label}</a>}

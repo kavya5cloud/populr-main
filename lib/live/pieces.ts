@@ -4,7 +4,7 @@ import { generateText } from "@/lib/services/llm";
 import { routeGeneration } from "@/lib/services/model-router";
 import { faultsIn, unfancy } from "@/lib/work/check";
 import { checkFacts, factSheet, statements, without } from "@/lib/work/facts";
-import { allText, forPrompt, pageSaying, recruits, type SiteRead } from "@/lib/work/site";
+import { allText, forPrompt, fromOwner, pageSaying, recruits, whose, type SiteRead } from "@/lib/work/site";
 import type { Job, Work, Writer } from "@/lib/work/types";
 import { borrowed, clean, formOf, rulesFor, writeJob } from "@/lib/work/write";
 import type { App } from "./types";
@@ -41,7 +41,7 @@ const NEEDS: Partial<Record<WrittenApp, string>> = {
 export function togetherPrompt(site: SiteRead, apps: WrittenApp[], o: { brand: string; lang?: string; about?: string; avoid?: string[]; insist?: boolean }): string {
   const code = languageCode(o.lang);
   return [
-    `You write for one business: ${o.brand}, which owns ${site.domain}. Everything you know about it is what its own site says below. If the site shows a made-up shop or a sample screen to explain a product, the business is the one selling the product, not the sample.`,
+    `${whose(site, o.brand)}${fromOwner(site) ? `` : ` If the site shows a made-up shop or a sample screen to explain a product, the business is the one selling the product, not the sample.`}`,
     o.about ? `The owner says: "${o.about.slice(0, 300)}"` : ``,
     ``,
     forPrompt(site, 5_800),
@@ -51,7 +51,7 @@ export function togetherPrompt(site: SiteRead, apps: WrittenApp[], o: { brand: s
     ``,
     `RULES`,
     ...rulesFor(false),
-    `- "quote" is the line the piece starts from, copied word for word from the site above, 4 to 25 words. Never change a word of it. Use a different quote for every piece, and write the piece about what its quote says.`,
+    `- "quote" is the line the piece starts from, copied word for word from the site above, 4 to 25 words. Never change a word of it. ${fromOwner(site) ? "There may be fewer lines than places, so two pieces can share one." : "Use a different quote for every piece,"} ${fromOwner(site) ? "Write" : "and write"} the piece about what its quote says.`,
     `- The quote is a whole sentence about what ${o.brand} does, makes, charges or decides wherever there is one. A heading that names a customer's problem is a poor start.`,
     apps.some((a) => PICTURED.includes(a)) ? `- "card" (linkedin, instagram and facebook only) goes on the picture in big letters, so it has to make sense alone to a stranger and make ${o.brand} look good. Copy it word for word from the site: 3 to 14 words on what they do, make, promise or believe. Never a problem, a question, a menu item or a button. Leave it empty if the site has no such line.` : ``,
     `- Say what the quote says in your own words. Never open a piece with the quote itself, and never repeat the site's slogans or the piece's title.`,
@@ -98,7 +98,9 @@ export function keepPieces(raw: unknown, site: SiteRead, apps: WrittenApp[]): Ba
     // A page that speaks to creators or staff gives a stranger no reason to buy.
     if (!on || quote.split(" ").length < 3 || (app === "email" && recruits(on.url))) { dropped.push(`${app}: no line from the site`); continue; }
     const search = app === "reddit" || app === "email" ? tidy(p.search, 50).replace(/["?]/g, "") : "";
-    const line = PICTURED.includes(app) ? tidy(p.card, 120).replace(/^["“]|["”]$/g, "") : "", said = line.split(" ").length >= 3 && !/\?$/.test(line) && pageSaying(site, line) ? line : "";
+    const line = PICTURED.includes(app) ? tidy(p.card, 120).replace(/^["“]|["”]$/g, "") : "", stands = (t: string) => t.split(" ").length >= 3 && !/\?$/.test(t);
+    // Instagram takes nothing without a picture, and a business with no website has no other one to use.
+    const said = stands(line) && pageSaying(site, line) ? line : (app === "instagram" || (PICTURED.includes(app) && fromOwner(site))) && stands(on.text) ? on.text : "";
     // Three posts with the same picture look like a mistake, so the next one carries its own line instead.
     const card = said && pieces.some((x) => x.card === said) && on.text.split(" ").length >= 5 && !/\?$/.test(on.text) ? on.text : said;
     pieces.push({ app, text, ...(card ? { card } : {}), job: { id: `wall:${app}`, agent: AGENT[app], title, why: tidy(p.why, 160), quote: on, ...(search ? { search } : {}) } });

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { isAdmin } from "@/lib/admin";
+import { TEST_LIKE } from "@/lib/growth/people";
 import { growthStore, summarizeGrowth } from "@/lib/growth/store";
 
 export const runtime = "nodejs";
@@ -9,10 +10,6 @@ export const runtime = "nodejs";
 // ADMIN_EMAILS only. Counts only: no email leaves the database.
 
 const GOAL = 1000;
-
-// Accounts made while building and testing Populr, kept out of the count toward the goal.
-// A guess from the address alone, so the page shows how many it set aside.
-const TEST_LIKE = String.raw`(^|[._+-])(test|e2e|demo|probe)([0-9._+-]|@)|@(example\.(com|org|net)|test\.com|mailinator\.com)$`;
 
 export async function GET(req: NextRequest) {
   if (!(await isAdmin())) return NextResponse.json({ error: "forbidden" }, { status: 403 });

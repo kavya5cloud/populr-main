@@ -23,7 +23,14 @@ describe("arriving with a site", () => {
     expect(src).toMatch(/\.finally\(\(\) => setSettled\(true\)\)/);
   });
   it("the home page sends the site there without needing a script", () => {
-    expect(readFileSync("app/page.tsx", "utf8")).toMatch(/<form className="hm-form" action="\/app" method="get">[\s\S]{0,200}name="url"/);
+    expect(readFileSync("app/page.tsx", "utf8")).toMatch(/<form className="hm-form" action="\/app\/live" method="get">[\s\S]{0,200}name="url"/);
+    for (const f of ["app/[locale]/page.tsx"]) expect(readFileSync(f, "utf8")).toMatch(/<form className="hm-form" action="\/app" method="get">[\s\S]{0,200}name="url"/);
+  });
+  it("people who type /login or /signup get there", async () => {
+    const { default: config } = await import("@/next.config");
+    const to = Object.fromEntries((await config.redirects!() as { source: string; destination: string }[]).map((r) => [r.source, r.destination]));
+    for (const p of ["/login", "/signin", "/sign-in"]) expect(to[p], p).toBe("/app?signin=1");
+    for (const p of ["/signup", "/sign-up", "/register"]) expect(to[p], p).toBe("/app?signup=1");
   });
 });
 

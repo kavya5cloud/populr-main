@@ -1,13 +1,9 @@
-import HeroDemo from "./components/HeroDemo";
 import Icon from "./components/Icon";
 import AgentReels from "./components/home/AgentReels";
 import AgentsAtWork from "./components/home/AgentsAtWork";
+import HeroWall from "./components/home/HeroWall";
 import LightField from "./components/home/LightField";
-import Mark from "./components/home/Mark";
-import Site, { Story } from "./components/home/Site";
-import Stages from "./components/home/Stages";
-import Wall from "./components/home/Wall";
-import { STAGES } from "./components/home/windows";
+import Site from "./components/home/Site";
 import "./components/home/home.css";
 // Counted from the real tables rather than typed in. An earlier version of this page said 31
 // languages when there were 32: a number on a landing page is a claim, and a hardcoded one is
@@ -22,12 +18,10 @@ import { yearlyOffered } from "@/lib/billing/config";
 import { packOffered, proPlanOffered, ugcPlanOffered } from "@/lib/billing/ugc";
 import { COMPARE_PATH, OTHER } from "@/lib/compare";
 import { isLive } from "@/lib/social/app-credentials";
-import { STUDY_PATH, studyStats } from "@/lib/research/ai-crawlers-india";
 
 const INDIAN_LANGUAGES = LANGUAGE_CODES.filter((c) => c.endsWith("-IN")).length;
 const WORDS = ["no", "one", "two", "three", "four", "five", "six"];
 const REASONS = WORDS[EMITTED_REFUSAL_REASONS.length] ?? String(EMITTED_REFUSAL_REASONS.length);
-const STUDIED = studyStats().total;
 
 // Four, not five. Content strategy is not one of them yet, and listing a file that does not
 // exist is the kind of small lie that costs a customer the first time they click it.
@@ -45,8 +39,9 @@ const FAQ = [
   { q: "How do the SEO fixes reach my site?", a: "Through one line you paste into your site, with steps for WordPress, Shopify, Wix, Squarespace and Webflow. If you have a developer, Populr can work from their code editor instead." },
   { q: "What does it turn down?", a: "Work that won't pay off: a channel your buyers don't use, a thread where nobody is looking to buy, a claim there is no evidence for. Every refusal keeps its reason, so you can check later whether it was right." },
   { q: "Which languages does it write in?", a: `${LANGUAGE_CODES.length}, and ${INDIAN_LANGUAGES} of them are Indian. It writes in the language directly instead of translating from English.` },
-  { q: "Do I need an account to try it?", a: "No. Paste your website and you see your plan, and Populr writes the first thing on it for you. A free account keeps it and gets you the rest." },
-  { q: "Do I need to know marketing?", a: "No. Paste your website's address. Populr tells you what to do, and why." },
+  { q: "Do I need an account to try it?", a: "No. Type your website and all eight agents do one round of work for you, free. An account saves what they wrote and lets them write every day." },
+  { q: "What if I don't have a website?", a: "Describe your business in two or three sentences and the agents write from that. The one that fixes how you show up on Google waits until you have a site." },
+  { q: "Do I need to know marketing?", a: "No. Type your website's address. The agents choose what to write, and show you the line on your site each piece came from." },
   { q: "What happens when the trial ends?", a: `You move to the free plan: one site and ${FREE_AI_ACTIONS} AI actions a month. You never enter a card to start, so nothing is charged unless you subscribe.` },
 ];
 const FAQ_LD = {
@@ -70,6 +65,17 @@ function Price({ name, price, per = "a month", note, has, href, go, silk, quiet 
   );
 }
 
+/** A plain form, so it works before any script loads. /app/live reads ?url= and starts on arrival.
+    type="text" because type="url" rejects "linear.app" for lacking a scheme. */
+const START = (
+  <form className="hm-form" action="/app/live" method="get">
+    <input type="text" name="url" placeholder="yourcompany.com" aria-label="Your website"
+      inputMode="url" autoComplete="url" autoCapitalize="off" autoCorrect="off" spellCheck={false}
+      enterKeyHint="go" required />
+    <button type="submit">Start<span className="hm-form-more"> the agents</span></button>
+  </form>
+);
+
 export default function Landing() {
   // Whether each can be bought today. One that can't isn't shown at all: a price nobody can pay is
   // an advert for a disappointment, and payment companies refuse shops that sell what isn't ready.
@@ -79,109 +85,26 @@ export default function Landing() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(FAQ_LD).replace(/</g, "\\u003c") }} />
 
       <main>
-        <section className="hm-hero" data-tone="light">
+        <section className="hm-hero" data-tone="light" data-wall="">
           <LightField />
           <div className="hm-hero-in">
-            <p className="hm-brand"><Mark />Populr</p>
-            <h1>Your AI CMO fixes your SEO <br />and writes your posts</h1>
-            <p className="hm-sub">Paste your website. You get three things to do today, <br />and Populr writes them for you.</p>
-            {/* A plain form, so it works before any script loads. /app reads ?url= and starts on
-                arrival. type="text" because type="url" rejects "linear.app" for lacking a scheme. */}
-            <form className="hm-form" action="/app" method="get">
-              <input type="text" name="url" placeholder="yourcompany.com" aria-label="Your website"
-                inputMode="url" autoComplete="url" autoCapitalize="off" autoCorrect="off" spellCheck={false}
-                enterKeyHint="go" required />
-              <button type="submit">Start<span className="hm-form-more"> my marketing</span></button>
-            </form>
-            <p className="hm-note">See your plan before you sign up. Only want an SEO score? <a href="/check">Run the free check</a></p>
+            <h1>Eight AI agents do your marketing while you watch</h1>
+            <p className="hm-sub">Type your website. They read it, then write your posts, emails and articles in front of you.</p>
+            {START}
+            <p className="hm-note">Free to try, no sign-up. <span>No website? <a href="/app/live?describe">Describe your business</a></span></p>
           </div>
-          <a href="#plan" className="hm-down" aria-label="Skip to how it works">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7l6 5 6-5M6 13l6 5 6-5" /></svg>
-          </a>
+          <HeroWall />
         </section>
-
-        <Stages stages={STAGES} before="It" joins={[" your site,", " your day and"]} after=" your posts" />
 
         <section id="team" className="hm-sec">
-          <h2>Watch each agent do its job</h2>
-          <p className="hm-lede">They start by reading your site. We made up this startup to try them on, and this is what they wrote for it, shortened.</p>
+          <h2>Read what they wrote</h2>
+          <p className="hm-lede">One website in, and this came out. The startup is made up. The work is the agents&apos; own, shortened.</p>
           <AgentsAtWork video={SHOW_CONTENT_ENGINE} />
-        </section>
-
-        <section className="hm-sec hm-wallsec">
-          <h2>All the small jobs that marketing is made of</h2>
-          <p className="hm-lede">What Populr makes, shown for a startup we made up.</p>
-          <Wall />
-        </section>
-
-        {/* The product, working: a replay of a real run of the research and strategy agents. */}
-        <section className="hm-sec">
-          <h2>Ask about your market. Watch it check before it answers.</h2>
-          <div className="hm-replay"><HeroDemo /></div>
-        </section>
-
-        {SHOW_CONTENT_ENGINE && (
-          <section id="agents" className="hm-sec">
-            <div className="hm-agents" data-tone="black">
-              <div>
-                <h2>Built an AI agent? Market your agent.</h2>
-                <p>Record it doing one job. Populr writes the post, puts the captions on and gives you the video.</p>
-                <a href="/studio/ugc?for=agent" className="hm-btn">Make a video of your agent</a>
-                <p className="hm-small">Shown for an inbox agent we made up.</p>
-              </div>
-              <AgentReels />
-            </div>
-          </section>
-        )}
-
-        <section id="integrations" className="hm-sec hm-connect">
-          <h2>Works with the accounts you already have</h2>
-          <p className="hm-lede">Nothing to migrate. Populr reads what exists and writes back through it.</p>
-          <div className="hm-hub" aria-hidden="true">
-            <div className="hm-bloom" />
-            <div className="hm-disc"><Mark /></div>
-          </div>
-          <div className="hm-two">
-            <div>
-              <h3>Reads</h3>
-              <p>Enough to know what your business is and where its customers come from.</p>
-              <ul>{READS.map((s) => <li key={s}>{s}</li>)}</ul>
-            </div>
-            <div>
-              <h3>Publishes through</h3>
-              <p>Your own connected accounts. Everywhere else, it writes the post and you put it up.</p>
-              <ul>{PUBLISHES.map((s) => <li key={s}>{s}</li>)}</ul>
-            </div>
-          </div>
-        </section>
-
-        <section id="extension" className="hm-sec">
-          <div className="hm-ext">
-            <div>
-              <h2>Fix your SEO inside your code editor</h2>
-              <p>Populr SEO reads your whole site the way Google and AI assistants do, shows the file behind each problem, and has your editor&apos;s own AI fix it. Free, no account.</p>
-              <p className="hm-count"><b>{EXTENSION.downloads.toLocaleString("en-US")}+</b> downloads</p>
-              <div className="hm-gets">
-                <a href={EXTENSION.vscode} target="_blank" rel="noopener" className="hm-btn">Download for VS Code</a>
-                <a href={EXTENSION.cursor} target="_blank" rel="noopener" className="hm-btn hm-btn-quiet">Download for Cursor</a>
-              </div>
-            </div>
-            <div className="hm-editor" role="img" aria-label="Example: the editor's agent replaces a page title of Home with one that says what the startup sells and who it is for.">
-              <div aria-hidden="true">
-                <p className="ed-tab"><span>layout.tsx</span></p>
-                <pre><i>12</i>{"export const metadata = {\n"}<del><i>13</i>{'  title: "Home",\n'}</del><ins><i>13</i>{"  title: \"Invoice reminders for\n"}<i />{"    freelancers | Latewren\",\n"}</ins><ins><i>14</i>{"  description: \"Emails your client\n"}<i />{"    when an invoice is late.\",\n"}</ins><i>15</i>{"};"}</pre>
-                <div className="ed-chat">
-                  <p>Set up Populr SEO for this project</p>
-                  <p>2 approved fixes written to <code>layout.tsx</code>. Review the change before you deploy.</p>
-                </div>
-              </div>
-            </div>
-          </div>
         </section>
 
         <section id="how" className="hm-black" data-tone="black">
           <h2>You have the last word</h2>
-          <p className="hm-lede">Most tools start by generating. Populr won&apos;t write a line until it can say who your buyers are.</p>
+          <p className="hm-lede">Nothing goes out until you say yes, unless you tell Populr it can post by itself.</p>
           <ol className="hm-acts">
             <li data-silk="teal">
               <h3>It reads first</h3>
@@ -254,9 +177,57 @@ export default function Landing() {
           <p className="hm-small">Others can start at ${OTHER.lite} a month. <a href={COMPARE_PATH}>See how we compare</a></p>
         </section>
 
-        <section className="hm-sec hm-narrow">
-          <h2>From our research</h2>
-          <Story href={STUDY_PATH} silk="sky" meta="26 Oct 2026" title="Do India's top websites let AI assistants in?" sub={`We read the robots.txt of ${STUDIED} of them.`} />
+        {SHOW_CONTENT_ENGINE && (
+          <section id="agents" className="hm-sec">
+            <div className="hm-agents" data-tone="black">
+              <div>
+                <h2>Built an AI agent? Market your agent.</h2>
+                <p>Record it doing one job. Populr writes the post, puts the captions on and gives you the video.</p>
+                <a href="/studio/ugc?for=agent" className="hm-btn">Make a video of your agent</a>
+                <p className="hm-small">Shown for an inbox agent we made up.</p>
+              </div>
+              <AgentReels />
+            </div>
+          </section>
+        )}
+
+        <section id="extension" className="hm-sec">
+          <div className="hm-ext">
+            <div>
+              <h2>Fix your SEO inside your code editor</h2>
+              <p>Populr SEO reads your whole site the way Google and AI assistants do, shows the file behind each problem, and has your editor&apos;s own AI fix it. Free, no account.</p>
+              <p className="hm-count"><b>{EXTENSION.downloads.toLocaleString("en-US")}+</b> downloads</p>
+              <div className="hm-gets">
+                <a href={EXTENSION.vscode} target="_blank" rel="noopener" className="hm-btn">Download for VS Code</a>
+                <a href={EXTENSION.cursor} target="_blank" rel="noopener" className="hm-btn hm-btn-quiet">Download for Cursor</a>
+              </div>
+            </div>
+            <div className="hm-editor" role="img" aria-label="Example: the editor's agent replaces a page title of Home with one that says what the startup sells and who it is for.">
+              <div aria-hidden="true">
+                <p className="ed-tab"><span>layout.tsx</span></p>
+                <pre><i>12</i>{"export const metadata = {\n"}<del><i>13</i>{'  title: "Home",\n'}</del><ins><i>13</i>{"  title: \"Invoice reminders for\n"}<i />{"    freelancers | Latewren\",\n"}</ins><ins><i>14</i>{"  description: \"Emails your client\n"}<i />{"    when an invoice is late.\",\n"}</ins><i>15</i>{"};"}</pre>
+                <div className="ed-chat">
+                  <p>Set up Populr SEO for this project</p>
+                  <p>2 approved fixes written to <code>layout.tsx</code>. Review the change before you deploy.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="integrations" className="hm-sec">
+          <h2>Works with the accounts you already have</h2>
+          <div className="hm-two">
+            <div>
+              <h3>Reads</h3>
+              <ul>{READS.map((s) => <li key={s}>{s}</li>)}</ul>
+            </div>
+            <div>
+              <h3>Publishes through</h3>
+              <ul>{PUBLISHES.map((s) => <li key={s}>{s}</li>)}</ul>
+              <p>Everywhere else, it writes the post and you put it up.</p>
+            </div>
+          </div>
         </section>
 
         <section id="faq" className="hm-sec hm-narrow">
@@ -269,6 +240,12 @@ export default function Landing() {
               </details>
             ))}
           </div>
+        </section>
+
+        <section className="hm-end hm-start" data-silk="hero">
+          <h2>See what they write for you</h2>
+          {START}
+          <p className="hm-note">Only want an SEO score? <a href="/check">Run the free check</a></p>
         </section>
       </main>
     </Site>

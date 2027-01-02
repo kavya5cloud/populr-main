@@ -23,7 +23,7 @@ export default function Creators() {
   return (
     <Site>
       <main>
-        <Band silk="clay" lift title="Film for businesses near you" sub="Bakeries, salons, gyms and shops need short videos. If you film well on a phone, let the ones near you find you." />
+        <Band silk="clay" lift title="Film for businesses near you" sub="Salons, gyms, shops and new apps need short videos. If you film well on a phone, let the ones near you find you." />
         <div className="hm-measure"><div className="hm-sheet"><JoinForm /></div></div>
         {SHOW_CONTENT_ENGINE && <p className="hm-measure cr-biz">Run a business? <a href="/studio/creators">Find someone to film for you</a></p>}
         <section className="hm-part hm-measure">

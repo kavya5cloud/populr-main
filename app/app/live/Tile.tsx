@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Icon from "@/app/components/Icon";
 import { postsItself, type App, type Shot, type Spot, type WallEvent } from "@/lib/live/types";
-import { LOOKS, nice, spoken } from "./apps";
+import { LOOKS, nice, spoken, told } from "./apps";
 import { asChoices, clean, type Choice, type Feed, type Piece } from "./feed";
 
 // One agent's window. The server did the work and said what it did; this plays it back at a speed
@@ -40,7 +40,7 @@ export default function Tile({ app, feed, pages, piece, brand, site, go, onReady
   app: App; feed: Feed | null; pages: Pages; piece: Piece | null; brand: string; site: string; go: number;
   onReady: (app: App, p: Piece) => void; onOpen: (app: App) => void;
 }) {
-  const look = LOOKS[app];
+  const look = LOOKS[app], own = told(site);
   const [scene, setScene] = useState<Scene>("site"), [address, setAddress] = useState(""), [status, setStatus] = useState("");
   const [page, setPage] = useState<Page | null>(null), [cam, setCam] = useState({ x: 0, y: 0, s: 0.24 }), [marks, setMarks] = useState<Spot[]>([]), [marked, setMarked] = useState(-1);
   const [cursor, setCursor] = useState({ x: 40, y: 40, ms: 0, press: false }), [text, setText] = useState(""), [struck, setStruck] = useState<string[]>([]), [listing, setListing] = useState(false), [job, setJob] = useState("");
@@ -50,7 +50,7 @@ export default function Tile({ app, feed, pages, piece, brand, site, go, onReady
   useEffect(() => {
     if (!feed) return;
     const { signal } = feed, mem = { text: "", page: null as Page | null, scene: "site" as Scene, pictures: [] as Choice[], canDraw: false };
-    setScene("site"); setAddress(""); setStatus("Opening your website"); setPage(null); setMarks([]); setMarked(-1); setText(""); setStruck([]); setListing(false);
+    setScene("site"); setAddress(""); setStatus(own ? "Reading what you wrote" : "Opening your website"); setPage(null); setMarks([]); setMarked(-1); setText(""); setStruck([]); setListing(false);
     setCursor({ x: 30 + go * 9, y: 24, ms: 0, press: false });
 
     const wait = (ms: number) => new Promise<void>((ok) => { if (feed.fast || signal.aborted) return ok(); const t = setTimeout(done, ms); function done() { clearTimeout(t); signal.removeEventListener("abort", done); ok(); } signal.addEventListener("abort", done, { once: true }); });
@@ -111,9 +111,9 @@ export default function Tile({ app, feed, pages, piece, brand, site, go, onReady
         setAddress(a);
       } else if (e.t === "page" || e.t === "words") {
         const p = pages.get(e.t === "page" ? e.shot.url : e.url); if (!p) return;
-        await turn(p); setStatus("Reading your website"); await wait(500 + go * 60); await wander(p);
+        await turn(p); setStatus(own ? "Reading what you wrote" : "Reading your website"); await wait(500 + go * 60); await wander(p);
       } else if (e.t === "read") {
-        setStatus(e.pages.length === 1 ? "Read your home page" : `Read ${e.pages.length} pages of your site`); await wait(300); if (mem.page) await wander(mem.page);
+        setStatus(own ? "Read what you wrote" : e.pages.length === 1 ? "Read your home page" : `Read ${e.pages.length} pages of your site`); await wait(300); if (mem.page) await wander(mem.page);
       } else if (e.t === "pick") {
         const p = pages.get(e.url); if (p && p !== mem.page) { await turn(p); await wait(420); }
         setJob(e.title); setStatus(e.quote ? "Found a line to use" : "Found something to fix");
@@ -127,14 +127,14 @@ export default function Tile({ app, feed, pages, piece, brand, site, go, onReady
         }
         await wait(e.quote ? 1_100 : 700);
       } else if (e.t === "draft") {
-        setListing(app === "google" && !/^\s*</.test(e.text)); setStatus("Writing"); await open("write"); await to(paper.current); await press(); await type(e.text); setStatus("Checking every line with your site");
+        setListing(app === "google" && !/^\s*</.test(e.text)); setStatus("Writing"); await open("write"); await to(paper.current); await press(); await type(e.text); setStatus(own ? "Checking every line with your words" : "Checking every line with your site");
       } else if (e.t === "strike") {
         for (const s of e.said) {
           if (!mem.text.includes(s)) continue;
           await wait(220); setStruck((x) => [...x, s]); await wait(30);
           const all = paper.current?.querySelectorAll("s"), el = all?.[all.length - 1]; if (el) paper.current?.scrollTo({ top: (el as HTMLElement).offsetTop - 70 }); await to(el, 8, 8, 420); await wait(380);
         }
-        setStatus(e.said.length ? `Crossed out ${e.said.length === 1 ? "a line" : `${e.said.length} lines`}. Your site doesn't say ${e.said.length === 1 ? "it" : "them"}` : "Writing it again, tighter");
+        setStatus(e.said.length ? `Crossed out ${e.said.length === 1 ? "a line" : `${e.said.length} lines`}. ${own ? "You didn't say" : "Your site doesn't say"} ${e.said.length === 1 ? "it" : "them"}` : "Writing it again, tighter");
       } else if (e.t === "pictures") {
         mem.pictures = asChoices(e.pictures); mem.canDraw = e.canMakeAi; if (e.pictures.length) setStatus("Made a picture");
       } else if (e.t === "done") {
@@ -146,15 +146,15 @@ export default function Tile({ app, feed, pages, piece, brand, site, go, onReady
       else ready.current(app, { at: "failed", why: e.message });
     };
     void (async () => { for (let e = await feed.next(); e; e = await feed.next()) await act(e); })();
-  }, [feed, app, go, pages]);
+  }, [feed, app, go, pages, own]);
 
   const at = piece?.at ?? "idle", done = piece?.at === "ready" ? piece : null, picture = done && done.chosen >= 0 ? done.pictures[done.chosen] : undefined;
   const working = at === "working", writing = !!done || (working && scene === "write"), said = done ? done.text : text;
   const showsList = app === "google" && (done ? !/^\s*</.test(done.text) : listing);
   const line = done ? (done.sent ? done.sent.text : !clean(done) ? "Read this one before it goes out" : postsItself(app) ? "Ready to go out" : "Ready for you to use")
-    : piece?.at === "pass" ? (piece.fine ? "Nothing to fix today" : "Not a good place for you") : piece?.at === "failed" ? "Didn't work this time" : piece?.at === "stopped" ? "Stopped" : working ? status : "Waiting for your website";
+    : piece?.at === "pass" ? (piece.fine ? (own ? "Waiting for a website" : "Nothing to fix today") : "Not a good place for you") : piece?.at === "failed" ? "Didn't work this time" : piece?.at === "stopped" ? "Stopped" : working ? status : "Ready to start";
   // Sent is settled, even when it had a line to read first.
-  const state = done ? (done.sent ? done.sent.ok : clean(done)) ? "yes" : "look" : piece?.at === "pass" && piece.fine ? "yes" : undefined;
+  const state = done ? (done.sent ? done.sent.ok : clean(done)) ? "yes" : "look" : piece?.at === "pass" && piece.fine && !own ? "yes" : undefined;
   const body = <div className="wl-paper" ref={paper}><Lines app={app} text={said} struck={done ? [] : struck} typing={working} listing={showsList} /></div>;
   const pic = picture ? <img className="wl-pic" src={picture.image} alt="" /> : null;
   return (

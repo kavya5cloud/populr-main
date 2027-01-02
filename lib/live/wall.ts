@@ -1,7 +1,7 @@
 import { siteNameFrom } from "@/lib/tools/llms-txt";
 import { fixJobs } from "@/lib/work/find";
 import { fixJob } from "@/lib/work/fix";
-import { readSite, SiteUnreadable, type SiteRead } from "@/lib/work/site";
+import { fromOwner, readSite, siteFromOwner, SiteUnreadable, type SiteRead } from "@/lib/work/site";
 import { writeJob } from "@/lib/work/write";
 import { canDraw } from "./ai-picture";
 import { AgentBrowser, type Look } from "./browser";
@@ -17,13 +17,14 @@ const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).tri
 const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 /** "RYSA Dynamics | Contact" is the Contact page, whichever side of the line the name is on. */
 const pageName = (p: { url: string; title: string }, home: string, brand: string) => (p.url === home ? "Home page" : short(p.title.split(/\s+[|–—·:-]\s+/).find((x) => x.trim() && x.trim().toLowerCase() !== brand.toLowerCase()) ?? new URL(p.url).pathname, 40));
+const yours = (s: string) => s.replace(/\b(Your) site doesn't (say|promise)\b/, "You didn't $2").replace(/isn't on your site\b/, "isn't in what you wrote");
 const wordsOf = (s: SiteRead, url: string): WallEvent => { const p = s.pages.find((x) => x.url === url) ?? s.pages[0]; return { t: "words", url: p.url, title: p.title, lines: p.text.split("\n").slice(0, 40).map((l) => short(l, 220)) }; };
 
 const BUSY = "The writer is busy right now. Try again in a minute.";
 /** Pages opened besides the one they start on. Each takes a few seconds. */
 const MORE_PAGES = 3;
 
-export type WallOpts = { apps?: readonly App[]; brand?: string; about?: string; lang?: string; avoid?: string[]; insist?: boolean; signal: AbortSignal; open?: typeof AgentBrowser.open };
+export type WallOpts = { /** Said by the owner, when there is no website to read. Then `url` is FROM_OWNER. */ words?: { name: string; about: string }; apps?: readonly App[]; brand?: string; about?: string; lang?: string; avoid?: string[]; insist?: boolean; signal: AbortSignal; open?: typeof AgentBrowser.open };
 
 /** How many of them handed something over. */
 export async function runWall(url: string, say: (e: WallEvent) => void, o: WallOpts): Promise<number> {
@@ -35,7 +36,7 @@ export async function runWall(url: string, say: (e: WallEvent) => void, o: WallO
   try {
     say({ t: "open", url });
     // Looking and reading are separate: the browser shows the page, and the reader takes its words.
-    const looking = (o.open ?? AgentBrowser.open)().then(async (b) => {
+    const looking = o.words ? Promise.resolve(null) : (o.open ?? AgentBrowser.open)().then(async (b) => {
       if (!b) return null;
       if (gone()) { await b.close(); return null; }
       browser = b;
@@ -44,11 +45,11 @@ export async function runWall(url: string, say: (e: WallEvent) => void, o: WallO
       return seen?.shot ?? null;
     });
     let site: SiteRead;
-    try { site = await readSite(url); }
+    try { site = o.words ? siteFromOwner(o.words.name, o.words.about) : await readSite(url); }
     catch (e) { if (!(e instanceof SiteUnreadable)) throw e; await looking; say({ t: "error", message: `${e.message} Check the address, or try again in a minute.` }); return 0; }
-    if (!site.pages.some((p) => p.text.replace(/\s/g, "").length > 120)) { await looking; say({ t: "error", message: "There isn't enough text on this site to write from." }); return 0; }
+    if (!o.words && !site.pages.some((p) => p.text.replace(/\s/g, "").length > 120)) { await looking; say({ t: "error", message: "There isn't enough text on this site to write from." }); return 0; }
 
-    const brand = o.brand || siteNameFrom(`<title>${escapeHtml(site.pages[0].title)}</title>`, site.url), salt = `${Date.now()}`;
+    const brand = o.words?.name || o.brand || siteNameFrom(`<title>${escapeHtml(site.pages[0].title)}</title>`, site.url), salt = `${Date.now()}`;
     const batches = TOGETHER.map((b) => b.filter((a) => apps.includes(a))).filter((b) => b.length)
       .map(async (b): Promise<Batch> => {
         const ask = (apps: typeof b, avoid: string[], salt: string) => writeTogether(site, apps, { brand, lang: o.lang, about: o.about, avoid, insist: o.insist, signal: o.signal, salt });
@@ -74,7 +75,7 @@ export async function runWall(url: string, say: (e: WallEvent) => void, o: WallO
         const { pieces, skipped, missing } = await batch;
         if (gone()) return;
         for (const s of skipped) say({ t: "pass", app: s.app, why: s.why });
-        for (const app of missing) say({ t: "fail", app, message: pieces.length || skipped.length ? "Nothing on your site gave this one enough to start from. Try it once more." : BUSY });
+        for (const app of missing) say({ t: "fail", app, message: pieces.length || skipped.length ? o.words ? "This one needs a little more to go on. Add a sentence about what you sell, and try again." : "Nothing on your site gave this one enough to start from. Try it once more." : BUSY });
         const reading = readTogether(site, pieces, { brand, signal: o.signal });
         await Promise.all(pieces.map((p) => finish(p, { site, brand, eyes, reading, say, hand, o, salt })));
       }),
@@ -105,6 +106,7 @@ async function finish(p: Piece, { site, brand, eyes, reading, say, hand, o, salt
     });
   if (gone()) return;
   if (!made) return say({ t: "fail", app, message: BUSY });
+  if (fromOwner(site)) for (const c of made.cut ?? []) c.why = yours(c.why);
   if (PICTURED.includes(app)) say({ t: "pictures", app, pictures: await pictures, canMakeAi: canDraw() });
   hand(app, { title: job.title, quote, work: made, ...(job.search ? { search: job.search } : {}) });
 }
@@ -119,6 +121,7 @@ async function drawFor({ app, card, job }: Piece, near: string | null, o: { bran
 
 /** The Google agent doesn't write posts. It fixes the worst thing the checks measured. */
 async function google(site: SiteRead, brand: string, say: (e: WallEvent) => void, hand: Job["hand"], signal: AbortSignal): Promise<void> {
+  if (fromOwner(site)) return say({ t: "pass", app: "google", fine: true, why: "This agent fixes how a website shows up on Google. It starts as soon as you have one." });
   const jobs = fixJobs(site);
   if (!jobs.length) return say({ t: "pass", app: "google", fine: true, why: `Your site passes all ${site.checks.length} checks for Google and AI assistants. There is nothing to fix today.` });
   for (const job of jobs.slice(0, 2)) {
