@@ -3,15 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import BackLink from "@/app/components/BackLink";
 import { Logo } from "@/app/components/home/Mark";
-import { APPS, type App, type WallEvent } from "@/lib/live/types";
-import type { SocialPlatform } from "@/lib/social/types";
+import { APPS, postsTo, type App, type WallEvent } from "@/lib/live/types";
 import { loadLocal, workspaceId } from "@/lib/store";
 import { FROM_OWNER } from "@/lib/work/types";
 import Autopilot, { JOIN, usePilot } from "./Autopilot";
 import Big from "./Big";
 import { LOOKS, nice, told } from "./apps";
-import { asFile, Feed, type Piece, type Ready, type Sent } from "./feed";
-import Tile, { type Pages } from "./Tile";
+import { readLines, Room, type Feed, type Pages, type Piece, type Ready, type Sent } from "./feed";
+import { sendPiece } from "./send";
+import Tile from "./Tile";
 
 // Every app at once: one website, eight windows, one button. The wall asks the server once and
 // hands each window what is meant for it. It also holds what each one made, so the button sends
@@ -26,8 +26,6 @@ type Words = { name: string; about: string };
 type Kept = { at: number; url: string; brand: string; pieces: Pieces; words?: Words; /** Made before they had an account, and not in it yet. */ loose?: boolean };
 type Problem = { text: string; /** What would get them past it. */ way?: "join" | "tell" };
 const KEPT = "populr-wall", HOURS_6 = 6 * 3_600_000;
-/** What the drafts call each app. The rest are kept as plain words. */
-const DRAFT_FOR: Partial<Record<App, SocialPlatform>> = { linkedin: "linkedin", x: "x", instagram: "instagram_business", facebook: "facebook_pages" };
 /** Puts the words of each finished piece in their account's drafts. Says how many got there. */
 async function toDrafts(pieces: Pieces): Promise<number> {
   let n = 0;
@@ -35,12 +33,11 @@ async function toDrafts(pieces: Pieces): Promise<number> {
     const p = pieces[a];
     if (p?.at !== "ready") continue;
     const text = [p.text, p.made.work.paste].filter(Boolean).join("\n\n");
-    const r = await fetch("/api/social/drafts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ wsid: workspaceId(), title: `${LOOKS[a].name}: ${p.made.title}`, platforms: DRAFT_FOR[a] ? [DRAFT_FOR[a]] : [], content: { text } }) }).catch(() => null);
+    const r = await fetch("/api/social/drafts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ wsid: workspaceId(), title: `${LOOKS[a].name}: ${p.made.title}`, platforms: [postsTo(a)].filter(Boolean), content: { text } }) }).catch(() => null);
     if (r?.ok) n++;
   }
   return n;
 }
-const FAILED = "The connection dropped before this one finished.";
 const NOTHING: Words = { name: "", about: "" };
 /** These pages can't be read by anyone who isn't logged in there. */
 const PROFILE = /^(?:https?:\/\/)?(?:[a-z]+\.)?(instagram\.com|facebook\.com|fb\.com|linkedin\.com|twitter\.com|x\.com|youtube\.com|wa\.me|t\.me)(?:\/@?([\w.-]+))?|^@([\w.]+)$/i;
@@ -77,44 +74,28 @@ export default function Wall() {
   }, []);
 
   const begin = useCallback(async (where: string, apps: readonly App[], extra: { insist?: boolean; avoid?: string[] } = {}) => {
-    const run = new AbortController(), mine = Object.fromEntries(apps.map((a) => [a, new Feed(a, run.signal)])) as Partial<Record<App, Feed>>, each = Object.values(mine);
+    const run = new AbortController(), room = new Room(apps, pages.current, run.signal, calm.current);
     for (const a of apps) { runs.current.get(a)?.abort(); runs.current.set(a, run); }
-    if (calm.current) for (const f of each) f.hurry();
-    setProblem(null); setFeeds((f) => ({ ...f, ...mine })); setPieces((p) => ({ ...p, ...Object.fromEntries(apps.map((a) => [a, { at: "working" } as Piece])) }));
+    setProblem(null); setFeeds((f) => ({ ...f, ...room.feeds })); setPieces((p) => ({ ...p, ...Object.fromEntries(apps.map((a) => [a, { at: "working" } as Piece])) }));
 
-    const over = new Set<App>();
-    let first = true, way: Problem["way"] = from.current ? undefined : "tell";
+    let way: Problem["way"] = from.current ? undefined : "tell";
     const give = (e: WallEvent) => {
-      if ("app" in e) { if (e.t === "done" || e.t === "pass" || e.t === "fail") over.add(e.app); if (e.t === "done") had.current = [...had.current, e.made.title].slice(-16); mine[e.app]?.push(e); return; }
+      if (e.t === "done") had.current = [...had.current, e.made.title].slice(-16);
+      if (e.t === "read") setBrand(e.brand);
       if (e.t === "error") {
         // Nobody could start, so it's said once, above them all.
-        run.abort(); for (const a of apps) over.add(a);
-        setProblem({ text: e.message, way }); setPieces((p) => { const q = { ...p }; for (const a of apps) if (q[a]?.at === "working") delete q[a]; return q; }); return;
+        run.abort();
+        setProblem({ text: e.message, way }); setPieces((p) => { const q = { ...p }; for (const a of apps) if (q[a]?.at === "working") delete q[a]; return q; });
       }
-      if (e.t === "read") setBrand(e.brand);
-      if (e.t === "page" || e.t === "words") {
-        const at = e.t === "page" ? e.shot.url : e.url;
-        pages.current.set(at, e.t === "page" ? { url: at, title: e.shot.title, shot: { ...e.shot, image: asFile(e.shot.image) } } : { url: at, title: e.title, lines: e.lines });
-        // The rest were opened for one window, which turns to them when it gets there.
-        if (!first) return;
-        first = false;
-      }
-      for (const f of each) f.push(e);
+      room.give(e);
     };
     try {
       const saved = loadLocal(), ours = saved?.url && nice(saved.url) === nice(where) ? saved.profile : undefined;
       const res = await fetch("/api/live/wall", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(from.current ? { words: from.current } : { url: where, brand: ours?.name, language: ours?.language }), apps, ...extra }), signal: run.signal });
       if (!res.ok || !res.body) { const d = await res.json().catch(() => null) as { hint?: string; error?: string } | null; way = d?.error === "sign_in_required" ? "join" : undefined; give({ t: "error", message: d?.hint ?? "That didn't work on our side. Try again in a moment." }); return; }
-      const reader = res.body.getReader(), decoder = new TextDecoder();
-      for (let rest = ""; ;) {
-        const { done, value } = await reader.read();
-        rest += decoder.decode(value, { stream: !done });
-        const lines = rest.split("\n"); rest = lines.pop() ?? "";
-        for (const l of lines) if (l.trim()) give(JSON.parse(l) as WallEvent);
-        if (done) break;
-      }
+      await readLines(res, give);
     } catch { /* said below, in each window that was still waiting */ }
-    finally { for (const a of apps) { if (!over.has(a) && !run.signal.aborted) mine[a]?.push({ t: "fail", app: a, message: FAILED }); mine[a]?.end(); } }
+    finally { room.end(); }
   }, []);
 
   const go = useCallback((typed: string, w: Words | null) => {
@@ -151,16 +132,8 @@ export default function Wall() {
   const send = async (app: App): Promise<Sent> => {
     const p = latest.current[app], account = pilot.pilot?.accounts.find((a) => a.platform === app), name = LOOKS[app].name;
     if (p?.at !== "ready" || !account) return { ok: false, text: `Connect ${name} first.` };
-    const picture = app === "x" || p.chosen < 0 ? undefined : p.pictures[p.chosen];
     setSending(app);
-    let sent: Sent, key = p.key;
-    try {
-      const r = await fetch("/api/live/post", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountId: account.id, text: p.text, picture: picture?.image, alt: picture?.alt, idempotencyKey: p.key, wsid: workspaceId() }) });
-      const d = (await r.json().catch(() => null)) as { ok?: boolean; state?: string; permalink?: string; hint?: string } | null;
-      if (d?.ok) sent = { ok: true, text: `It's on ${name}.`, link: d.permalink ?? undefined };
-      else if (d?.state === "queued" || d?.state === "scheduled") sent = { ok: true, text: `${name} is busy. Populr will try again by itself in a few minutes.` };
-      else { if (d) key = crypto.randomUUID(); sent = { ok: false, text: d?.hint ?? `${name} didn't answer. Look there before you press it again.` }; }
-    } catch { sent = { ok: false, text: `The connection dropped. Look at ${name} before you press it again.` }; }
+    const { sent, key } = await sendPiece(p, app, account);
     change(app, { sent, key }); setSending(null);
     return sent;
   };
@@ -195,11 +168,11 @@ export default function Wall() {
       <div className="wl-room">
         <Autopilot pieces={pieces} working={working} made={made} site={site} brand={brand} {...pilot} send={send} onOpen={open} onHurry={() => { for (const f of Object.values(feeds)) f.hurry(); }} onStop={stop} />
         <div className="wl-grid">
-          {APPS.map((a, i) => <Tile key={a} app={a} go={i} feed={feeds[a] ?? null} pages={pages.current} piece={pieces[a] ?? null} brand={brand} site={site} onReady={put} onOpen={open} />)}
+          {APPS.map((a, i) => <Tile key={a} app={a} go={i} feed={feeds[a] ?? null} pages={pages.current} piece={pieces[a] ?? null} brand={brand} site={site} posts={!!pilot.pilot?.live.includes(a)} onReady={put} onOpen={open} />)}
         </div>
         {ready && !working && !told(site) && <section className="wl-next"><p><b>There&apos;s a plan for today too</b><span>Three things worth doing for {nice(site)}, and what to fix so Google and AI assistants can read it.</span></p><a className="lv-btn" href={`/app?url=${encodeURIComponent(nice(site))}`}>See my plan</a></section>}
       </div>
-      {big && shown?.at === "ready" && <Big key={big} app={big} piece={shown} brand={brand} site={site} account={pilot.pilot?.accounts.find((a) => a.platform === big)} busy={sending === big} onChange={(p) => change(big, p)} onSend={() => void send(big)} onAgain={() => again(big)} onClose={() => setBig(null)} />}
+      {big && shown?.at === "ready" && <Big key={big} app={big} piece={shown} brand={brand} site={site} account={pilot.pilot?.accounts.find((a) => a.platform === big)} live={!!pilot.pilot?.live.includes(big)} busy={sending === big} onChange={(p) => change(big, p)} onSend={() => void send(big)} onAgain={() => again(big)} onClose={() => setBig(null)} />}
     </div>
   );
 }

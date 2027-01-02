@@ -35,10 +35,10 @@ export function readPicture(dataUrl: unknown): PictureBytes | null {
 }
 
 /** Puts it in our storage, and gives back what a post needs to find it. */
-export async function keepPicture(tenant: string, p: PictureBytes, altText: string): Promise<Asset> {
+export async function keepPicture(tenant: string, p: PictureBytes, altText: string, madeByAi = false): Promise<Asset> {
   const key = assetKey(tenant, "post-picture", p.mime === "image/png" ? "png" : "jpg");
   await storage().upload({ key, body: p.bytes, contentType: p.mime });
-  return { id: key.split("/").pop()!, kind: "image", uri: key, mime: p.mime, altText, width: p.width, height: p.height };
+  return { id: key.split("/").pop()!, kind: "image", uri: key, mime: p.mime, altText, width: p.width, height: p.height, ...(madeByAi ? { madeByAi } : {}) };
 }
 
 /** The bytes for a post, or null. Never another workspace's, whatever key it was sent. */

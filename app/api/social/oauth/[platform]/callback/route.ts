@@ -3,7 +3,9 @@ import { getSession } from "@/lib/auth";
 import { workspaceKey } from "@/lib/intel";
 import { socialEngine } from "@/lib/social/shared";
 import { readPlatform } from "@/lib/social/api-helpers";
+import { asPage, pagesFor } from "@/lib/social/meta";
 import { exchangeCode, supportsLiveOAuth } from "@/lib/social/oauth-live";
+import { holdLogin } from "@/lib/social/page-choice";
 
 export const runtime = "nodejs";
 
@@ -15,8 +17,16 @@ export const runtime = "nodejs";
 
 const DONE = "/studio/integrations";
 
+/** The page they pressed Connect on, which start/route.ts checked is one of ours. */
+function startedFrom(req: NextRequest): string | null {
+  const platform = req.nextUrl.pathname.split("/").at(-2);
+  try { const next = JSON.parse(req.cookies.get(`populr_oauth_${platform}`)?.value ?? "{}").next; return typeof next === "string" && /^\/(?:app|studio)(?:\/[\w-]+)*$/.test(next) ? next : null; } catch { return null; }
+}
+
 function back(req: NextRequest, params: Record<string, string>) {
-  const to = new URL(DONE, req.nextUrl.origin);
+  // Choosing a Page happens on the settings page, whoever asked. Everything else goes back to them.
+  const to = new URL(params.choose ? DONE : startedFrom(req) ?? DONE, req.nextUrl.origin);
+  if (params.choose) { const from = startedFrom(req); if (from) to.searchParams.set("next", from); }
   for (const [k, v] of Object.entries(params)) to.searchParams.set(k, v);
   return NextResponse.redirect(to, 303);
 }
@@ -60,7 +70,20 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ platform: s
 
   const tenant = await workspaceKey(req.nextUrl.searchParams.get("wsid"));
   if (!tenant) return clear(back(req, { connect: "error", reason: "Your session expired. Sign in and try again." }));
-  const account = await socialEngine().connectAccountWithToken(tenant, platform, exchanged.token);
+
+  // Facebook signs in a person, and a post goes out from a Page. With one Page there is nothing
+  // to ask. With several, only they know which.
+  let token = exchanged.token;
+  if (platform === "facebook_pages") {
+    const pages = await pagesFor(token.accessToken);
+    if ("error" in pages) return clear(back(req, { connect: "error", reason: `Facebook didn't list your Pages: ${pages.error}`.slice(0, 160) }));
+    if (!pages.length) return clear(back(req, { connect: "error", reason: "Facebook shared no Page with Populr. Connect again, and tick your Page when Facebook asks." }));
+    if (pages.length > 1) return holdLogin(clear(back(req, { choose: platform })), session.userId, token.accessToken);
+    const page = await asPage(token.accessToken, pages[0].id);
+    if (!page) return clear(back(req, { connect: "error", reason: "Facebook didn't let Populr post on that Page. Try again." }));
+    token = page;
+  }
+  const account = await socialEngine().connectAccountWithToken(tenant, platform, token);
 
   return clear(back(req, { connect: "ok", platform, handle: account.handle }));
 }

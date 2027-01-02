@@ -29,6 +29,10 @@ const DAY: Item[] = [
     icon: svg(<><path d="M4 11l8-6 8 6" /><path d="M6 10v9h12v-9" /></>),
   },
   {
+    href: "/app/chat", label: "Chat",
+    icon: svg(<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4.5 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" />),
+  },
+  {
     // Outside the studio: the agents get the whole screen.
     href: "/app/live", label: "Watch them work",
     icon: svg(<><rect x="3.5" y="4" width="7" height="7" rx="1.8" /><rect x="13.5" y="4" width="7" height="7" rx="1.8" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.8" /><path d="M14 14l7 2.6-3 1.2-1.3 3z" /></>),

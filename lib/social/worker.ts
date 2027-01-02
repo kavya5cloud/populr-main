@@ -26,7 +26,8 @@ export async function executeJob(job: PublishJob, token: OAuthToken, deps: Worke
   let activeToken = token;
   let refreshedToken: OAuthToken | null = null;
   const check = await adapter.validateConnection(activeToken);
-  if (!check.ok || deps.oauth.needsRefresh(activeToken)) {
+  const soon = !!adapter.refreshWithinMs && activeToken.expiresAt != null && activeToken.expiresAt - deps.now() < adapter.refreshWithinMs;
+  if (!check.ok || soon || deps.oauth.needsRefresh(activeToken)) {
     activeToken = await adapter.refreshToken(activeToken);
     refreshedToken = activeToken;
     const recheck = await adapter.validateConnection(activeToken);

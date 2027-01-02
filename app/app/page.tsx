@@ -5,21 +5,21 @@ import LightField from "@/app/components/home/LightField";
 import "@/app/components/home/site.css";
 import "./dash.css";
 import StudioNav from "@/app/studio/StudioNav";
-import { boardForChat, feedFromBoard, isFix, pickToday } from "@/lib/work/pick";
+import { feedFromBoard, isFix, pickToday } from "@/lib/work/pick";
 import { DOC_KINDS } from "@/lib/work/docs-kinds";
 import type { Board, Job, Work } from "@/lib/work/types";
 import AccountConnections from "@/app/components/AccountConnections";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { loadLocal, loadState, saveState, workspaceId, type Saved, type Profile, type Draft, type ChatMsg, type ChatAction, type FeedEntry, type ChatAgentStep, type ChatSource } from "@/lib/store";
-import { isResearchQuestion } from "@/lib/agents/live/intent";
-import { CANNOT_DO } from "@/lib/launch/command";
+import { CHAT, carry } from "./chat/say";
+import { loadLocal, loadState, saveState, workspaceId, type Saved, type Profile, type Draft, type ChatMsg, type FeedEntry } from "@/lib/store";
 import VoiceCall, { unlockedPlayer } from "./VoiceCall";
 import { carryColdEmail } from "@/app/studio/outreach/handoff";
 import { EmailsDue } from "@/app/studio/outreach/EmailsDue";
 import { CHANNEL_LABELS, formatWindowLabel, channelSchedule, type PublishChannel } from "@/lib/publish-times";
 import { matchGscSite, displaySite } from "@/lib/gsc-match";
 import { fetchPushStatus, subscribePush, unsubscribePush, type PushStatus } from "@/lib/push-client";
-import { AIProcessing } from "@/app/components/ai-processing";
 import { extractJson, LlmJsonError } from "@/lib/llm-json";
 import { isContentEnginePath, SHOW_CONTENT_ENGINE } from "@/lib/flags";
 import Icon from "@/app/components/Icon";
@@ -77,6 +77,7 @@ function isSafeNext(v: string): boolean {
 }
 
 export default function AppPage() {
+  const router = useRouter();
   const [entered, setEntered] = useState(false);
   // Voice calls with the CMO. The button appears only when the server can actually do
   // speech, so nobody taps "Call" to be told it isn't set up.
@@ -122,9 +123,6 @@ export default function AppPage() {
   const [source, setSource] = useState<SourceType>("website");
   const [sourceDesc, setSourceDesc] = useState("");
   const [chatInput, setChatInput] = useState("");
-  const [busyAction, setBusyAction] = useState<number | null>(null);
-  const [typing, setTyping] = useState(false);
-  const [chatMode, setChatMode] = useState<"strategy" | "copy">("strategy");
   const [authUser, setAuthUser] = useState<string | null>(null);
   const [accountsEnabled, setAccountsEnabled] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
@@ -138,7 +136,7 @@ export default function AppPage() {
   const [wasLooking, setWasLooking] = useState(false);
   const [tried, setTried] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
-  const [mtab, setMtab] = useState<"company" | "analytics" | "agents" | "chat">("agents");
+  const [mtab, setMtab] = useState<"company" | "analytics" | "agents">("agents");
   const [gsc, setGsc] = useState<{ configured: boolean; connected: boolean; sites: string[] }>({ configured: false, connected: false, sites: [] });
   const [gscError, setGscError] = useState<string | null>(null);
   const [verifyPopup, setVerifyPopup] = useState(false);
@@ -164,7 +162,6 @@ export default function AppPage() {
     hourClicks: { hour: number; clicks: number }[];
   }>(null);
 
-  const chatBodyRef = useRef<HTMLDivElement>(null);
   const hydrated = useRef(false);
 
   const showToast = (m: string) => { setToast(m); setTimeout(() => setToast(""), 2600); };
@@ -184,19 +181,6 @@ export default function AppPage() {
     const tick = setInterval(() => setNowTick(Date.now()), 60_000);
     return () => clearInterval(tick);
   }, []);
-
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem("cosmos.chatMode");
-      if (stored === "copy" || stored === "strategy") setChatMode(stored);
-    } catch {}
-  }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem("cosmos.chatMode", chatMode);
-    } catch {}
-  }, [chatMode]);
 
   /* ---- hydrate from persistence on mount ---- */
   //
@@ -344,7 +328,7 @@ export default function AppPage() {
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     // clear the local workspace so the signed-out user can't keep using the account's data
-    try { localStorage.removeItem("cosmos.state"); localStorage.removeItem("cosmos.nudgeDismissed"); } catch {}
+    try { localStorage.removeItem("populr-chat"); localStorage.removeItem("cosmos.state"); localStorage.removeItem("cosmos.nudgeDismissed"); } catch {}
     location.reload();
   }
 
@@ -400,8 +384,9 @@ export default function AppPage() {
       try { sessionStorage.setItem(NEXT_KEY, nxt); } catch { /* private mode */ }
     }
     const t = qs.get("tab");
-    if (t === "agents" || t === "analytics" || t === "company" || t === "chat") setMtab(t);
-  }, [authUser, url]);
+    if (t === "agents" || t === "analytics" || t === "company") setMtab(t);
+    else if (t === "chat") router.replace(CHAT);
+  }, [authUser, url, router]);
 
   /* ---- one-time "site not verified" popup when connected but no verified property ---- */
   useEffect(() => {
@@ -447,7 +432,6 @@ export default function AppPage() {
     saveState(s);
   }, [url, profile, competitors, chat, drafts, feed, feedAt, docCache, board, entered, demo, gscSite, recIds]);
 
-  useEffect(() => { chatBodyRef.current?.scrollTo(0, chatBodyRef.current.scrollHeight); }, [chat, typing]);
 
   /* ---- analyze ---- */
   // `override` exists for the home page handoff. Reading only state meant the caller had to
@@ -652,130 +636,11 @@ export default function AppPage() {
     }
   }
 
-  /* ---- chat ---- */
-  /**
-   * Does this instruction correspond to something Populr can actually carry out?
-   *
-   * Deterministic parse on the server (`preview: true` runs nothing), so a question is
-   * never mistaken for an order by a model in a hurry. The answer is only ever an offer:
-   * a false positive costs a button nobody presses, whereas acting on one would schedule
-   * a week of posts because someone asked whether they should.
-   */
-  async function offerFor(text: string): Promise<ChatAction | undefined> {
-    try {
-      const r = await fetch("/api/launch/command", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, preview: true, wsid: workspaceId() }),
-      });
-      const d = await r.json().catch(() => ({}));
-      if (!d?.ok || !d.parsed || CANNOT_DO.includes(d.parsed.intent)) return undefined;
-      return { intent: d.parsed.intent, summary: d.parsed.summary, text };
-    } catch { return undefined; }
-  }
-
-  /** Carry out an offer the founder accepted, and report what actually happened. */
-  async function runAction(msgIndex: number) {
-    const msg = chat[msgIndex];
-    if (!msg?.action || msg.action.ran) return;
-    setBusyAction(msgIndex);
-    try {
-      const r = await fetch("/api/launch/command", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: msg.action.text, wsid: workspaceId() }),
-      });
-      const d = await r.json().catch(() => ({}));
-      const done = d?.outcome?.done || (d?.ok ? "Done." : "That didn't go through.");
-      // Marked on the message, so an offer already taken cannot be taken again by scrolling
-      // back up to it.
-      setChat((c) => c.map((m, i) => (i === msgIndex && m.action ? { ...m, action: { ...m.action, ran: done } } : m)));
-      const details: string[] = Array.isArray(d?.outcome?.details) ? d.outcome.details : [];
-      setChat((c) => [...c, { who: "ai", text: [done, ...details].join("\n"), intent: "action" }]);
-    } catch {
-      showToast("That didn't go through. Try again.");
-    } finally { setBusyAction(null); }
-  }
-
-  /**
-   * A market question, answered by the research and strategy agents in the open.
-   *
-   * Each step arrives as it starts and finishes and is drawn into the same message, so the
-   * founder sees "Searching this week's news…" turn into "81 articles", and a step that
-   * could not run says why. The answer and its numbered sources land last.
-   */
-  async function sendResearch(q: string) {
-    const rid = `r${Date.now().toString(36)}`;
-    const patch = (f: (m: ChatMsg) => ChatMsg) => setChat((c) => c.map((m) => (m.rid === rid ? f(m) : m)));
-    setChat((c) => [...c, { who: "ai", text: "", intent: "research", rid, steps: [], sources: [] }]);
-    try {
-      const r = await fetch("/api/agents/research", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ wsid: workspaceId(), question: q, profile: { name: profile?.name, oneLiner: profile?.oneLiner, audience: profile?.audience, competitors: competitors.map((x) => x.n) } }),
-      });
-      if (!r.ok || !r.body) throw new Error(r.status === 429 ? "Too many research requests — give it a minute." : "research failed");
-      const reader = r.body.getReader();
-      const dec = new TextDecoder();
-      let buf = "";
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        let nl: number;
-        while ((nl = buf.indexOf("\n")) >= 0) {
-          const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
-          if (!line) continue;
-          const e = JSON.parse(line) as { type: string; step?: ChatAgentStep; sources?: ChatSource[]; text?: string };
-          if (e.type === "step" && e.step) {
-            const step = e.step;
-            patch((m) => ({ ...m, steps: [...(m.steps ?? []).filter((s) => s.id !== step.id), step] }));
-          } else if (e.type === "sources" && e.sources) {
-            const sources = e.sources;
-            patch((m) => ({ ...m, sources }));
-          } else if (e.type === "answer") {
-            patch((m) => ({ ...m, text: e.text ?? "" }));
-          }
-        }
-      }
-    } catch (err) {
-      patch((m) => ({ ...m, text: err instanceof Error && /Too many/.test(err.message) ? err.message : "The research didn't go through. Try again in a moment." }));
-    }
-  }
-
-  async function sendChat() {
-    const q = chatInput.trim(); if (!q) return;
-    // Market questions go to the live agents; everything else to the CMO as before.
-    if (isResearchQuestion(q)) {
-      setChatInput(""); setChat((c) => [...c, { who: "me", text: q }]);
-      await sendResearch(q);
-      return;
-    }
-    setChatInput(""); setChat((c) => [...c, { who: "me", text: q }]); setTyping(true);
-    let reply: string;
-    let intent = "strategy";
-    // Asked alongside the answer, not instead of it. The CMO still explains its thinking;
-    // the offer is what turns an explanation into something that happens.
-    const offer = offerFor(q);
-    try {
-      // The server owns classification, evidence retrieval, deterministic decision-making,
-      // and rendering. The browser sends the founder's request, never an assembled prompt.
-      // The server reads the first 4,000 characters, so the oldest turns give way, never the newest.
-      const facts = board ? `CMO: ${boardForChat(board).slice(0, 1_600)}\n` : "";
-      const recentTurns = facts + chat.slice(-6).map((m) => `${m.who === "me" ? "Founder" : "CMO"}: ${m.text}`).join("\n").slice(-(3_900 - facts.length));
-      const lastAi = [...chat].reverse().find((m) => m.who === "ai")?.text || "";
-      const r = await fetch("/api/cmo/respond", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ wsid: workspaceId(), url, profile, question: q, recentTurns, source: lastAi, hasSelection: !!lastAi }),
-      });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.text) throw new Error(d.hint || d.error || "no answer came back");
-      reply = d.text as string;
-      intent = d.intent || "strategy";
-      setDemo(false);
-    } catch (e) {
-      reply = `I couldn't answer that just now (${aiErrorText(e).slice(0, 200)}). Try again in a minute.`;
-    }
-    const action = await offer;
-    setTyping(false); setChat((c) => [...c, { who: "ai", text: reply, intent, action }]);
+  /* ---- the chat has its own page; what is typed here goes there and starts ---- */
+  function ask(text: string) {
+    const said = text.trim();
+    if (!said) return;
+    carry(said); router.push(CHAT);
   }
 
   function reset() {
@@ -865,23 +730,14 @@ export default function AppPage() {
       setGeoBusy(false);
     }
   }
-  const suggestedQuestions = useMemo(() => {
-    const brand = profile?.name || hostOf(url) || "this site";
-    // From today's board, so the first question is about something on this screen.
-    const first = board ? pickToday(board.jobs)[0] : undefined;
-    const about = board?.jobs.find((j) => j.agent === "x" || j.agent === "linkedin" || j.agent === "ugc")?.title;
-    return chatMode === "copy"
-      ? [
-          `Write a better first line for ${hostOf(url) || "my site"}`,
-          about ? `Write an Instagram caption about this: ${about}` : `Write an Instagram caption for ${brand}`,
-          `Write a WhatsApp message to past customers`,
-        ]
-      : [
-          first ? `Why start with "${first.title}"?` : `What should I do first?`,
-          `Which of these can I skip this week?`,
-          `Who should ${brand} be selling to?`,
-        ];
-  }, [chatMode, profile, url, board]);
+  // From today's board, so the first ones are about something on this screen.
+  const toAsk = useMemo(() => {
+    const first = board ? pickToday(board.jobs)[0] : undefined, about = board?.jobs.find((j) => j.agent === "linkedin" || j.agent === "x" || j.agent === "ugc")?.title;
+    return [
+      "Write today's posts", about ? `Write a LinkedIn post: ${about}` : "Write a LinkedIn post about what we do best", "Draw a picture for our next post",
+      "Find businesses that would buy from us, and email them", first ? `Why start with "${first.title}"?` : "What should I do first?", "What's scheduled?",
+    ];
+  }, [board]);
 
   /* ================= ONBOARDING ================= */
   const steps = ["opening your site", "reading its main pages", "running the checks", "finding what's worth doing", "making sure every idea quotes your site"];
@@ -1071,7 +927,7 @@ export default function AppPage() {
                 <div className="doc-foot">
                   {doc.checked.find && <a className="td-go" href={doc.checked.find.href} onClick={() => carryColdEmail(doc.title, doc.checked?.find?.search ?? "", doc.body)}>{doc.checked.find.label}</a>}
                   <a className={doc.checked.find ? "td-do" : "td-go"} href={doc.checked.link.href} target={/^(?:\/|mailto:)/.test(doc.checked.link.href) ? undefined : "_blank"} rel="noopener noreferrer">{doc.checked.link.label}</a>
-                  {doc.checked.find && <p>Populr writes a line about each business from its own site. You press send, from your own mailbox.</p>}
+                  {doc.checked.find && <p>Populr writes a line about each business from its own site, and you watch them go out from your own address.</p>}
                 </div>
               )}
               {!looking && doc.agent === "articles" && <SaveToWordPress key={doc.title} title={doc.title} text={doc.body} />}
@@ -1212,7 +1068,7 @@ export default function AppPage() {
           <main className="dash2-main">
             <div className="dash2-tabs" role="tablist" aria-label="Dashboard">
               {([["agents", "Today"], ["analytics", "Site and numbers"], ["company", "Your business"]] as const).map(([id, label]) => (
-                <button key={id} role="tab" id={`tab-${id}`} aria-selected={mtab === id || (id === "agents" && mtab === "chat")} aria-controls={`view-${id}`} onClick={() => setMtab(id)}>{label}</button>
+                <button key={id} role="tab" id={`tab-${id}`} aria-selected={mtab === id} aria-controls={`view-${id}`} onClick={() => setMtab(id)}>{label}</button>
               ))}
             </div>
 
@@ -1442,10 +1298,10 @@ export default function AppPage() {
           </section>
           </main>
 
-          {/* CHAT */}
-          <aside className="dash2-chat" aria-label="Your CMO">
+          {/* Where they type. The work happens on /app/chat, with the whole screen for it. */}
+          <aside className="dash2-chat" aria-label="Ask your agents">
             <div className="col-head">
-              <span className="ct">Ask your CMO</span>
+              <span className="ct">Ask your agents</span>
               {voiceReady && (
                 <button type="button" className="vc-start" onClick={() => { callPlayer.current = unlockedPlayer(); setCalling(true); }} aria-label="Start a voice call with your AI CMO">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -1456,95 +1312,14 @@ export default function AppPage() {
               )}
             </div>
             {calling && <VoiceCall profile={{ name: profile?.name, oneLiner: profile?.oneLiner, audience: profile?.audience }} player={callPlayer.current} onClose={() => setCalling(false)} />}
-            <div className="col-body chat-body" ref={chatBodyRef}>
-              <div className="chat-tools">
-                <div className="chat-mode" role="tablist" aria-label="Chat mode">
-                  <button type="button" className={chatMode === "strategy" ? "on" : ""} onClick={() => setChatMode("strategy")}>Strategy</button>
-                  <button type="button" className={chatMode === "copy" ? "on" : ""} onClick={() => setChatMode("copy")}>Copy</button>
-                </div>
-                <span className="chat-hint">{chatMode === "copy" ? "Writes it for you" : "Helps you decide"}</span>
-              </div>
-              <div className="chat-chips" aria-label="Suggested prompts">
-                {suggestedQuestions.map((s) => (
-                  <button key={s} type="button" className="chat-chip" onClick={() => setChatInput(s)}>{s}</button>
-                ))}
-              </div>
-              {chat.map((m, i) => {
-                const isContent = m.who === "ai" && ["content", "edit", "transform"].includes(m.intent || "");
-                const label = m.who === "me" ? "you" : isContent ? "deliverable" : "AI CMO";
-                return (
-                  <div key={i} style={{ display: "contents" }}>
-                    <span className={"msg-meta" + (m.who === "me" ? " me" : "")}>{label}</span>
-                    <div className={"msg " + m.who + (isContent ? " deliverable" : "")}>
-                      {/* The live agents' steps, in the order they ran. */}
-                      {m.steps && m.steps.length > 0 && (
-                        <ol className="agent-steps" aria-label="What the agents did">
-                          {m.steps.map((s) => (
-                            <li key={s.id} className={"agent-step " + s.status}>
-                              <span className="agent-step-mark" aria-hidden="true" />
-                              <span className="agent-step-body">
-                                <span className="agent-step-who">{s.agent}</span>
-                                <span className="agent-step-label">{s.label}</span>
-                                {s.detail && <span className="agent-step-detail">{s.detail}</span>}
-                              </span>
-                            </li>
-                          ))}
-                        </ol>
-                      )}
-                      {m.text}
-                      {m.sources && m.sources.length > 0 && (
-                        <ol className="agent-sources" aria-label="Sources">
-                          {m.sources.map((s) => (
-                            <li key={s.n}>
-                              <span className="agent-src-n">{s.n}</span>
-                              <a href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a>
-                              <span className="agent-src-via">{[s.via, s.publisher].filter(Boolean).join(" · ")}</span>
-                            </li>
-                          ))}
-                        </ol>
-                      )}
-                      {m.who === "ai" && (
-                        <div className="msg-actions">
-                          <button onClick={() => { navigator.clipboard?.writeText(m.text).then(() => showToast("Copied")); }}>Copy</button>
-                        </div>
-                      )}
-                      {/* What it can do about what it just said.
-                          Restated before it runs and never run on its own: the parse is
-                          deterministic but the instruction was written by a person, and
-                          "should we publish now?" and "publish now" are one word apart. */}
-                      {m.action && (
-                        <div className="msg-do">
-                          {m.action.ran ? (
-                            <span className="msg-done">{m.action.ran}</span>
-                          ) : (
-                            <>
-                              <span className="msg-do-what">{m.action.summary}</span>
-                              <button
-                                className="msg-do-go"
-                                disabled={busyAction === i}
-                                onClick={() => runAction(i)}
-                              >
-                                {busyAction === i ? "Working…" : "Do it"}
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-              {typing && (
-                <div className="chat-processing">
-                  <AIProcessing requestType={chatMode === "copy" ? "creative" : "strategy"} active={typing} />
-                </div>
-              )}
-            </div>
-            <div className="chat-foot">
-              <div className="chatbox">
-                <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && sendChat()} placeholder="Ask about your marketing" aria-label="Ask your CMO" autoComplete="off" />
-                <button className="send" onClick={sendChat} aria-label="Send">↑</button>
-              </div>
+            <div className="col-body ask-body">
+              <h2>What should we get done?</h2>
+              <p>Type it, and your agents do it while you watch. Nothing goes out until you press the button.</p>
+              <form className="ask-box" onSubmit={(e) => { e.preventDefault(); ask(chatInput); }}>
+                <textarea rows={3} value={chatInput} maxLength={2_000} onChange={(e) => setChatInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ask(chatInput); } }} placeholder="Write a LinkedIn post about our new price, and post it tomorrow at 9" aria-label="What should we get done?" />
+                <button disabled={!chatInput.trim()}>Do it</button>
+              </form>
+              <div className="ask-list" aria-label="Things to ask for">{toAsk.map((q) => <button key={q} type="button" onClick={() => ask(q)}>{q}</button>)}</div>
             </div>
           </aside>
         </div>
@@ -1554,12 +1329,12 @@ export default function AppPage() {
             ["agents", "calendar", "Today"],
             ["analytics", "chart", "Site"],
             ["company", "library", "Business"],
-            ["chat", "brain", "Ask"],
           ] as const).map(([id, ic, label]) => (
             <button key={id} className={mtab === id ? "on" : ""} onClick={() => setMtab(id)}>
               <span className="mi"><Icon name={ic} size={18} /></span>{label}
             </button>
           ))}
+          <Link href={CHAT}><span className="mi"><Icon name="brain" size={18} /></span>Chat</Link>
         </div>
       </div>
 

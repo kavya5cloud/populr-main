@@ -45,7 +45,7 @@ const SECTIONS: { group: string; items: Item[] }[] = [
   {
     group: "Developer",
     items: [
-      { id: "callbacks", label: "Callback URLs", blurb: "The exact redirect URLs to register in your LinkedIn and X developer apps.", icon: "doc" },
+      { id: "callbacks", label: "Callback URLs", blurb: "The exact redirect URLs to register in the LinkedIn, X, Meta and Slack developer apps.", icon: "doc" },
     ],
   },
 ];
@@ -54,7 +54,7 @@ const ALL: Item[] = SECTIONS.flatMap((g) => g.items);
 const isSectionId = (v: string): v is SectionId => ALL.some((i) => i.id === v);
 
 /**
- * The exact callback URLs to register in the LinkedIn and X developer apps.
+ * The exact callback URLs to register in each developer app.
  *
  * Read from window.location.origin, which is the same origin the server builds redirect_uri
  * from — so what is shown is what actually gets sent. Providers compare that string exactly
@@ -69,8 +69,8 @@ function CallbackUrls() {
   if (!origin) return null;
   return (
     <div className="set-callbacks">
-      <code>{origin}/api/social/oauth/linkedin/callback</code>
-      <code>{origin}/api/social/oauth/x/callback</code>
+      {["linkedin", "x", "instagram_business", "facebook_pages", "threads"].map((p) => <code key={p}>{origin}/api/social/oauth/{p}/callback</code>)}
+      <code>{origin}/api/slack/callback</code>
       <p className="set-hint">
         Paste them exactly. A trailing slash or the wrong host is rejected after the person has
         already approved access, which looks like the connection silently failing.

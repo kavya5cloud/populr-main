@@ -40,7 +40,7 @@ const postgres = () => {
 /** A platform that remembers what was put on it. */
 function platform(answer: (text: string) => Partial<PublishResult> = () => ({})) {
   const up: string[] = [], real = createAdapterRegistry(() => NOW).get("linkedin")!;
-  const adapter = new Proxy(real, { get: (t, k) => k !== "publish" ? Reflect.get(t, k).bind?.(t) ?? Reflect.get(t, k) : async (r: { content: { text: string } }) => {
+  const adapter = new Proxy(real, { get: (t, k) => k !== "publish" ? Reflect.get(t, k)?.bind?.(t) ?? Reflect.get(t, k) : async (r: { content: { text: string } }) => {
     const a = answer(r.content.text);
     if (a.ok !== false) up.push(r.content.text);
     return { ok: true, platform: "linkedin", externalId: `x${up.length}`, permalink: "https://example.com/p", at: NOW, ...a };

@@ -12,6 +12,19 @@
 .dash2-main>*{max-width:780px;margin-inline:auto}
 .dash2-chat{display:flex;flex-direction:column;min-height:0;min-width:0;border-left:1px solid var(--line);background:var(--panel)}
 .dash2-chat .ct{font-size:14px;font-weight:500;color:var(--fg)}
+.dash2-chat .ask-body{display:flex;flex-direction:column;gap:12px;padding:22px 18px}
+.ask-body h2{font-size:24px;font-weight:500;letter-spacing:-.03em;line-height:1.12;text-wrap:balance}
+.ask-body p{color:var(--dim);font-size:14.5px;line-height:1.45}
+.ask-box{display:grid;gap:8px;margin-top:4px;padding:10px;border:1px solid var(--edge-strong);border-radius:16px;background:#fff}
+.ask-box:focus-within{border-color:var(--fg)}
+.dash2-chat .ask-box textarea{width:100%;min-height:84px;padding:4px 6px;border:0;outline:none;background:none;color:var(--fg);font:inherit;font-size:15.5px;line-height:1.45;resize:none}
+.ask-box textarea::placeholder{color:var(--dim);opacity:1}
+.ask-box button{justify-self:end;min-height:42px;padding:0 20px;border:0;border-radius:11px;background:var(--fg);color:#fff;font-size:15px;font-weight:500}
+.ask-box button:disabled{background:var(--panel2);color:var(--dim)}
+.ask-list{display:grid}
+.ask-list button{padding:12px 2px;border:0;border-top:1px solid var(--line);background:none;color:var(--fg);font-size:14.5px;line-height:1.4;text-align:left}
+.ask-list button:first-child{border-top:0}
+.ask-list button:hover{color:var(--acc-text)}
 
 .dash2-tabs{display:flex;gap:4px;margin-bottom:30px;border-bottom:1px solid var(--line)}
 .dash2-tabs button{min-height:44px;padding:0 12px;margin-bottom:-1px;background:none;border:0;border-bottom:2px solid transparent;color:var(--dim);font-size:14px;font-weight:500;cursor:pointer}
@@ -199,14 +212,10 @@
   .dash2-body{display:block;flex:1 0 auto}
   .dash2-main{overflow:visible;padding:22px 16px 36px}
   .dash2-tabs{display:none}
-  .dash2-chat{display:none;border:0;min-height:calc(100svh - 118px)}
-  [data-tab=chat] .dash2-main{display:none}
-  [data-tab=chat] .dash2-chat{display:flex}
-  .dash2-chat .col-body{overflow:visible;flex:1 0 auto}
-  .dash2-chat .chat-foot{position:sticky;bottom:calc(58px + env(safe-area-inset-bottom));background:var(--panel)}
-  .dash2-chat .chatbox input{font-size:16px}
+  /* The bar at the bottom has the chat, and it gets the whole screen there. */
+  .dash2-chat{display:none}
   .dash2 .mobilenav{display:flex;position:sticky;bottom:0;z-index:40;border-top:1px solid var(--line);background:var(--panel);padding-bottom:env(safe-area-inset-bottom)}
-  .dash2 .mobilenav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-height:57px;padding:9px 0 8px;background:none;border:0;color:var(--dim);font-size:12px}
+  .dash2 .mobilenav :is(button,a){text-decoration:none;flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-height:57px;padding:9px 0 8px;background:none;border:0;color:var(--dim);font-size:12px}
   .dash2 .mobilenav button.on{color:var(--acc-text);font-weight:500}
   .td-top li{padding:18px 18px 20px}
   .td-top h3{font-size:18.5px}

@@ -30,7 +30,7 @@ const piece = (place: App, over: Partial<Said> = {}): Said => ({ place, title: `
 const WRITERS = APPS.filter((a) => a !== "google");
 let host = 0; const site = () => `https://latewren${host++}.example.com/`;
 const prompts = () => generate.mock.calls.map((c) => c[0].prompt as string), asks = () => prompts().filter((p) => p.includes('"pieces":['));
-const places = (prompt: string) => APPS.filter((a) => prompt.includes(`\n${a.toUpperCase()}. `));
+const places = (prompt: string): App[] => APPS.filter((a) => prompt.includes(`\n${a.toUpperCase()}. `));
 
 async function watch(url: string, o: Partial<WallOpts> & { stop?: AbortController } = {}) {
   const seen: WallEvent[] = [], stop = o.stop ?? new AbortController();

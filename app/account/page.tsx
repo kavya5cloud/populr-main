@@ -40,13 +40,15 @@ export default function Account() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ wsid: "account", state: { url: "", profile: null, competitors: [], chat: [], drafts: [], feed: {}, rankings: [], docs: {} } }),
     }).catch(() => {});
-    try { localStorage.removeItem("cosmos.state"); } catch {}
+    try { localStorage.removeItem("cosmos.state"); localStorage.removeItem("populr-chat"); } catch {}
     window.location.href = "/app";
   }
 
   async function logout() {
     setBusy(true);
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    // What the account had on this screen goes with it, the same as logging out from the dashboard.
+    try { localStorage.removeItem("cosmos.state"); localStorage.removeItem("populr-chat"); } catch {}
     window.location.href = "/app";
   }
   async function disconnectGoogle() {

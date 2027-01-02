@@ -2,18 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import Icon from "@/app/components/Icon";
-import { postsItself, type App, type Shot, type Spot, type WallEvent } from "@/lib/live/types";
+import type { App, Shot, Spot, WallEvent } from "@/lib/live/types";
 import { LOOKS, nice, spoken, told } from "./apps";
-import { asChoices, clean, type Choice, type Feed, type Piece } from "./feed";
+import { asChoices, clean, type Choice, type Feed, type Page, type Pages, type Piece } from "./feed";
 
 // One agent's window. The server did the work and said what it did; this plays it back at a speed
 // a person can follow. The cursor only goes to places the agent was really looking at, and the
 // words are typed from the real draft. When the server is still busy, the window says so and waits.
 
 type Scene = "site" | "write";
-export type Page = { url: string; title: string } & ({ shot: Shot; lines?: undefined } | { shot?: undefined; lines: string[] });
-/** The pages that were opened, shared by every window. */
-export type Pages = Map<string, Page>;
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 const common = (a: string, b: string) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return i; };
@@ -36,8 +33,8 @@ function Lines({ app, text, struck, typing, listing }: { app: App; text: string;
   })}</>;
 }
 
-export default function Tile({ app, feed, pages, piece, brand, site, go, onReady, onOpen }: {
-  app: App; feed: Feed | null; pages: Pages; piece: Piece | null; brand: string; site: string; go: number;
+export default function Tile({ app, feed, pages, piece, brand, site, go, posts, was, onReady, onOpen }: {
+  app: App; feed: Feed | null; pages: Pages; piece: Piece | null; brand: string; site: string; go: number; /** Populr can post here for them. */ posts: boolean; /** The words being changed, when this isn't a new piece. */ was?: string;
   onReady: (app: App, p: Piece) => void; onOpen: (app: App) => void;
 }) {
   const look = LOOKS[app], own = told(site);
@@ -49,8 +46,8 @@ export default function Tile({ app, feed, pages, piece, brand, site, go, onReady
 
   useEffect(() => {
     if (!feed) return;
-    const { signal } = feed, mem = { text: "", page: null as Page | null, scene: "site" as Scene, pictures: [] as Choice[], canDraw: false };
-    setScene("site"); setAddress(""); setStatus(own ? "Reading what you wrote" : "Opening your website"); setPage(null); setMarks([]); setMarked(-1); setText(""); setStruck([]); setListing(false);
+    const { signal } = feed, mem = { text: was ?? "", page: null as Page | null, scene: (was ? "write" : "site") as Scene, pictures: [] as Choice[], canDraw: false };
+    setScene(was ? "write" : "site"); setAddress(""); setStatus(was ? "Reading what you asked for" : own ? "Reading what you wrote" : "Opening your website"); setPage(null); setMarks([]); setMarked(-1); setText(was ?? ""); setStruck([]); setListing(false);
     setCursor({ x: 30 + go * 9, y: 24, ms: 0, press: false });
 
     const wait = (ms: number) => new Promise<void>((ok) => { if (feed.fast || signal.aborted) return ok(); const t = setTimeout(done, ms); function done() { clearTimeout(t); signal.removeEventListener("abort", done); ok(); } signal.addEventListener("abort", done, { once: true }); });
@@ -146,12 +143,12 @@ export default function Tile({ app, feed, pages, piece, brand, site, go, onReady
       else ready.current(app, { at: "failed", why: e.message });
     };
     void (async () => { for (let e = await feed.next(); e; e = await feed.next()) await act(e); })();
-  }, [feed, app, go, pages, own]);
+  }, [feed, app, go, pages, own, was]);
 
   const at = piece?.at ?? "idle", done = piece?.at === "ready" ? piece : null, picture = done && done.chosen >= 0 ? done.pictures[done.chosen] : undefined;
   const working = at === "working", writing = !!done || (working && scene === "write"), said = done ? done.text : text;
   const showsList = app === "google" && (done ? !/^\s*</.test(done.text) : listing);
-  const line = done ? (done.sent ? done.sent.text : !clean(done) ? "Read this one before it goes out" : postsItself(app) ? "Ready to go out" : "Ready for you to use")
+  const line = done ? (done.sent ? done.sent.text : !clean(done) ? "Read this one before it goes out" : posts ? "Ready to go out" : "Ready for you to use")
     : piece?.at === "pass" ? (piece.fine ? (own ? "Waiting for a website" : "Nothing to fix today") : "Not a good place for you") : piece?.at === "failed" ? "Didn't work this time" : piece?.at === "stopped" ? "Stopped" : working ? status : "Ready to start";
   // Sent is settled, even when it had a line to read first.
   const state = done ? (done.sent ? done.sent.ok : clean(done)) ? "yes" : "look" : piece?.at === "pass" && piece.fine && !own ? "yes" : undefined;

@@ -1,8 +1,8 @@
 // The parts of a cold email that aren't left to the model: a way to say no, a name at the
 // bottom, and an honest subject line.
 //
-// Populr writes these and never sends them. Each one goes from the owner's own mailbox, one
-// person at a time, after they have filled in who it is for.
+// Each one goes from the owner's own mailbox, one person at a time, when they say so
+// (lib/outreach/mailbox.ts), or opens there for them to send.
 
 export const SECOND = "If they don't answer in four days, send this:";
 /** What makes it a letter and not a mailshot, and only the owner can write it. */

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { createAdapterRegistry } from "@/lib/social/registry";
 import { SOCIAL_PLATFORMS, type SocialPlatform } from "@/lib/social/types";
 import { PUBLISH_CHANNELS, formatWindowLabel, type PublishChannel } from "@/lib/publish-times";
+import { CONTENT_FORMATS, FORMAT_META, type ContentFormat } from "./formats";
 
 // One prompt → a publishable set.
 //
@@ -15,23 +16,7 @@ import { PUBLISH_CHANNELS, formatWindowLabel, type PublishChannel } from "@/lib/
 // Deterministic by construction — the same prompt yields the same plan, which is what makes
 // it testable and what makes an approved draft the draft that ships.
 
-export const CONTENT_FORMATS = [
-  "post", "thread", "blog", "email", "landing_page", "announcement", "carousel", "video_script",
-] as const;
-export type ContentFormat = (typeof CONTENT_FORMATS)[number];
-
-export const FORMAT_META: Record<ContentFormat, { label: string; blurb: string; longForm: boolean }> = {
-  post: { label: "Text post", blurb: "One idea, one platform-native post.", longForm: false },
-  thread: { label: "Thread", blurb: "A sequence that earns the next line.", longForm: false },
-  blog: { label: "Blog", blurb: "The long argument, for search and depth.", longForm: true },
-  email: { label: "Email", blurb: "Direct to the list, with one ask.", longForm: true },
-  landing_page: { label: "Landing page", blurb: "Headline, proof, and a single action.", longForm: true },
-  announcement: { label: "Product announcement", blurb: "What shipped, who it's for, why it matters.", longForm: true },
-  carousel: { label: "Carousel", blurb: "Slide-by-slide, built to be swiped.", longForm: false },
-  // A written deliverable, not a video. The label says so in both halves on purpose: this
-  // produces the pages someone takes to a shoot, and Populr does not hold the camera.
-  video_script: { label: "Video script and shot list", blurb: "The words, the shots and the caption — for someone else to film.", longForm: true },
-};
+export { CONTENT_FORMATS, FORMAT_META, type ContentFormat };
 
 export type ComposeInput = {
   tenant: string;

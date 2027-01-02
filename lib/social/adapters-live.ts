@@ -6,9 +6,11 @@ import type {
 } from "./types";
 import { appCredential } from "./app-credentials";
 import { LINKEDIN_VERSION } from "./linkedin-pages";
+import { FacebookPagesAdapter, InstagramAdapter, ThreadsAdapter } from "./meta";
 import { loadPicture, type LoadPicture } from "./pictures";
+import { asJpeg } from "./public-picture";
 
-// Live adapters for LinkedIn and X.
+// Live adapters for LinkedIn and X. Instagram, Facebook and Threads are in meta.ts.
 //
 // These implement exactly the same SocialAdapter interface as the reference ones, so the
 // scheduler, queue and workers are unchanged — they only ever talk to the interface.
@@ -211,37 +213,57 @@ export class LinkedInAdapter implements SocialAdapter {
 
 // ---------------------------------------------------------------- X
 
+export const X_API = "https://api.x.com";
+
+/** X's own limit for a picture on a post. */
+const X_PICTURE_BYTES = 5 * 1024 * 1024;
+
 /**
- * X posts via the v2 tweets endpoint.
+ * X posts, with words and one picture.
  *
- * Write access requires a paid API tier; on a free project the post call answers 403. That
- * surfaces as a plain non-retryable failure rather than a silent success.
- *
- * Media, like LinkedIn's, needs a separate upload endpoint and is not implemented.
+ * X charges the app for every post, from credit bought in advance. With none left the post is
+ * refused, which comes back as a plain failure.
  */
 export class XAdapter implements SocialAdapter {
   readonly platform: SocialPlatform = "x";
-  constructor(private now: () => number = Date.now) {}
+  constructor(private now: () => number = Date.now, private load: LoadPicture = loadPicture) {}
 
   constraints(): PlatformConstraints {
-    return { platform: this.platform, ...CONSTRAINTS.x, maxAssets: 0, allowsVideo: false };
+    return { platform: this.platform, ...CONSTRAINTS.x, maxAssets: 1, allowsVideo: false };
+  }
+
+  /** Puts the picture on X. Nothing has been posted yet, so a failure here is safe to try again. */
+  private async upload(req: PublishRequest, token: OAuthToken): Promise<{ id: string } | { error: string; again: boolean }> {
+    const p = await this.load(req.tenant, req.assets[0]).catch(() => null);
+    if (!p) return { error: "the picture for this post is missing, so nothing was posted", again: false };
+    const small = p.bytes.length <= X_PICTURE_BYTES ? p : { bytes: await asJpeg(p.bytes), mime: "image/jpeg" };
+    const body = new FormData();
+    body.set("media", new Blob([small.bytes as BlobPart], { type: small.mime }), small.mime === "image/png" ? "picture.png" : "picture.jpg");
+    body.set("media_category", "tweet_image");
+    const r = await request(`${X_API}/2/media/upload`, { method: "POST", headers: { Authorization: `Bearer ${token.accessToken}` }, body, timeoutMs: 30_000 });
+    const id = (r.body as { data?: { id?: unknown } } | null)?.data?.id;
+    if (r.status === 403) return { error: "X didn't take the picture. Connect X again, so Populr may send pictures", again: false };
+    return r.ok && typeof id === "string" ? { id } : { error: `X didn't take the picture: ${describeError(r)}`, again: isRetryable(r.status) };
   }
 
   async publish(req: PublishRequest, token: OAuthToken): Promise<PublishResult> {
     const at = this.now();
-    const err = checkConstraints(this.platform, req);
+    const err = checkConstraints(this.platform, req) ?? (req.assets.some((a) => a.kind !== "image") ? "only a picture can go on an X post" : null);
     if (err) return failure(this.platform, at, err, false);
 
-    const res = await request("https://api.twitter.com/2/tweets", {
+    const picture = req.assets.length ? await this.upload(req, token) : null;
+    if (picture && "error" in picture) return failure(this.platform, at, picture.error, picture.again);
+
+    const res = await request(`${X_API}/2/tweets`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token.accessToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ text: req.content.text }),
+      body: JSON.stringify({ text: req.content.text, ...(picture ? { media: { media_ids: [picture.id] } } : {}), ...(req.assets[0]?.madeByAi ? { made_with_ai: true } : {}) }),
     });
 
     if (noAnswer(res)) return unclear(this.platform, at, "X didn't answer in time");
     if (!res.ok) {
-      const detail = res.status === 403
-        ? `X refused the post — v2 write access needs a paid API tier (${describeError(res)})`
+      const detail = res.status === 403 || res.status === 402
+        ? `X refused the post. The X app may be out of credit, or not allowed to post (${describeError(res)})`
         : describeError(res);
       return failure(this.platform, at, detail, isRetryable(res.status));
     }
@@ -260,7 +282,7 @@ export class XAdapter implements SocialAdapter {
 
   async delete(externalId: string, token: OAuthToken): Promise<{ ok: boolean; error?: string }> {
     if (!externalId) return { ok: false, error: "no post id" };
-    const res = await request(`https://api.twitter.com/2/tweets/${encodeURIComponent(externalId)}`, {
+    const res = await request(`${X_API}/2/tweets/${encodeURIComponent(externalId)}`, {
       method: "DELETE", headers: { Authorization: `Bearer ${token.accessToken}` },
     });
     if (res.status === 404) return { ok: true };
@@ -273,7 +295,7 @@ export class XAdapter implements SocialAdapter {
     if (!app || !token.refreshToken) return token;
 
     const basic = Buffer.from(`${app.clientId}:${app.clientSecret}`).toString("base64");
-    const res = await request("https://api.twitter.com/2/oauth2/token", {
+    const res = await request(`${X_API}/2/oauth2/token`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded", Authorization: `Basic ${basic}` },
       body: new URLSearchParams({
@@ -300,7 +322,7 @@ export class XAdapter implements SocialAdapter {
     if (!token.accessToken) return { ok: false, status: "disconnected" };
     if (token.expiresAt != null && token.expiresAt <= this.now()) return { ok: false, status: "expired", detail: "token expired" };
 
-    const res = await request("https://api.twitter.com/2/users/me", {
+    const res = await request(`${X_API}/2/users/me`, {
       headers: { Authorization: `Bearer ${token.accessToken}` },
     });
     if (res.status === 401) return { ok: false, status: "expired", detail: "X rejected the token" };
@@ -316,6 +338,9 @@ export function createLiveAdapters(now: () => number = Date.now): Partial<Record
   const out: Partial<Record<SocialPlatform, SocialAdapter>> = {};
   if (appCredential("linkedin")) out.linkedin = new LinkedInAdapter(now);
   if (appCredential("x")) out.x = new XAdapter(now);
+  if (appCredential("instagram_business")) out.instagram_business = new InstagramAdapter(now);
+  if (appCredential("facebook_pages")) out.facebook_pages = new FacebookPagesAdapter(now);
+  if (appCredential("threads")) out.threads = new ThreadsAdapter(now);
   return out;
 }
 

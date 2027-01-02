@@ -62,16 +62,66 @@ const COPY: Record<RowState, { status: string; hint?: string }> = {
   // Built, working, and behind the plan — unlike `soon`, which is not built at all. Two
   // different sentences on purpose: this one is a thing you can buy today.
   needs_plan: { status: "Pro", hint: "Subscribe to connect" },
-  // "Coming to Pro", not "Available in Pro".
-  //
-  // These four have no adapter at all — createLiveAdapters() returns LinkedIn and X and
-  // nothing else — and Instagram and Facebook additionally need Meta's approval, which is
-  // still pending. "Available in Pro" tells someone that buying Pro gets them Instagram
-  // publishing. They would pay and find nothing works, which is a refund and a review.
-  //
-  // One word apart, and it is the difference between a roadmap note and a false claim.
+  // "Coming to Pro", not "Available in Pro". Pinterest has no connection at all, and Meta's three
+  // stay here for everyone but its testers until Meta has approved the app (openTo in
+  // lib/social/app-credentials). "Available" would sell somebody a thing that doesn't work.
   soon: { status: "Soon", hint: "Coming to Pro" },
 };
+
+type Back = { ok: boolean; text: string } | { choose: true; next: string | null };
+const NAMED = new Map([...PLATFORM_CHOICES.map((p) => [p.platform as string, p.label] as const), ["slack", "Slack"] as const]);
+
+/** Read off the address once, then taken out of it, so a reload doesn't say it again. */
+export function whatHappened(): Back | null {
+  const q = new URLSearchParams(window.location.search), how = q.get("connect"), choose = q.get("choose");
+  if (!how && !choose) return null;
+  window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+  if (choose) return { choose: true, next: q.get("next") };
+  const name = NAMED.get(q.get("platform") ?? "") ?? "Your account";
+  return how === "ok" ? { ok: true, text: `${name} is connected${q.get("handle") ? ` as ${q.get("handle")}` : ""}.` }
+    : { ok: false, text: `That didn't connect. ${(q.get("reason") ?? "Try again.").slice(0, 200)}` };
+}
+
+/** Facebook signs in a person, and a post goes out from a Page. Which one is theirs to say. */
+function ChoosePage({ onDone }: { onDone: (r: Back) => void }) {
+  const [pages, setPages] = useState<{ id: string; name: string }[] | null>(null), [busy, setBusy] = useState("");
+  const ask = useCallback(async (id?: string) => {
+    const failed = { ok: false, text: "Facebook didn't answer. Press Connect and try again." };
+    try {
+      const r = await fetch("/api/social/pages", id ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) } : { cache: "no-store" });
+      const d = await r.json().catch(() => null) as { ok?: boolean; pages?: { id: string; name: string }[]; handle?: string; hint?: string } | null;
+      if (!d?.ok) return onDone({ ...failed, text: d?.hint ?? failed.text });
+      if (d.pages) setPages(d.pages); else onDone({ ok: true, text: `Facebook is connected as ${d.handle}.` });
+    } catch { onDone(failed); }
+  }, [onDone]);
+  useEffect(() => { void ask(); }, [ask]);
+  return (
+    <div className="conn-choose" role="group" aria-labelledby="conn-choose-h">
+      <p id="conn-choose-h"><b>Which Page should Populr post on?</b></p>
+      {!pages ? <p>Asking Facebook for your Pages…</p> : pages.map((p) => <button key={p.id} className="conn-btn" disabled={!!busy} onClick={() => { setBusy(p.id); void ask(p.id); }}>{busy === p.id ? "Connecting…" : p.name}</button>)}
+    </div>
+  );
+}
+
+/** Not a place to post to: a place to ask from. Shown once it can really be added. */
+function SlackRow({ onFail }: { onFail: (text: string) => void }) {
+  const [slack, setSlack] = useState<{ on: boolean; team: string | null } | null>(null), [busy, setBusy] = useState(false);
+  useEffect(() => { fetch("/api/slack", { cache: "no-store" }).then((r) => r.json()).then((d) => setSlack({ on: !!d?.on, team: d?.team ?? null }), () => undefined); }, []);
+  if (!slack?.on) return null;
+  const leave = async () => {
+    setBusy(true);
+    const ok = await fetch("/api/slack", { method: "DELETE" }).then((r) => r.ok, () => false);
+    setBusy(false);
+    if (ok) setSlack({ on: true, team: null }); else onFail("Couldn't disconnect Slack. Try again.");
+  };
+  return (
+    <div className="conn-row">
+      <span className="conn-name">Slack<em className="conn-handle">{slack.team ?? "Ask for a post there, and press a button to send it"}</em></span>
+      {slack.team ? <span className="conn-right"><span className="conn-stat"><span className="conn-status conn-connected">Connected</span></span><button className="conn-btn" disabled={busy} onClick={() => void leave()}>Disconnect</button></span>
+        : <button className="conn-btn" disabled={busy} onClick={() => { setBusy(true); window.location.href = `/api/slack/install?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`; }}>{busy ? "…" : "Add to Slack"}</button>}
+    </div>
+  );
+}
 
 export default function AccountConnections({ variant = "compact" }: { variant?: "compact" | "full" } = {}) {
   const full = variant === "full";
@@ -82,6 +132,9 @@ export default function AccountConnections({ variant = "compact" }: { variant?: 
   // Starts true so the rows never flash "Subscribe" at a paying customer while /me is in
   // flight; the only thing a wrong optimistic value costs is one refused click.
   const [hasPlan, setHasPlan] = useState(true);
+  /** What came of the trip to LinkedIn or Facebook they are just back from. */
+  const [back, setBack] = useState<Back | null>(null);
+  useEffect(() => { if (full) setBack(whatHappened()); }, [full]);
 
   const load = useCallback(async () => {
     try {
@@ -174,6 +227,9 @@ export default function AccountConnections({ variant = "compact" }: { variant?: 
       )}
 
       {err && <p className="conn-err" role="alert">{err}</p>}
+      {back && ("choose" in back
+        ? <ChoosePage onDone={(r) => { if ("ok" in r && r.ok && back.next) { window.location.href = back.next; return; } setBack(r); void load(); }} />
+        : <p className={back.ok ? "conn-ok" : "conn-err"} role="status">{back.text}</p>)}
 
       <div className="conn-list">
         {/* On the dashboard, only what can be connected. Four rows of "Soon" were the longest
@@ -223,6 +279,7 @@ export default function AccountConnections({ variant = "compact" }: { variant?: 
             </div>
           );
         })}
+        {full && <SlackRow onFail={setErr} />}
       </div>
 
       {/* Said once, at the bottom, rather than repeated on six rows.

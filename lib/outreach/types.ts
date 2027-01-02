@@ -2,10 +2,11 @@ import { NO_THANKS, SAYS_NO, SECOND, THEIRS } from "@/lib/work/email";
 
 // Cold email, from "who should I write to" to "they answered".
 //
-// Populr finds the businesses, reads their sites, writes each email and keeps track. It never
-// sends one: the email opens in the owner's own mailbox and they press send. Google's rules
-// don't let an app use Gmail access for unsolicited business mail, and a person who has to
-// press send reads what goes out under their name.
+// Populr finds the businesses, reads their sites, writes each email and keeps track. They go out
+// from the owner's own mailbox, and only when the owner says so: either each one opens there
+// and they press send, or they connect the mailbox (lib/outreach/mailbox.ts), press once, and
+// watch them go one at a time. A Gmail login is never used: Google's rules don't let an app
+// send unsolicited business mail with it.
 //
 // Everything here is plain functions, used by the page and by the server.
 
@@ -41,6 +42,10 @@ export const INBOX_LABEL: Record<Inbox, string> = { gmail: "Gmail", outlook: "Ou
 export const A_DAY = [3, 5, 10] as const;
 /** However many buttons are pressed. More than this from one mailbox to strangers looks like spam, and is. */
 export const MOST_A_DAY = 20;
+/** First and second emails together, in a day, when Populr is the one sending. */
+export const MOST_SENT_A_DAY = 30;
+/** Between two emails from one mailbox. The page waits longer; this holds whoever is asking. */
+export const GAP_MS = 15_000;
 export const FOLLOW_UP_DAYS = 4;
 const DAY = 86_400_000;
 
@@ -87,6 +92,8 @@ export type Person = {
   why: string;
   /** The owner gave us this one, so whether it fits is their call. */
   pasted: boolean;
+  /** The first email's own id, when Populr sent it, so the second lands under it. */
+  mid: string;
   addedAt: number;
   writtenAt: number | null;
   sentAt: number | null;
@@ -142,6 +149,9 @@ export function openIn(inbox: Inbox, to: string, subject: string, body: string):
   if (inbox === "outlook") return `https://outlook.office.com/mail/deeplink/compose?to=${e(to)}&subject=${e(subject)}&body=${e(lines)}`;
   return `mailto:${e(to).replace(/%40/g, "@")}?subject=${e(subject)}&body=${e(lines)}`;
 }
+
+/** How a second email is headed when it follows the first in the same conversation. */
+export const again = (subject: string) => (/^re:/i.test(subject) ? subject : `Re: ${subject}`);
 
 export const dueAt = (p: Pick<Person, "sentAt">) => (p.sentAt ?? 0) + FOLLOW_UP_DAYS * DAY;
 /** Time for the second email. Only ever one. */

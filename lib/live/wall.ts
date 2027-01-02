@@ -1,13 +1,14 @@
 import { siteNameFrom } from "@/lib/tools/llms-txt";
 import { fixJobs } from "@/lib/work/find";
 import { fixJob } from "@/lib/work/fix";
-import { fromOwner, readSite, siteFromOwner, SiteUnreadable, type SiteRead } from "@/lib/work/site";
+import { andTheOwnerSays, fromOwner, readSite, siteFromOwner, SiteUnreadable, type SiteRead } from "@/lib/work/site";
+import { JUST_SAID } from "@/lib/work/types";
 import { writeJob } from "@/lib/work/write";
 import { canDraw } from "./ai-picture";
 import { AgentBrowser, type Look } from "./browser";
 import { cardLine, wordsCard } from "./card";
 import { PICTURED, planFrom, readTogether, TOGETHER, writeTogether, type Batch, type Piece } from "./pieces";
-import { APPS, type App, type Picture, type Shot, type Spot, type WallEvent } from "./types";
+import { APPS, PLACES, type App, type Picture, type Shot, type Spot, type WallEvent } from "./types";
 
 // The agents at work on one business, told as it happens. They share one visit to the site: it is
 // opened and read once, and then each one finds its own line on it, writes its own piece, has
@@ -24,11 +25,11 @@ const BUSY = "The writer is busy right now. Try again in a minute.";
 /** Pages opened besides the one they start on. Each takes a few seconds. */
 const MORE_PAGES = 3;
 
-export type WallOpts = { /** Said by the owner, when there is no website to read. Then `url` is FROM_OWNER. */ words?: { name: string; about: string }; apps?: readonly App[]; brand?: string; about?: string; lang?: string; avoid?: string[]; insist?: boolean; signal: AbortSignal; open?: typeof AgentBrowser.open };
+export type WallOpts = { /** Said by the owner, when there is no website to read. Then `url` is FROM_OWNER. */ words?: { name: string; about: string }; apps?: readonly App[]; brand?: string; about?: string; lang?: string; avoid?: string[]; insist?: boolean; /** What the owner asked for, in their words, and anything they said about the business while asking. */ ask?: string; facts?: string; signal: AbortSignal; open?: typeof AgentBrowser.open };
 
 /** How many of them handed something over. */
 export async function runWall(url: string, say: (e: WallEvent) => void, o: WallOpts): Promise<number> {
-  const apps = APPS.filter((a) => !o.apps || o.apps.includes(a));
+  const apps = PLACES.filter((a) => (o.apps ?? APPS).includes(a));
   let browser: AgentBrowser | null = null, done = 0;
   const gone = () => o.signal.aborted;
   const shut = () => { const b = browser; browser = null; void b?.close(); };
@@ -49,22 +50,26 @@ export async function runWall(url: string, say: (e: WallEvent) => void, o: WallO
     catch (e) { if (!(e instanceof SiteUnreadable)) throw e; await looking; say({ t: "error", message: `${e.message} Check the address, or try again in a minute.` }); return 0; }
     if (!o.words && !site.pages.some((p) => p.text.replace(/\s/g, "").length > 120)) { await looking; say({ t: "error", message: "There isn't enough text on this site to write from." }); return 0; }
 
+    const read = site.pages;
+    site = andTheOwnerSays(site, o.facts ?? "");
     const brand = o.words?.name || o.brand || siteNameFrom(`<title>${escapeHtml(site.pages[0].title)}</title>`, site.url), salt = `${Date.now()}`;
     const batches = TOGETHER.map((b) => b.filter((a) => apps.includes(a))).filter((b) => b.length)
       .map(async (b): Promise<Batch> => {
-        const ask = (apps: typeof b, avoid: string[], salt: string) => writeTogether(site, apps, { brand, lang: o.lang, about: o.about, avoid, insist: o.insist, signal: o.signal, salt });
+        const write = (apps: typeof b, avoid: string[], salt: string) => writeTogether(site, apps, { brand, lang: o.lang, about: o.about, avoid, insist: o.insist, ask: o.ask, signal: o.signal, salt });
         // One request that breaks leaves the other half of the wall working.
         try {
-          const got = await ask(b, o.avoid ?? [], salt);
+          const first = await write(b, o.avoid ?? [], salt);
+          // They asked for it there, so one that would rather not gets asked again too.
+          const got = o.insist ? { ...first, skipped: [], missing: [...first.missing, ...first.skipped.map((s) => s.app)] } : first;
           // A few didn't bring a real line from the site. They get one more go, without the others.
           if (!got.missing.length || gone()) return got;
-          const more = await ask(got.missing, [...(o.avoid ?? []), ...got.pieces.map((p) => p.job.title)], `${salt}:again`);
+          const more = await write(got.missing, [...(o.avoid ?? []), ...got.pieces.map((p) => p.job.title)], `${salt}:again`);
           return { pieces: [...got.pieces, ...more.pieces], skipped: [...got.skipped, ...more.skipped], missing: more.missing };
         } catch (e) { console.warn(JSON.stringify({ event: "wall_batch_failed", error: String(e).slice(0, 160) })); return { pieces: [], skipped: [], missing: b }; }
       });
     const home = await looking;
     if (!home) say(wordsOf(site, site.url));
-    say({ t: "read", brand, domain: site.domain, pages: site.pages.map((p) => ({ url: p.url, title: pageName(p, site.url, brand) })) });
+    say({ t: "read", brand, domain: site.domain, pages: read.map((p) => ({ url: p.url, title: pageName(p, site.url, brand) })) });
     if (gone()) return 0;
 
     const eyes = new Eyes(browser as AgentBrowser | null, home, site, say, gone);
@@ -153,7 +158,8 @@ class Eyes {
   }
 
   private async go({ text, url }: { text: string; url: string }, closeUp: boolean): Promise<{ spots: Spot[]; near: string | null }> {
-    if (this.gone()) return { spots: [], near: null };
+    // Something the owner said isn't on any page, so there is nowhere to look.
+    if (this.gone() || url === JUST_SAID) return { spots: [], near: null };
     if (!this.b) {
       if (url !== this.site.url && !this.seen.has(url)) { this.seen.set(url, null); this.say(wordsOf(this.site, url)); }
       return { spots: [], near: null };

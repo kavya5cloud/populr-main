@@ -4122,3 +4122,6 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
 .appui .pq-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px}
 /* The feed scrolls; without this its cards were squeezed instead and their buttons spilled out. */
 .blitz-feed-item{flex:none}
+.appui .conn-ok{margin:0 0 12px;padding:11px 14px;border-radius:10px;background:rgba(47,106,76,.09);color:var(--acc-text);font-size:14px;line-height:1.45}
+.appui .conn-choose{display:grid;gap:10px;margin:0 0 14px;padding:16px;border:1px solid var(--edge-strong);border-radius:12px;background:#fff}
+.appui .conn-choose :is(p,h3){margin:0;font-size:14.5px;line-height:1.45}

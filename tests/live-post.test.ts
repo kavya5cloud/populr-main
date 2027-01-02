@@ -6,6 +6,7 @@ import { NextRequest } from "next/server";
 const session = vi.hoisted(() => vi.fn());
 const plan = vi.hoisted(() => vi.fn());
 const publish = vi.hoisted(() => vi.fn());
+const schedule = vi.hoisted(() => vi.fn());
 const count = vi.hoisted(() => vi.fn());
 const draw = vi.hoisted(() => vi.fn());
 const gate = vi.hoisted(() => vi.fn());
@@ -16,7 +17,7 @@ vi.mock("@/lib/billing/gate", () => ({ requirePlan: plan }));
 vi.mock("@/lib/billing/meter", () => ({ aiGate: gate, giveBack: back, monthOf: () => "2027-01" }));
 vi.mock("@/lib/billing/usage-store", () => ({ usageRepo: () => ({ add: count }) }));
 vi.mock("@/lib/intel", () => ({ workspaceKey: async () => "user:1" }));
-vi.mock("@/lib/social/shared", () => ({ socialEngine: () => ({ publishNow: publish, listAccounts: accounts }) }));
+vi.mock("@/lib/social/shared", () => ({ socialEngine: () => ({ publishNow: publish, schedule, listAccounts: accounts }) }));
 vi.mock("@/lib/live/ai-picture", () => ({ canDraw: () => true, drawPicture: draw }));
 
 import { automationRepo } from "@/lib/automation/shared";
@@ -34,10 +35,11 @@ const req = (body: unknown) => new NextRequest("http://localhost/api", { method:
 const body = { accountId: "acc", text: "Nine days, by hand.", picture: url(png(1200, 900)), alt: "Nine days", idempotencyKey: "k1" };
 
 beforeEach(() => {
-  for (const f of [session, plan, publish, count, draw, gate, back, accounts]) f.mockReset();
-  accounts.mockResolvedValue([{ id: "acc", platform: "linkedin" }, { id: "acc_x", platform: "x" }, { id: "acc_r", platform: "reddit" }]);
+  for (const f of [session, plan, publish, schedule, count, draw, gate, back, accounts]) f.mockReset();
+  accounts.mockResolvedValue([{ id: "acc", platform: "linkedin" }, { id: "acc_x", platform: "x" }, { id: "acc_r", platform: "reddit" }, { id: "acc_ig", platform: "instagram_business" }]);
   session.mockResolvedValue({ userId: "1" }); plan.mockResolvedValue(null); gate.mockResolvedValue(null); count.mockResolvedValue(1);
   publish.mockResolvedValue({ state: "published", result: { permalink: "https://www.linkedin.com/feed/update/urn:li:share:7" }, error: null });
+  schedule.mockResolvedValue({ state: "scheduled" });
   setStorage(new InMemoryStorage());
 });
 
@@ -62,13 +64,22 @@ describe("Approve", () => {
     expect((await approve(req({ ...body, text: "  " }))).status).toBe(422);
     expect(publish).not.toHaveBeenCalled();
   });
-  it("goes where the account is, and never sends X a picture it would lose", async () => {
-    expect((await approve(req({ ...body, accountId: "acc_x" }))).status).toBe(422);
+  it("goes where the account is, and sends X its picture too", async () => {
+    expect((await approve(req({ ...body, accountId: "acc_ig", picture: undefined }))).status, "Instagram has no post without a picture").toBe(422);
     expect((await approve(req({ ...body, accountId: "acc_r", picture: undefined }))).status, "a person sends Reddit's").toBe(404);
     expect((await approve(req({ ...body, accountId: "someone-else" }))).status).toBe(404);
     expect(publish).not.toHaveBeenCalled();
     await approve(req({ ...body, accountId: "acc_x", picture: undefined, platform: "linkedin" }));
     expect(publish.mock.calls[0][0]).toMatchObject({ platform: "x", accountId: "acc_x", assets: [] });
+    await approve(req({ ...body, accountId: "acc_x", ai: true }));
+    expect(publish.mock.calls[1][0]).toMatchObject({ platform: "x", assets: [{ kind: "image", madeByAi: true }] });
+  });
+  it("waits for the time they chose, and refuses one that makes no sense", async () => {
+    const at = Date.now() + 86_400_000;
+    expect(await (await approve(req({ ...body, at, timezone: "Asia/Kolkata" }))).json()).toMatchObject({ ok: true, state: "scheduled", at });
+    expect(schedule.mock.calls[0]).toMatchObject([{ accountId: "acc", platform: "linkedin" }, at, "Asia/Kolkata"]);
+    for (const bad of [Date.now() - 1_000, Date.now() + 400 * 86_400_000]) expect((await approve(req({ ...body, at: bad }))).status).toBe(422);
+    expect(publish).not.toHaveBeenCalled();
   });
   it("takes the place of that day's own post, for that app and that day only", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2027, 0, 4, 6) });

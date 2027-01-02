@@ -16,7 +16,7 @@ import type { QueueItem } from "./types";
 // writer nobody checks.
 
 /** Where a slot's platform has a form of its own in the writer. The rest are kept as they were. */
-const FORM: Partial<Record<SocialPlatform, Exclude<WrittenApp, "blog">>> = { linkedin: "linkedin", x: "x", facebook_pages: "facebook", instagram_business: "instagram" };
+const FORM: Partial<Record<SocialPlatform, Exclude<WrittenApp, "blog">>> = { linkedin: "linkedin", x: "x", facebook_pages: "facebook", instagram_business: "instagram", threads: "threads" };
 export const canWriteFor = (p: SocialPlatform) => p in FORM;
 
 export type FromSite = {

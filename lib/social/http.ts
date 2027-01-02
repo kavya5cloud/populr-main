@@ -55,7 +55,8 @@ export async function request(
  * Turn a failed provider response into one short sentence.
  *
  * Providers disagree about where the message lives: LinkedIn uses `message`, X uses `detail`
- * or an `errors[]` array, and both sometimes answer with plain text.
+ * or an `errors[]` array, Meta uses `error.message`, and all of them sometimes answer with
+ * plain text.
  */
 export function describeError(r: HttpResult): string {
   if (r.error) return r.error;
@@ -66,11 +67,15 @@ export function describeError(r: HttpResult): string {
     const first = Array.isArray(rec.errors) && rec.errors.length
       ? (rec.errors[0] as Record<string, unknown>)
       : null;
+    // Meta's answers put it one level down: { error: { message } }.
+    const inner = rec.error && typeof rec.error === "object" ? (rec.error as Record<string, unknown>) : null;
     const msg =
       (typeof rec.message === "string" && rec.message) ||
       (typeof rec.detail === "string" && rec.detail) ||
       (typeof rec.error_description === "string" && rec.error_description) ||
       (typeof rec.error === "string" && rec.error) ||
+      (typeof rec.error_message === "string" && rec.error_message) ||
+      (inner && typeof inner.message === "string" && inner.message) ||
       (first && typeof first.message === "string" && first.message) ||
       (first && typeof first.detail === "string" && first.detail);
     if (msg) return redact(String(msg)).slice(0, 200);

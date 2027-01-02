@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { postsItself, type App, type Picture, type PictureKind } from "@/lib/live/types";
+import { postsTo, type App, type Picture, type PictureKind } from "@/lib/live/types";
 import { mailLink } from "@/lib/work/email";
 import type { Work } from "@/lib/work/types";
 import type { Account } from "./Autopilot";
@@ -28,14 +28,14 @@ export function Copy({ text, label, big }: { text: string; label: string; big?: 
   return <button type="button" className={`lv-btn${big ? " big" : " quiet"}`} onClick={copy} disabled={!text.trim()}>{said || label}</button>;
 }
 
-export default function Big({ app, piece, brand, site, account, busy, onChange, onSend, onAgain, onClose }: {
-  app: App; piece: Ready; brand: string; site: string; account?: Account; busy: boolean;
+export default function Big({ app, piece, brand, site, account, live, busy, onChange, onSend, onAgain, onClose }: {
+  app: App; piece: Ready; brand: string; site: string; account?: Account; /** Populr can post here for somebody who connects it. */ live: boolean; busy: boolean;
   onChange: (p: Partial<Ready>) => void; onSend: () => void; onAgain: () => void; onClose: () => void;
 }) {
   const look = LOOKS[app], noSite = told(site), box = useRef<HTMLDialogElement>(null), [drawing, setDrawing] = useState(false), [note, setNote] = useState("");
   useEffect(() => { box.current?.showModal(); }, []);
-  const { made, text, pictures, chosen, sent, full } = piece, { work } = made, picture = chosen >= 0 ? pictures[chosen] : undefined, pictured = app === "linkedin" || app === "instagram" || app === "facebook";
-  const over = text.length > look.limit, mine = !!account && postsItself(app);
+  const { made, text, pictures, chosen, sent, full } = piece, { work } = made, picture = chosen >= 0 ? pictures[chosen] : undefined, pictured = !!postsTo(app);
+  const over = text.length > look.limit, mine = !!account, bare = app === "instagram" && !picture;
 
   const add = (c: Choice) => { const rest = pictures.filter((x) => x.kind !== c.kind); onChange({ pictures: [...rest, c], chosen: rest.length }); setNote(""); };
   const own = async (f: File | undefined) => { if (!f) return; const image = await shrink(f); if (image) add({ kind: "own", image, alt: "" }); else setNote("That photo didn't open. Use a JPG or a PNG."); };
@@ -92,7 +92,7 @@ export default function Big({ app, piece, brand, site, account, busy, onChange, 
         {note && <p className="lv-warn" role="alert">{note}</p>}
         {sent && <p className={sent.ok ? "lv-ok" : "lv-warn"} role="status">{sent.text} {sent.link && <a href={sent.link} target="_blank" rel="noopener noreferrer">See it</a>}</p>}
         <footer>
-          {mine ? !sent?.ok && <button type="button" className="lv-btn" onClick={onSend} disabled={busy || over || !text.trim()}>{busy ? "Posting…" : "Approve and post"}</button>
+          {mine ? !sent?.ok && <button type="button" className="lv-btn" onClick={onSend} disabled={busy || over || bare || !text.trim()}>{busy ? "Posting…" : "Approve and post"}</button>
             : app === "blog" && !full && !noSite ? <button type="button" className="lv-btn" onClick={whole} disabled={drawing}>{drawing ? "Writing the page…" : "Write the whole page"}</button>
               : app === "google" ? work.paste && <Copy text={work.paste} label="Copy the fix" />
                 : <Copy text={text} label="Copy the words" />}
@@ -103,8 +103,9 @@ export default function Big({ app, piece, brand, site, account, busy, onChange, 
           {app !== "google" && !sent?.ok && <button type="button" className="lv-link" onClick={onAgain}>Write a different one</button>}
         </footer>
         {mine && !sent?.ok && <p className="lv-small">Goes to {look.name} as {account.handle}, right away.</p>}
-        {!mine && postsItself(app) && <p className="lv-small"><a href="/studio/integrations">Connect {look.name}</a> and Populr can post this for you.</p>}
-        {(app === "instagram" || app === "facebook") && <p className="lv-small">{look.name} doesn&apos;t let Populr post for you yet. Copy the words, save the picture, and post it yourself.</p>}
+        {!mine && live && <p className="lv-small"><a href="/studio/integrations">Connect {look.name}</a> and Populr can post this for you.</p>}
+        {mine && bare && <p className="lv-small">Instagram needs a picture with every post. Choose one, or use your own photo.</p>}
+        {!mine && !live && postsTo(app) && <p className="lv-small">Populr can&apos;t post to {look.name} for you yet. Copy the words, save the picture, and post it yourself.</p>}
         {app === "reddit" && <p className="lv-small">Reddit bans accounts that post automatically, so a person sends this one.</p>}
       </div>
     </dialog>

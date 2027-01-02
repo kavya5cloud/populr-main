@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
+import { requirePlan } from "@/lib/billing/gate";
 import { aiGate, giveBack } from "@/lib/billing/meter";
 import { isLanguageCode, languageCode } from "@/lib/i18n/languages";
 import { searchConfigured } from "@/lib/outreach/find";
 import { writeLine } from "@/lib/outreach/line";
-import { addList, findMore } from "@/lib/outreach/list";
+import { addList, findMore, type Seen } from "@/lib/outreach/list";
+import { checkLogin, doors, sendMail, whoRuns } from "@/lib/outreach/mailbox";
+import { mailboxRepo, shownMailbox } from "@/lib/outreach/mailbox-store";
+import { PROVIDER_IDS, PROVIDERS } from "@/lib/outreach/providers";
 import { outreachRepo } from "@/lib/outreach/store";
-import { A_DAY, EMAIL, fill, gapsIn, hostOf, INBOXES, isDue, letterOf, letterText, MOST_A_DAY, NEXT, readList, STAGES, type Plan, type Stage } from "@/lib/outreach/types";
+import { A_DAY, again, EMAIL, fill, GAP_MS, gapsIn, hostOf, INBOXES, isDue, letterOf, letterText, MOST_A_DAY, MOST_SENT_A_DAY, NEXT, readList, STAGES, type Plan, type Stage } from "@/lib/outreach/types";
 import { isSafePublicUrl, rateLimit } from "@/lib/throttle";
 import { readSite, SiteUnreadable } from "@/lib/work/site";
 import { writeJob } from "@/lib/work/write";
@@ -17,7 +21,8 @@ export const maxDuration = 60;
 // Cold email: the plan, the list, and each email on it.
 //
 // Signed in only. The searches cost money, and a tool that writes to strangers should belong to
-// somebody. Nothing here sends: "sent" is the owner telling us they pressed send.
+// somebody. "send" sends one email to one person, from the mailbox they connected, and is asked
+// for by name each time. "stage" is the owner telling us they sent one themselves.
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const DAY = 86_400_000;
@@ -29,8 +34,9 @@ const pick = <T extends string | number>(v: unknown, from: readonly T[], or: T):
 
 async function view(ws: string, more: Record<string, unknown> = {}) {
   const repo = outreachRepo();
-  const [plan, people, written] = await Promise.all([repo.plan(ws), repo.people(ws), repo.writtenSince(ws, Date.now() - DAY)]);
-  return NextResponse.json({ ok: true, signedIn: true, search: searchConfigured(), plan, people, left: Math.max(0, MOST_A_DAY - written), ...more }, { headers: NO_STORE });
+  const since = Date.now() - DAY;
+  const [plan, people, written, sent, mailbox] = await Promise.all([repo.plan(ws), repo.people(ws), repo.writtenSince(ws, since), repo.sentSince(ws, since), mailboxRepo().get(ws)]);
+  return NextResponse.json({ ok: true, signedIn: true, search: searchConfigured(), plan, people, mailbox: shownMailbox(mailbox), left: Math.max(0, MOST_A_DAY - written), canSend: Math.max(0, Math.min(MOST_A_DAY - sent.first, MOST_SENT_A_DAY - sent.first - sent.second)), ...more }, { headers: NO_STORE });
 }
 
 export async function GET(req: NextRequest) {
@@ -40,7 +46,7 @@ export async function GET(req: NextRequest) {
     const people = session ? await outreachRepo().people(`user:${session.userId}`).catch(() => []) : [], now = Date.now();
     return NextResponse.json({ ok: true, due: people.filter((p) => isDue(p, now)).length, ready: people.filter((p) => p.stage === "ready").length }, { headers: NO_STORE });
   }
-  if (!session) return NextResponse.json({ ok: true, signedIn: false, search: searchConfigured(), plan: null, people: [], left: 0 }, { headers: NO_STORE });
+  if (!session) return NextResponse.json({ ok: true, signedIn: false, search: searchConfigured(), plan: null, people: [], mailbox: null, left: 0, canSend: 0 }, { headers: NO_STORE });
   try { return await view(`user:${session.userId}`); }
   catch { return say(503, "state_unavailable", "Your list didn't load. Try again in a moment."); }
 }
@@ -52,7 +58,21 @@ export async function POST(req: NextRequest) {
   if (!limit.allowed) return say(429, "rate_limited", "That's a lot at once. Try again in a minute.");
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) return say(400, "bad_request", "Reload the page and try again.");
+  if (body.watch !== true || (body.op !== "fill" && body.op !== "add")) return work(req, session, body);
 
+  // Someone is watching: each website as it's opened, a line at a time, then the list as usual.
+  const encoder = new TextEncoder();
+  return new Response(new ReadableStream({
+    async start(c) {
+      const put = (e: unknown) => { try { c.enqueue(encoder.encode(`${JSON.stringify(e)}\n`)); } catch { /* they left; what was found is saved */ } };
+      const r = await work(req, session, body, put);
+      put({ t: "end", status: r.status, d: await r.json() });
+      try { c.close(); } catch { /* they left */ }
+    },
+  }), { headers: { ...NO_STORE, "Content-Type": "application/x-ndjson; charset=utf-8", "X-Accel-Buffering": "no" } });
+}
+
+async function work(req: NextRequest, session: { userId: string }, body: Record<string, unknown>, watch?: (e: Seen) => void): Promise<NextResponse> {
   const ws = `user:${session.userId}`, repo = outreachRepo(), now = Date.now();
   try {
     if (body.op === "plan") {
@@ -80,6 +100,29 @@ export async function POST(req: NextRequest) {
       await repo.savePlan(ws, plan);
       return await view(ws);
     }
+
+    if (body.op === "whose" || body.op === "mailbox") {
+      const email = text(body.email, 200).toLowerCase();
+      if (!EMAIL.test(email)) return say(422, "bad_email", "That doesn't look like an email address.");
+      const ran = await whoRuns(email);
+      if (body.op === "whose") return NextResponse.json({ ok: true, provider: ran.provider }, { headers: NO_STORE });
+
+      const tries = rateLimit(`outreach-mailbox:${session.userId}`, 8, 600_000);
+      if (!tries.allowed) return say(429, "rate_limited", "That's a few tries in a row, and your email company may lock the mailbox. Wait ten minutes.");
+      const provider = pick(body.provider, PROVIDER_IDS, ran.provider), p = PROVIDERS[provider];
+      if (p.not) return say(422, "not_there", p.not);
+      const typed = typeof body.password === "string" ? body.password.trim().slice(0, 200) : "", password = p.password === "app" ? typed.replace(/\s+/g, "") : typed;
+      if (!password) return say(422, "missing", p.password === "app" ? "Paste the app password." : "Type the password of this mailbox.");
+      const where = doors(provider, ran.region, { host: text(body.host, 120), port: Number(body.port) });
+      if (!where.length) return say(422, "missing", "Add the name of the outgoing mail server, like smtp.example.com.");
+      const c = await checkLogin(email, password, where);
+      if (!c.ok) return c.why === "password"
+        ? say(422, "bad_login", p.password === "app" ? `${p.name} didn't accept that. It has to be an app password, and not the one you log in with.` : `${provider === "other" ? "The mail server" : p.name} didn't accept that password for ${email}.`)
+        : say(422, "unreachable", "The mail server didn't answer. Check its name, or try again in a minute.");
+      await mailboxRepo().save(ws, { ...c.login, provider, since: now });
+      return await view(ws);
+    }
+    if (body.op === "unmailbox") { await mailboxRepo().drop(ws); return await view(ws); }
 
     const plan = await repo.plan(ws);
     if (!plan) return say(409, "no_plan", "Say who to write to first.");
@@ -120,7 +163,7 @@ export async function POST(req: NextRequest) {
       // A search costs us about what an AI action does, so it's counted as one.
       const denied = await aiGate(req, { siteUrl: `https://${plan.site}` });
       if (denied) return denied;
-      const found = await findMore(ws, repo, plan, Math.min(plan.aDay, left), { signal: req.signal, now });
+      const found = await findMore(ws, repo, plan, Math.min(plan.aDay, left), { signal: req.signal, now, watch });
       if (found.problem) {
         await giveBack(req);
         return found.problem === "off" ? say(503, "search_off", "Searching isn't working right now. Paste the websites you have in mind and Populr does the rest.") : say(503, "search_busy", "The search didn't answer. Try again in a minute.");
@@ -133,7 +176,7 @@ export async function POST(req: NextRequest) {
       if (!plan.text) return say(409, "no_wording", "Write the email first, then add people to send it to.");
       const list = readList(typeof body.list === "string" ? body.list : "").filter((l) => l.host.includes("@") || isSafePublicUrl(`https://${l.host}`));
       if (!list.length) return say(422, "missing", "Paste websites or email addresses, one on each line.");
-      const r = await addList(ws, repo, list, { now });
+      const r = await addList(ws, repo, list, { now, watch });
       return await view(ws, { added: r.added, refused: r.refused });
     }
 
@@ -174,6 +217,41 @@ export async function POST(req: NextRequest) {
       }
       if (!(await repo.change(ws, id, ["ready", "sent"], change))) return say(409, "moved_on", "That email has already gone.");
       return await view(ws);
+    }
+
+    if (body.op === "send") {
+      const denied = await requirePlan(session.userId);
+      if (denied) return denied;
+      const box = await mailboxRepo().get(ws);
+      if (!box) return say(409, "no_mailbox", "Connect the mailbox you send from first.");
+      const second = person.stage === "sent";
+      if (person.stage !== "ready" && !second) return say(409, "moved_on", "That one has already gone. Reload the page to see where it is.");
+      if (second && !isDue(person, now)) return say(409, "too_soon", "It's too soon to write to them again. Give them four days.");
+      const whole = letterText(plan, person), l = letterOf(whole), gap = gapsIn(whole)[0];
+      if (!EMAIL.test(person.email)) return say(422, "missing", "Add an address first.");
+      if (gap) return say(422, "gaps", `Fill in ${gap} first.`);
+      if (!l.subject || !(second ? l.second : l.first)) return say(422, "missing", second ? "There's no second email in your wording." : "This one has no words in it yet.");
+      const today = await repo.sentSince(ws, now - DAY);
+      if ((!second && today.first >= MOST_A_DAY) || today.first + today.second >= MOST_SENT_A_DAY) return say(429, "enough_today", "That's enough for one day from one mailbox. More than this starts to look like spam, and then nobody sees any of them. Carry on tomorrow.");
+      if (!(await mailboxRepo().turn(ws, now, GAP_MS))) return say(429, "too_fast", "One is going out right now. The next can go in a few seconds.");
+
+      // Marked first and sent second. If this is asked twice, only one of them finds it waiting.
+      const claimed = second ? await repo.change(ws, id, ["sent"], { stage: "followed", followedAt: now }) : await repo.change(ws, id, ["ready"], { stage: "sent", sentAt: now, own: whole });
+      if (!claimed) return say(409, "moved_on", "That one has already gone.");
+      const went = await sendMail(box, { from: plan.sender, to: person.email, subject: second ? again(l.subject) : l.subject, text: second ? l.second : l.first, ...(second && person.mid ? { after: person.mid } : {}) });
+      if (went.ok) {
+        if (!second) await repo.change(ws, id, ["sent"], { mid: went.id });
+        return await view(ws, { sent: id, ...(went.unsure ? { unsure: true } : {}) });
+      }
+      console.info(JSON.stringify({ event: "outreach_not_sent", why: went.why, provider: box.provider }));
+      if (went.why === "nobody") {
+        await repo.change(ws, id, [claimed.stage], { stage: "skipped", sentAt: null, followedAt: null, own: person.own, why: "Their mail server says this address doesn't exist." });
+        return await view(ws, { gone: id });
+      }
+      await repo.change(ws, id, [claimed.stage], second ? { stage: "sent", followedAt: null } : { stage: "ready", sentAt: null, own: person.own });
+      if (went.why === "password") return say(409, "bad_login", "Your mailbox didn't accept the password any more, so nothing went. Connect it again.");
+      return went.why === "busy" ? say(503, "mail_busy", "Your mail server asked us to wait, so this one hasn't gone. Try again in a few minutes.")
+        : say(422, "mail_refused", `The mail server wouldn't take this one${went.said ? `. It said: "${went.said}"` : ""}`);
     }
 
     if (body.op === "stage") {

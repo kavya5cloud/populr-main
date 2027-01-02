@@ -21,6 +21,8 @@ export type Asset = {
   altText?: string;
   width?: number;
   height?: number;
+  /** Drawn by AI. Instagram, Threads and X each have a place to say so, and it is filled in. */
+  madeByAi?: boolean;
 };
 
 // ---- Connected accounts + credentials ----
@@ -169,6 +171,8 @@ export interface SocialAdapter {
   validateConnection(token: OAuthToken): Promise<ConnectionCheck>;
   /** Platform posting constraints, so the scheduler/UI can validate without platform code. */
   constraints(): PlatformConstraints;
+  /** Renew a login when it has less than this left. A day, where nothing else is said. */
+  readonly refreshWithinMs?: number;
 }
 
 export type PlatformConstraints = {

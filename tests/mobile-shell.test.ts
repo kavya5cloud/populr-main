@@ -18,11 +18,12 @@ describe("a phone shows one part of the dashboard at a time", () => {
       expect(page).toContain(`id="view-${view}"`);
       expect(dash).toContain(`[data-tab=${view}] .dv-${view}`);
     }
-    expect(dash).toMatch(/\[data-tab=chat\] \.dash2-chat\{display:flex\}/);
+    // The chat is a page of its own, and the bar goes there.
+    expect(page).toContain("<Link href={CHAT}>");
   });
   it("the loading screen opens on the same view the dashboard does", () => {
     expect(skeleton).toContain('data-tab="agents"');
-    expect(page).toMatch(/useState<"company" \| "analytics" \| "agents" \| "chat">\("agents"\)/);
+    expect(page).toMatch(/useState<"company" \| "analytics" \| "agents">\("agents"\)/);
   });
 });
 

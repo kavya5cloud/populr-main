@@ -1,3 +1,4 @@
+import { adminEmails } from "@/lib/admin-emails";
 import type { SocialPlatform } from "./types";
 
 // Per-platform OAuth *app* credentials — the developer-app identity, not a user's token.
@@ -14,8 +15,7 @@ export type AppCredential = {
 };
 
 /**
- * Env var names per platform. Only LinkedIn and X are wired to live adapters so far; the
- * rest resolve to null and stay on the reference adapter.
+ * Env var names per platform. Pinterest has no live adapter, so it has none.
  */
 const ENV_KEYS: Partial<Record<SocialPlatform, { id: string; secret: string }>> = {
   linkedin: { id: "LINKEDIN_CLIENT_ID", secret: "LINKEDIN_CLIENT_SECRET" },
@@ -25,7 +25,33 @@ const ENV_KEYS: Partial<Record<SocialPlatform, { id: string; secret: string }>> 
   // every post would 403. Publishing gets its own name so each is turned on deliberately.
   // The same X developer app can supply both values; that is then a choice, not an accident.
   x: { id: "X_PUBLISH_CLIENT_ID", secret: "X_PUBLISH_CLIENT_SECRET" },
+  // Meta gives one app three pairs: one for Facebook, one for Instagram's own login and one for
+  // Threads. They aren't interchangeable.
+  instagram_business: { id: "INSTAGRAM_CLIENT_ID", secret: "INSTAGRAM_CLIENT_SECRET" },
+  // Not FACEBOOK_CLIENT_ID, which is "sign in with Facebook", for the reason above.
+  facebook_pages: { id: "FACEBOOK_PAGES_CLIENT_ID", secret: "FACEBOOK_PAGES_CLIENT_SECRET" },
+  threads: { id: "THREADS_CLIENT_ID", secret: "THREADS_CLIENT_SECRET" },
 };
+
+/** The names to set, for the message that says what is missing. */
+export const credentialNames = (platform: SocialPlatform): string => { const k = ENV_KEYS[platform]; return k ? `${k.id} and ${k.secret}` : ""; };
+
+/**
+ * Meta lets only the app's own testers connect until it has reviewed the app. Everybody else
+ * would press Connect, log in, and be turned away by Facebook with a message about us. So until
+ * META_APPROVED names the platform (or says "all"), only the owner and the people in META_TESTERS
+ * are offered it. Setting the keys alone never opens it to customers.
+ */
+const REVIEWED: readonly SocialPlatform[] = ["instagram_business", "facebook_pages", "threads"];
+const listed = (v: string | undefined) => (v ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+
+export function openTo(platform: SocialPlatform, email?: string | null): boolean {
+  if (!isLive(platform)) return false;
+  if (!REVIEWED.includes(platform)) return true;
+  const approved = listed(process.env.META_APPROVED);
+  if (approved.includes("all") || approved.includes(platform)) return true;
+  return !!email && [...listed(process.env.META_TESTERS), ...adminEmails()].includes(email.toLowerCase());
+}
 
 export function appCredential(platform: SocialPlatform): AppCredential | null {
   const keys = ENV_KEYS[platform];

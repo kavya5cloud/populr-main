@@ -3,7 +3,8 @@ import { getSession } from "@/lib/auth";
 import { rateLimit, requestKey } from "@/lib/throttle";
 import { workspaceToRead } from "@/lib/workspace-access";
 import { socialEngine } from "@/lib/social/shared";
-import { createAdapterRegistry, liveAdapterPlatforms } from "@/lib/social/registry";
+import { openTo } from "@/lib/social/app-credentials";
+import { createAdapterRegistry } from "@/lib/social/registry";
 
 export const runtime = "nodejs";
 
@@ -19,11 +20,10 @@ export async function GET(req: NextRequest) {
   // `live` is the difference between a post that reaches LinkedIn and one that is recorded
   // as published and goes nowhere. The UI has to be able to say which it is, so it ships
   // with the constraints rather than being inferred somewhere else.
-  const live = new Set(liveAdapterPlatforms());
   const platforms = createAdapterRegistry().list().map((a) => ({
     ...a.constraints(),
-    live: live.has(a.platform),
+    live: openTo(a.platform, session?.email),
   }));
 
-  return NextResponse.json({ ok: true, accounts, platforms, liveMode: live.size > 0 });
+  return NextResponse.json({ ok: true, accounts, platforms, liveMode: platforms.some((p) => p.live) });
 }

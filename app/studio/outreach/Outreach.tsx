@@ -2,20 +2,26 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadState } from "@/lib/store";
-import { gapsIn, letterOf, letterText, openIn, INBOX_LABEL, INBOXES, isDue, dueAt, A_DAY, type Inbox, type Person, type Plan, type Stage } from "@/lib/outreach/types";
+import type { Seen } from "@/lib/outreach/list";
+import type { Mailbox, ProviderId } from "@/lib/outreach/providers";
+import { INBOX_LABEL, INBOXES, isDue, dueAt, A_DAY, type Inbox, type Person, type Plan, type Stage } from "@/lib/outreach/types";
 import { humanError, humanThrow } from "@/lib/ui/errors";
-import { takeColdEmail } from "./handoff";
+import { readLines } from "@/app/app/live/feed";
+import { EXAMPLE_PEOPLE, EXAMPLE_PLAN } from "./example";
+import { kindAndPlace, takeColdEmail } from "./handoff";
+import ConnectMailbox from "./Mailbox";
+import Room, { who, type Went } from "./Room";
 import "../launch/launch.css";
 import "./outreach.css";
 
-// Cold email, start to finish on one page: say who, read the email once, then send the ones
-// that are ready and come back when one is due a second.
+// Cold email, start to finish on one page: say who, read the email once, then watch them go out
+// and come back when one is due a second.
 //
-// Populr can't see their mailbox, so three things are asked instead of guessed: whether an
-// email went, whether they answered, and whether the answer was no.
+// Populr can't read their mailbox, so whether somebody answered, and whether the answer was no,
+// are asked and never guessed.
 
-type Data = { signedIn: boolean; search: boolean; plan: Plan | null; people: Person[]; left: number };
-type Answer = Data & { added?: number; looked?: number; dry?: boolean; refused?: { host: string; why: string }[] };
+type Data = { signedIn: boolean; search: boolean; plan: Plan | null; people: Person[]; mailbox: Mailbox | null; left: number; canSend: number };
+type Answer = Data & { added?: number; looked?: number; dry?: boolean; refused?: { host: string; why: string }[]; sent?: string; gone?: string };
 type Form = Pick<Plan, "kind" | "place" | "about" | "site" | "brand" | "sender" | "address" | "inbox" | "aDay" | "language">;
 
 const BLANK: Form = { kind: "", place: "", about: "", site: "", brand: "", sender: "", address: "", inbox: "gmail", aDay: 5, language: "en-IN" };
@@ -23,7 +29,6 @@ const n = (count: number, one: string, many = `${one}s`) => `${count} ${count ==
 const day = (at: number) => new Date(at).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const weekend = () => [0, 6].includes(new Date().getDay());
-const who = (p: Person) => p.name || p.host;
 
 export default function Outreach() {
   const [data, setData] = useState<Data | null>(null);
@@ -35,6 +40,7 @@ export default function Outreach() {
   const [said, setSaid] = useState("");
   const [list, setList] = useState("");
   const [refused, setRefused] = useState<{ host: string; why: string }[]>([]);
+  const [seen, setSeen] = useState<Seen[]>([]), [mailbox, setMailbox] = useState(false), [sending, setSending] = useState(false), [trouble, setTrouble] = useState("");
   const started = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -45,6 +51,21 @@ export default function Outreach() {
       if (r.ok && !d.error) return d;
       setNote(humanError(d, r.status));
     } catch (e) { setNote(humanThrow(e)); }
+    return null;
+  }, []);
+
+  /** The same, told as it happens: each website as it is opened. */
+  const watch = useCallback(async (body: Record<string, unknown>): Promise<Answer | null> => {
+    setSeen([]);
+    let end: { status: number; d: Answer & { error?: string } } | null = null;
+    try {
+      const r = await fetch("/api/outreach", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, watch: true }) });
+      if (!r.ok || !r.body) { setNote(humanError(await r.json().catch(() => null), r.status)); return null; }
+      await readLines<Seen | { t: "end"; status: number; d: Answer }>(r, (e) => { if (e.t === "end") end = e; else setSeen((all) => [...all, e]); });
+    } catch (e) { setNote(humanThrow(e)); return null; }
+    const last = end as { status: number; d: Answer & { error?: string } } | null;
+    if (last && last.status < 400 && !last.d.error) return last.d;
+    setNote(humanError(last?.d ?? null, last?.status ?? 500));
     return null;
   }, []);
 
@@ -70,16 +91,16 @@ export default function Outreach() {
   const findSome = useCallback(async (plan: Plan) => {
     setNote(""); setSaid("");
     setDoing(`Looking for ${plan.kind}${plan.place ? ` in ${plan.place}` : ""}, and reading their sites`);
-    const d = await post({ op: "fill", today: today() });
-    if (!d) { setDoing(""); return; }
-    setData(d);
+    const d = await watch({ op: "fill", today: today() });
+    if (!d) { setDoing(""); setSeen([]); return; }
+    setData(d); setSeen((all) => all.filter((e) => e.t === "left"));
     if (!d.added) {
       setDoing("");
       setSaid(d.dry ? `Nothing new left for ${plan.kind}${plan.place ? ` in ${plan.place}` : ""}. Try another place, or another kind of business.` : `Read ${n(d.looked ?? 0, "website")}, and none of them gives an address to write to. Look again, or try another place.`);
       return;
     }
     await writeAll(d.people);
-  }, [post, writeAll]);
+  }, [watch, writeAll]);
 
   // Today's list fills itself when the page is opened, once the first one has been asked for.
   useEffect(() => {
@@ -90,7 +111,9 @@ export default function Outreach() {
         fetch("/api/outreach", { cache: "no-store" }).then(async (r) => { const x = await r.json(); if (!r.ok || x.error) { setNote(humanError(x, r.status)); return null; } return x as Data; }).catch((e) => { setNote(humanThrow(e)); return null; }),
         loadState().catch(() => ({ saved: null })),
       ]);
-      const from = takeColdEmail();
+      // Brought from the dashboard, or asked for in the chat ("dentists in Pune"). Either only fills in the form.
+      const find = new URLSearchParams(location.search).get("find")?.slice(0, 80).trim(), from = takeColdEmail() ?? (find ? { about: d?.plan?.about ?? "", ...kindAndPlace(find), text: "" } : null);
+      if (find) history.replaceState(null, "", location.pathname);
       const mine: Form = { ...BLANK, ...(d?.plan ?? {}), site: d?.plan?.site || saved?.url || "", brand: d?.plan?.brand || saved?.profile?.name || "", language: saved?.profile?.language ?? d?.plan?.language ?? BLANK.language };
       if (from) { mine.about = from.about; mine.kind = from.kind || mine.kind; mine.place = from.kind ? from.place : mine.place; setBrought(from.text); }
       setForm(mine);
@@ -128,13 +151,35 @@ export default function Outreach() {
   };
   const addOwn = async () => {
     setNote(""); setSaid(""); setRefused([]); setDoing("Reading their sites");
-    const d = await post({ op: "add", list });
+    const d = await watch({ op: "add", list });
     setDoing("");
-    if (!d) return;
-    setData(d); setRefused(d.refused ?? []);
+    if (!d) { setSeen([]); return; }
+    setData(d); setRefused(d.refused ?? []); setSeen([]);
     if (d.added) setList("");
     await writeAll(d.people);
   };
+
+  /** One email to one person. The answer says whether to go on to the next. */
+  const send = async (id: string): Promise<Went> => {
+    setTrouble(""); setSending(true);
+    try {
+      const r = await fetch("/api/outreach", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "send", id }) }), d = await r.json() as Answer & { error?: string };
+      if (r.ok && !d.error) { setData(d); return d.gone === id ? "gone" : "sent"; }
+      setTrouble(humanError(d, r.status));
+    } catch (e) { setTrouble(humanThrow(e)); }
+    return "stop";
+  };
+  const connectMailbox = async (m: { email: string; password: string; provider: ProviderId; host: string; port: number }) => {
+    setNote(""); setDoing("Logging in to your mailbox");
+    const d = await post({ op: "mailbox", ...m });
+    setDoing("");
+    if (d) { setData(d); setMailbox(false); setTrouble(""); }
+    return !!d;
+  };
+
+  // The work starts in the room, so that is where they should be looking.
+  const reading = seen.length > 0;
+  useEffect(() => { if (reading) document.querySelector(".sr-room")?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, [reading]);
 
   const plan = data?.plan ?? null, people = data?.people ?? [], now = Date.now();
   const of = (...s: Stage[]) => people.filter((p) => s.includes(p.stage));
@@ -145,10 +190,10 @@ export default function Outreach() {
   return (
     <section className="ln ce">
       <h1 ref={heading} tabIndex={-1}>Write to businesses that could buy</h1>
-      <p className="ln-sub">{data && !data.search ? "Give Populr a list. It reads each website and writes each email." : "Populr finds them, reads their websites and writes each email."} You press send, from your own mailbox.</p>
+      <p className="ln-sub">{data && !data.search ? "Give Populr a list. It reads each website and writes each one its own email." : "Populr finds them, reads their websites and writes each one its own email."} Then press once, and watch them go out from your own address.</p>
 
       <p className="ce-doing" role="status">{doing && <><i className="ln-spin" aria-hidden="true" />{doing}…</>}{!doing && said}</p>
-      <p className="ln-note" role="alert">{note}</p>
+      <p className="ln-note" role="alert">{mailbox ? "" : note}</p>
 
       {data && !data.signedIn && (
         <div className="ln-say">
@@ -157,6 +202,7 @@ export default function Outreach() {
           <a className="ln-do" href="/app?signin=1&next=%2Fstudio%2Foutreach">Log in</a>
         </div>
       )}
+      {data && !data.signedIn && <Room demo plan={EXAMPLE_PLAN} people={EXAMPLE_PEOPLE} canSend={6} from="asha@latewren.example" send={async () => { await new Promise((ok) => setTimeout(ok, 500)); return "sent"; }} />}
 
       {data?.signedIn && view === "setup" && <Setup form={form} set={setForm} busy={busy} start={start} back={plan ? () => show("list") : undefined} />}
 
@@ -177,24 +223,20 @@ export default function Outreach() {
             <button className="ln-do" onClick={() => show("setup")} disabled={busy}>Change</button>
           </div>
 
-          {due.length > 0 && (
-            <div className="ln-part">
-              <h2>Time to write again <small>{due.length}</small></h2>
-              <p>Four days without an answer. This is the last email they get.</p>
-              <ul className="ce-list">{due.map((p) => <FollowUp key={p.id} p={p} plan={plan} act={act} />)}</ul>
-            </div>
-          )}
+          {mailbox && !data.mailbox && <ConnectMailbox busy={busy} trouble={note} whose={async (email) => { const d = await post({ op: "whose", email }); return (d as unknown as { provider?: ProviderId } | null)?.provider ?? null; }} save={connectMailbox} close={() => { setMailbox(false); setNote(""); }} />}
+          {(ready.length > 0 || unwritten.length > 0 || seen.length > 0 || sending) && <Room plan={plan} people={[...ready, ...unwritten]} canSend={data.canSend} from={data.mailbox?.email ?? null} seen={seen} busy={busy} trouble={trouble} send={send}
+            edit={(id, email, text) => act(id, { op: "edit", email, text })} skip={(id) => void act(id, { op: "stage", stage: "skipped" })} byHand={(id) => void act(id, { op: "stage", stage: "sent" })} connect={() => { setNote(""); setMailbox(true); }} />}
+          {data.mailbox && <p className="mb-from"><span>They go out from <b>{data.mailbox.email}</b>.</span><button className="ln-quiet show" disabled={busy} onClick={async () => { const d = await post({ op: "unmailbox" }); if (d) setData(d); }}>Disconnect</button></p>}
 
-          <div className="ln-part">
-            <div className="ce-top">
-              <h2>Ready to send {ready.length > 0 && <small>{ready.length}</small>}</h2>
-              {data.search && <button className={ready.length ? "ln-do" : "ln-go"} disabled={busy || !data.left} onClick={() => findSome(plan)}>{ready.length ? "Find more" : `Find ${Math.min(plan.aDay, data.left || plan.aDay)}`}</button>}
-            </div>
-            {!data.left && <p>That&apos;s today&apos;s limit of 20. More than that from one mailbox starts to look like spam.</p>}
-            {ready.length > 0 ? <ul className="ce-list">{ready.map((p, i) => <Ready key={p.id} p={p} plan={plan} act={act} first={i === 0} />)}</ul>
-              : !busy && !unwritten.length && <p>{data.search ? "Nothing waiting. Look for more, or add your own list below." : "Searching isn't on yet. Paste the websites you have in mind below, and Populr reads each one and writes the email."}</p>}
-            {!busy && unwritten.length > 0 && data.left > 0 && <p className="ce-row"><span>{n(unwritten.length, "business", "businesses")} read, no email written yet.</span><button className="ln-do" onClick={() => writeAll(people)}>Write {unwritten.length === 1 ? "it" : "them"}</button></p>}
+          <div className="ce-more">
+            {data.search && <button className={ready.length ? "ln-do" : "ln-go"} disabled={busy || !data.left} onClick={() => findSome(plan)}>{ready.length ? "Find more" : `Find ${Math.min(plan.aDay, data.left || plan.aDay)}`}</button>}
+            {!busy && unwritten.length > 0 && data.left > 0 && <button className="ln-do" onClick={() => writeAll(people)}>Write {unwritten.length === 1 ? "the last one" : `the other ${unwritten.length}`}</button>}
+            {!data.left && <p>That&apos;s today&apos;s limit of 20 new emails. More than that from one mailbox starts to look like spam.</p>}
+            {!data.search && !people.length && <p>Searching isn&apos;t on yet. Paste the websites you have in mind, and Populr reads each one and writes its email.</p>}
           </div>
+
+          {due.length > 0 && <Room second plan={plan} people={due} canSend={data.canSend} from={data.mailbox?.email ?? null} busy={busy} send={send}
+            edit={(id, email, text) => act(id, { op: "edit", email, text })} skip={(id) => void act(id, { op: "stage", stage: "replied" })} byHand={(id) => void act(id, { op: "stage", stage: "followed" })} connect={() => setMailbox(true)} />}
 
           <details className="ce-own" open={!data.search && !people.length}>
             <summary>Add your own list</summary>
@@ -290,70 +332,5 @@ function Words({ plan, busy, first, keep, again, change }: { plan: Plan; busy: b
         {first && <button className="ln-quiet" disabled={busy} onClick={change}>Back</button>}
       </div>
     </div>
-  );
-}
-
-type Act = (id: string, body: Record<string, unknown>) => Promise<boolean>;
-
-/** After it opens in their mailbox, only they know whether it went. */
-function DidItGo({ name, yes, no }: { name: string; yes: () => void; no: () => void }) {
-  return <div className="ce-went" role="group" aria-label={`Did the email to ${name} go?`}><span>Did it go?</span><button className="ln-go" onClick={yes} autoFocus>Yes, I sent it</button><button className="ln-quiet show" onClick={no}>Not yet</button></div>;
-}
-
-function Ready({ p, plan, act, first }: { p: Person; plan: Plan; act: Act; first: boolean }) {
-  const whole = letterText(plan, p), letter = letterOf(whole), gaps = gapsIn(whole);
-  const [open, setOpen] = useState(first), [asking, setAsking] = useState(false);
-  const [edit, setEdit] = useState<{ email: string; text: string } | null>(null);
-  const save = async () => { if (edit && await act(p.id, { op: "edit", email: edit.email, text: edit.text })) setEdit(null); };
-  return (
-    <li className="ce-card">
-      <div className="ce-head"><b>{who(p)}</b><span>{p.email}</span>{p.url && <a href={p.url} target="_blank" rel="noopener noreferrer">{p.host}</a>}</div>
-      {edit ? (
-        <div className="ce-edit">
-          <label>To<input type="email" value={edit.email} onChange={(e) => setEdit({ ...edit, email: e.target.value })} /></label>
-          <label>Email<textarea rows={20} value={edit.text} onChange={(e) => setEdit({ ...edit, text: e.target.value })} /></label>
-          <div className="ln-draft-acts"><button className="ln-go" onClick={save}>Save</button><button className="ln-quiet show" onClick={() => setEdit(null)}>Cancel</button></div>
-        </div>
-      ) : (
-        <>
-          {open ? (
-            <div className="ce-letter"><b>{letter.subject}</b>{letter.first.split("\n\n").map((para, i) => (
-              <p key={i} className={p.line && para === p.line ? "theirs" : undefined}>{para}{p.line && para === p.line && p.quoteUrl && <> <a href={p.quoteUrl} target="_blank" rel="noopener noreferrer">See it on their site</a></>}</p>
-            ))}</div>
-          ) : <p className="ce-line">{p.line || "No line about them. Add one if you can: it's what makes it a letter."}</p>}
-          {gaps.length > 0 && <p className="ln-trouble">Fill in {gaps[0]} before it goes.</p>}
-          {asking ? <DidItGo name={who(p)} yes={() => act(p.id, { op: "stage", stage: "sent" })} no={() => setAsking(false)} /> : (
-            <div className="ce-acts">
-              {gaps.length ? <button className="ln-go" onClick={() => setEdit({ email: p.email, text: whole })}>Fill it in</button>
-                : <a className="ln-go" href={openIn(plan.inbox, p.email, letter.subject, letter.first)} target={plan.inbox === "app" ? undefined : "_blank"} rel="noopener noreferrer" onClick={() => setAsking(true)}>Open in {INBOX_LABEL[plan.inbox]}</a>}
-              <button className="ln-do" onClick={() => setEdit({ email: p.email, text: whole })}>Edit</button>
-              <button className="ln-quiet show" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? "Show less" : "Read it all"}</button>
-              <button className="ln-quiet show" onClick={() => act(p.id, { op: "stage", stage: "skipped" })}>Skip</button>
-            </div>
-          )}
-        </>
-      )}
-    </li>
-  );
-}
-
-function FollowUp({ p, plan, act }: { p: Person; plan: Plan; act: Act }) {
-  const { subject, second } = letterOf(letterText(plan, p));
-  const [asking, setAsking] = useState(false), [copied, setCopied] = useState(false);
-  const copy = async () => { try { await navigator.clipboard.writeText(second); setCopied(true); setAsking(true); } catch { setCopied(false); } };
-  return (
-    <li className="ce-card">
-      <div className="ce-head"><b>{who(p)}</b><span>You wrote on {day(p.sentAt ?? 0)}</span></div>
-      <div className="ce-letter">{second ? second.split("\n\n").map((para, i) => <p key={i}>{para}</p>) : <p>There&apos;s no second email in your wording. Add one under &quot;The email&quot;, or leave it here.</p>}</div>
-      {asking ? <DidItGo name={who(p)} yes={() => act(p.id, { op: "stage", stage: "followed" })} no={() => setAsking(false)} /> : (
-        <div className="ce-acts">
-          {second && <a className="ln-go" href={openIn(plan.inbox, p.email, subject, second)} target={plan.inbox === "app" ? undefined : "_blank"} rel="noopener noreferrer" onClick={() => setAsking(true)}>Open in {INBOX_LABEL[plan.inbox]}</a>}
-          {second && <button className="ln-do" onClick={copy}>Copy, to reply under the first</button>}
-          <button className="ln-do" onClick={() => act(p.id, { op: "stage", stage: "replied" })}>They answered</button>
-          <button className="ln-quiet show" onClick={() => act(p.id, { op: "stage", stage: "no" })}>They said no</button>
-        </div>
-      )}
-      <span className="sr-only" role="status">{copied ? "Copied" : ""}</span>
-    </li>
   );
 }

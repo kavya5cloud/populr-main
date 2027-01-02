@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth";
 import { requirePlan } from "@/lib/billing/gate";
 import { rateLimit, requestKey } from "@/lib/throttle";
 import { readPlatform } from "@/lib/social/api-helpers";
-import { appCredential } from "@/lib/social/app-credentials";
+import { appCredential, credentialNames, openTo } from "@/lib/social/app-credentials";
 import { buildAuthUrl, createPkce, createState, supportsLiveOAuth } from "@/lib/social/oauth-live";
 
 export const runtime = "nodejs";
@@ -14,6 +14,9 @@ export const runtime = "nodejs";
 // must survive a round trip through a site we do not control and come back matching, and
 // the verifier is a secret — it cannot go in the URL, and it must not be readable by page
 // scripts.
+
+/** The page that asked, so they land back on it. Ours only: an address in a link must not send anyone elsewhere. */
+const PAGE = /^\/(?:app|studio)(?:\/[\w-]+)*$/;
 
 /** Ten minutes is longer than any consent screen takes and short enough to be disposable. */
 const FLOW_TTL_S = 600;
@@ -41,14 +44,14 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ platform: s
     return NextResponse.json({ error: "no_live_oauth", hint: `${platform} has no live connection yet.` }, { status: 501 });
   }
   if (!appCredential(platform)) {
-    const prefix = platform === "linkedin" ? "LINKEDIN" : "X_PUBLISH";
     return NextResponse.json(
-      { error: "not_configured", hint: `Set ${prefix}_CLIENT_ID and ${prefix}_CLIENT_SECRET.` },
+      { error: "not_configured", hint: `Set ${credentialNames(platform)}.` },
       { status: 503 },
     );
   }
+  if (!openTo(platform, session.email)) return NextResponse.json({ error: "in_review", hint: "This opens as soon as Meta has approved Populr's app." }, { status: 403 });
 
-  const state = createState();
+  const state = createState(), next = req.nextUrl.searchParams.get("next") ?? "";
   const pkce = platform === "x" ? createPkce() : undefined;
   const built = buildAuthUrl(platform, state, pkce, req.nextUrl.origin);
   if ("error" in built) return NextResponse.json({ error: "oauth_unavailable", hint: built.error }, { status: 503 });
@@ -59,7 +62,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ platform: s
   // flow the moment the host differs between the two requests.
   res.cookies.set(
     `populr_oauth_${platform}`,
-    JSON.stringify({ state, verifier: pkce?.verifier ?? null, redirectUri: built.redirectUri }),
+    JSON.stringify({ state, verifier: pkce?.verifier ?? null, redirectUri: built.redirectUri, next: PAGE.test(next) ? next : undefined }),
     {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",

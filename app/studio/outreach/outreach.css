@@ -1,4 +1,8 @@
 /* Cold email. The bones are Launch's; this is what's different. */
+.ln.ce{max-width:1120px}
+.ce>:not(.sr-room,h1){max-width:820px}
+.ce-more{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:16px}
+.ce-more p{color:var(--dim);font-size:15px;line-height:1.5}
 .ce h1:focus{outline:none}
 .ce h2 small{margin-left:6px;font-size:14px;font-weight:400;color:var(--dim);font-variant-numeric:tabular-nums}
 .ce-doing{display:flex;align-items:center;gap:10px;font-size:14.5px;line-height:1.5;color:var(--dim)}

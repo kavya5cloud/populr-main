@@ -1,4 +1,4 @@
-import { FROM_OWNER } from "./types";
+import { FROM_OWNER, JUST_SAID } from "./types";
 import { safeFetchText } from "@/lib/net/safe-fetch";
 import { runChecks, scoreChecks, type Check } from "@/lib/check/checks";
 import { readPageFacts } from "@/lib/site-audit/audit";
@@ -143,6 +143,10 @@ export function siteFromOwner(name: string, about: string, now: number = Date.no
   return { url: FROM_OWNER, domain: name, at: now, score: 0, checks: [], pages: [{ url: FROM_OWNER, title: name, description: "", text: about.trim().replace(/([.!?।])[ \t]+(?=\S)/g, "$1\n") }] };
 }
 
+/** The site, and something its owner has just told us. The site itself is shared, so this is a copy. */
+export const andTheOwnerSays = <T extends Pick<SiteRead, "pages">>(site: T, said: string): T =>
+  said.trim() ? { ...site, pages: [...site.pages, { url: JUST_SAID, title: "", description: "", text: said.trim().replace(/([.!?।])[ \t]+(?=\S)/g, "$1\n") }] } : site;
+
 /** How a prompt says whose words it is working from. */
 export const whose = (site: SiteRead, brand: string): string => (fromOwner(site)
   ? `You write for one business: ${brand}, which has no website. Everything you know about it is what its owner says below.`
@@ -152,7 +156,7 @@ export const whose = (site: SiteRead, brand: string): string => (fromOwner(site)
 export const allText = (site: SiteRead) => site.pages.map((p) => `${p.title}\n${p.description}\n${p.text}`).join("\n");
 
 /** What a prompt is told about a page before its words. The business with no website has one "page", and it is its owner talking. */
-export const pageHead = (p: SitePage): string[] => p.url === FROM_OWNER ? ["THE OWNER SAYS (where you are told \"the site\", it means this):"] :
+export const pageHead = (p: SitePage): string[] => p.url === FROM_OWNER ? ["THE OWNER SAYS (where you are told \"the site\", it means this):"] : p.url === JUST_SAID ? ["THE OWNER SAYS TODAY (this counts as being on the site):"] :
   [`PAGE ${p.url}${recruits(p.url) ? " (written for people who work with this business, not for its customers)" : ""}`, p.title && `Title: ${p.title}`, p.description && `Description: ${p.description}`].filter(Boolean);
 
 /** The site as a prompt gets it: each page under its address, the longest cut first. */

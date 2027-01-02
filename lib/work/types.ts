@@ -68,3 +68,5 @@ export type Work = {
 
 /** Stands where a website's address would, for a business that has none: its owner typed the words. */
 export const FROM_OWNER = "about:your-business";
+/** What the owner said just now, beside what their website says. True because they said so. */
+export const JUST_SAID = "about:what-you-said";

@@ -1,0 +1,95 @@
+/* The sending room: who gets one on the left, the email being written and sent on the right. */
+.sr-room{margin-top:26px;scroll-margin-top:84px;padding:clamp(16px,2.2vw,28px);border-radius:22px;background:#1d4a3a url(/home/hero.webp) center/cover;color:#fff}
+.sr-room>header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 28px}
+.sr-room>header>div:first-child{flex:1 1 320px;min-width:0}
+.ln .sr-room h2{color:#fff;font-size:clamp(28px,3.6vw,46px);font-weight:500;letter-spacing:-.04em;line-height:1.04;font-variant-numeric:tabular-nums}
+.ln .sr-room>header p{min-height:1.45em;margin-top:8px;max-width:52ch;color:#e2ede7;font-size:16px;line-height:1.45;text-wrap:pretty}
+.sr-acts{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.sr-room :is(.sr-main,.sr-side){min-height:48px;padding:0 24px;border-radius:12px;font-size:16px;font-weight:500;cursor:pointer}
+.sr-main{border:0;background:#fff;color:#111310}
+.sr-main:hover{background:#eaf2ec}
+.sr-main:disabled{background:rgba(255,255,255,.6);cursor:default}
+.sr-side{border:1px solid rgba(255,255,255,.5);background:rgba(10,34,26,.4);color:#fff}
+.sr-eg{padding:7px 14px;border-radius:99px;background:rgba(10,34,26,.66);font-size:13.5px}
+.sr-room :focus-visible{outline:2px solid #fff;outline-offset:2px}
+.sr-win :focus-visible{outline-color:var(--acc)}
+.sr-bar{height:5px;margin-top:18px;border-radius:9px;background:rgba(255,255,255,.24);overflow:hidden}
+.sr-bar i{display:block;height:100%;border-radius:9px;background:#fff;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.ln .sr-trouble{margin-top:16px!important;padding:12px 15px;border-radius:12px;background:#fff;color:var(--redd);font-size:15px;line-height:1.45}
+
+.sr-two{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:16px;margin-top:22px}
+.sr-room .sr-queue{display:flex;flex-direction:column;gap:4px;height:520px;margin:0;padding:6px;border-radius:16px;background:rgba(9,32,24,.62);overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.3) transparent;list-style:none}
+.sr-queue li{flex:none;border-radius:11px;animation:sr-in .35s both}
+@keyframes sr-in{from{opacity:0;transform:translateY(7px)}}
+.sr-queue li>:is(button,div){display:flex;align-items:center;gap:11px;width:100%;min-height:54px;padding:8px 11px;border:0;border-radius:11px;background:none;color:#fff;font:inherit;text-align:left}
+.sr-queue button{cursor:pointer}
+.sr-queue button:hover{background:rgba(255,255,255,.1)}
+.sr-queue li[data-on]>button{background:#fff;color:#111310}
+.sr-queue span{display:block;min-width:0}
+.sr-room .sr-queue b{display:block;overflow:hidden;color:inherit;font-size:15px;font-weight:500;text-overflow:ellipsis;white-space:nowrap}
+.sr-queue small{display:block;overflow:hidden;color:#cfe0d7;font-size:13px;text-overflow:ellipsis;white-space:nowrap}
+.sr-queue li[data-on] small{color:#5b615b}
+.sr-queue i{display:grid;place-items:center;flex:none;width:22px;height:22px;border:1.6px solid rgba(255,255,255,.5);border-radius:50%;font-size:12px;font-style:normal;font-weight:600}
+.sr-queue li[data-on] i{border-color:#9aa39c}
+.sr-queue li[data-s=sent] i{border-color:transparent;background:#2f8a5b;color:#fff;animation:sr-pop .45s cubic-bezier(.3,1.7,.5,1) both}
+@keyframes sr-pop{from{transform:scale(.3)}}
+.sr-queue li:is([data-s=now],[data-s=busy]) i{border-color:rgba(255,255,255,.25);border-top-color:#fff;animation:sr-spin .8s linear infinite}
+.sr-queue li[data-on][data-s=now] i{border-color:#d5ddd7;border-top-color:#2f6a4c}
+@keyframes sr-spin{to{transform:rotate(1turn)}}
+.sr-queue li[data-s=gone] i{border-color:transparent;background:#c0452f;color:#fff}
+.sr-queue li[data-s=left]{opacity:.62}
+
+.sr-win{position:relative;display:flex;flex-direction:column;height:520px;border-radius:16px;background:#fff;color:var(--fg);overflow:hidden;box-shadow:0 34px 60px -34px rgba(0,16,10,.9)}
+.sr-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;height:44px;padding:0 18px;border-bottom:1px solid var(--line);background:var(--panel2);font-size:14px}
+.sr-head a{overflow:hidden;color:var(--dim);text-overflow:ellipsis;text-underline-offset:3px;white-space:nowrap}
+.sr-win dl{flex:none;margin:0;padding:0 18px}
+.sr-win dl>div{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14.5px;line-height:1.4}
+.sr-win dt{flex:none;width:54px;color:var(--dim)}
+.sr-win dd{min-width:0;margin:0;overflow-wrap:anywhere}
+.sr-win dd small{margin-left:5px;color:var(--dim);font-size:13.5px}
+.sr-page{flex:1;min-height:0;padding:16px 18px;overflow-y:auto;font-size:15.5px;line-height:1.58}
+.ln .sr-room .sr-page p{max-width:60ch;white-space:pre-line;overflow-wrap:anywhere}
+.ln .sr-room .sr-page p+p{margin-top:12px}
+.sr-page .theirs{margin-inline:-9px;padding:7px 9px;border-radius:9px;background:#e3efe7}
+.sr-page .theirs a{color:var(--dim);font-size:13.5px;text-underline-offset:3px;white-space:nowrap}
+.sr-page em{display:inline-block;width:2px;height:1.1em;margin-left:1px;background:var(--acc);vertical-align:-.18em}
+.sr-win footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;flex:none;min-height:66px;padding:11px 18px;border-top:1px solid var(--line)}
+.sr-win footer small{color:var(--dim);font-size:14px}
+.sr-win footer :is(.ln-go,.ln-do){min-height:42px;padding:0 17px;border-radius:11px;font-size:15px}
+.sr-send{display:grid;place-items:center;min-width:104px;height:44px;padding:0 22px;border-radius:11px;background:var(--acc);color:#fff;font-size:15.5px;font-weight:500;transition:transform .12s}
+.sr-win:has(.sr-cursor[data-press]) .sr-send{transform:scale(.94)}
+.sr-q{margin-right:4px;font-size:15px}
+.sr-win[data-s=sent]>:not(.sr-cursor){animation:sr-away .95s .3s cubic-bezier(.6,-.1,.9,.5) both}
+@keyframes sr-away{to{opacity:0;transform:translate(-46%,-26%) scale(.5) rotate(-5deg)}}
+.sr-cursor{position:absolute;top:0;left:0;opacity:0;pointer-events:none;transition:transform .6s cubic-bezier(.3,.1,.2,1),opacity .2s;filter:drop-shadow(0 3px 5px rgba(0,0,0,.3))}
+.sr-cursor[data-on]{opacity:1}
+.sr-cursor[data-press] svg{transform:scale(.8)}
+.sr-none{display:grid;place-content:center;justify-items:center;gap:14px;height:100%;padding:24px;color:var(--dim);font-size:16px;text-align:center}
+.sr-none .ln-spin{width:24px;height:24px}
+.sr-edit{display:flex;flex-direction:column;flex:1;gap:12px;min-height:0;padding:16px 18px}
+.sr-edit label{display:grid;gap:6px;color:var(--dim);font-size:13.5px}
+.sr-edit label:last-child{flex:1;grid-template-rows:auto 1fr;min-height:0}
+.sr-edit :is(input,textarea){width:100%;min-height:44px;padding:10px 13px;border:1px solid var(--edge-strong);border-radius:10px;background:#fff;color:var(--fg);font:inherit;font-size:15.5px;line-height:1.5;resize:none}
+
+/* The mailbox they go out from. */
+.mb{margin-top:20px;padding:22px;border:1px solid var(--line);border-radius:18px;background:var(--panel)}
+.mb form{display:grid;gap:14px;max-width:540px}
+.ln .mb h2{font-size:22px;letter-spacing:-.025em}
+.ln .mb p{color:var(--dim);font-size:15px;line-height:1.5}
+.ln .mb h2+p{margin-top:6px}
+.mb label{display:grid;gap:6px;color:var(--dim);font-size:14px}
+.mb :is(input,select){width:100%;min-height:46px;padding:0 13px;border:1px solid var(--edge-strong);border-radius:10px;background:#fff;color:var(--fg);font:inherit;font-size:16px}
+.ln.ce .mb ol{display:grid;gap:7px;padding-left:20px;font-size:15px;line-height:1.5;list-style:decimal}
+.mb a:not(.ln-go,.ln-do){color:var(--acc-text);text-underline-offset:3px}
+.mb-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.mb-two{display:grid;grid-template-columns:1fr 130px;gap:12px}
+.mb-from{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 18px;margin-top:14px!important;color:var(--dim);font-size:14.5px}
+
+@media(max-width:780px){
+  .sr-room{margin-inline:-6px;border-radius:18px}
+  .sr-two{grid-template-columns:minmax(0,1fr);gap:12px}
+  .sr-win{order:-1;height:460px}
+  .sr-room .sr-queue{height:auto;max-height:300px}
+  .sr-acts,.sr-acts .sr-main{flex:1 1 auto}
+}
+@media(prefers-reduced-motion:reduce){.sr-room *{animation:none!important;transition:none!important}}

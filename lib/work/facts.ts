@@ -2,6 +2,7 @@ import { generateText } from "@/lib/services/llm";
 import { extractJson } from "@/lib/llm-json";
 import { stems } from "./check";
 import { allText, pageHead, type SiteRead } from "./site";
+import { JUST_SAID } from "./types";
 
 // The last read before anyone sees a draft.
 //
@@ -99,7 +100,7 @@ export function factSheet(site: SiteRead, about: { title: string; quote?: { text
     return lines.map((l, line) => ({
       page, line, size: l.length + 1,
       // The line before and after usually finish the thought, and a price sits under its name.
-      score: own[line] + 0.5 * Math.max(own[line - 1] ?? 0, own[line + 1] ?? 0) + (onTopic ? 0.9 : 0) + (price && MONEY.test(l) ? 0.5 : 0) + (page === 0 && line < 6 ? 1 : 0),
+      score: own[line] + 0.5 * Math.max(own[line - 1] ?? 0, own[line + 1] ?? 0) + (onTopic ? 0.9 : 0) + (price && MONEY.test(l) ? 0.5 : 0) + (page === 0 && line < 6 ? 1 : 0) + (p.url === JUST_SAID ? 9 : 0),
     }));
   }).sort((a, b) => b.score - a.score || a.page - b.page || a.line - b.line);
 

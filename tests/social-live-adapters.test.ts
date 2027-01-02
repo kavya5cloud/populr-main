@@ -146,11 +146,11 @@ describe("X adapter", () => {
     expect(out.permalink).toBe("https://x.com/kavya/status/1750000000");
   });
 
-  it("explains a 403 as the paid-tier requirement, and does not retry it", async () => {
+  it("explains a 403 as the X app being out of credit, and does not retry it", async () => {
     stubFetch(() => ({ status: 403, body: { detail: "Unsupported Authentication" } }));
     const out = await new XAdapter().publish(xreq("hello"), token);
     expect(out.ok).toBe(false);
-    expect(out.error).toContain("paid API tier");
+    expect(out.error).toContain("out of credit");
     expect(out.error).not.toContain("(retryable)");
   });
 

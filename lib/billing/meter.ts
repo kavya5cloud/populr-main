@@ -62,7 +62,7 @@ export type GateOpts = {
   /** Filled in with what was counted, so it can be given back. */
   counted?: Counted[];
 };
-type Counted = { subject: string; period: string; n: number };
+export type Counted = { subject: string; period: string; n: number };
 
 export type Refusal = { status: 401 | 402; error: "sign_in_required" | "plan_required" | "free_limit" | "free_one_site" | "plan_limit"; hint: string };
 
@@ -223,7 +223,11 @@ export async function giveBack(req: { headers: Headers; signal?: AbortSignal }):
   if (req.signal?.aborted) return;
   const counted = charged.get(req) ?? [];
   charged.delete(req);   // once, however many places notice the failure
-  await Promise.all(counted.map((c) => usageRepo().add(c.subject, c.period, -c.n).catch(() => 0)));
+  await refund(counted);
+}
+/** The same for work that didn't start from one of our own pages. */
+export async function refund(counted: Counted[]): Promise<void> {
+  await Promise.all(counted.splice(0).map((c) => usageRepo().add(c.subject, c.period, -c.n).catch(() => 0)));
 }
 
 const accountOf = (workspace: string) => (workspace.startsWith("user:") ? workspace.slice("user:".length) : null);

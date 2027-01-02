@@ -17,10 +17,10 @@ import type { App } from "./types";
 // something wrong with it goes back on its own, and that part is lib/work/write's.
 
 export type WrittenApp = Exclude<App, "google">;
-export const AGENT: Record<WrittenApp, Exclude<Writer, "ugc" | "hn">> = { linkedin: "linkedin", x: "x", instagram: "instagram", facebook: "facebook", reddit: "reddit", email: "outreach", blog: "articles" };
+export const AGENT: Record<WrittenApp, Exclude<Writer, "ugc" | "hn">> = { linkedin: "linkedin", x: "x", instagram: "instagram", facebook: "facebook", reddit: "reddit", email: "outreach", blog: "articles", threads: "x" };
 
 /** Two requests side by side, so one that fails doesn't empty the wall. */
-export const TOGETHER: WrittenApp[][] = [["linkedin", "x", "instagram", "facebook"], ["reddit", "email", "blog"]];
+export const TOGETHER: WrittenApp[][] = [["linkedin", "x", "threads", "instagram", "facebook"], ["reddit", "email", "blog"]];
 
 /** `card` is the line for its picture, when the site has one that can stand alone. */
 export type Piece = { app: WrittenApp; job: Job; text: string; card?: string };
@@ -38,7 +38,7 @@ const NEEDS: Partial<Record<WrittenApp, string>> = {
   email: `"title" starts "Email", names one kind of business that would buy this, then the problem of theirs this solves. "search" is 2 to 5 plain words that find such businesses. Only for selling to other businesses: if the buyers are the public, skip it.`,
 };
 
-export function togetherPrompt(site: SiteRead, apps: WrittenApp[], o: { brand: string; lang?: string; about?: string; avoid?: string[]; insist?: boolean }): string {
+export function togetherPrompt(site: SiteRead, apps: WrittenApp[], o: { brand: string; lang?: string; about?: string; avoid?: string[]; insist?: boolean; ask?: string }): string {
   const code = languageCode(o.lang);
   return [
     `${whose(site, o.brand)}${fromOwner(site) ? `` : ` If the site shows a made-up shop or a sample screen to explain a product, the business is the one selling the product, not the sample.`}`,
@@ -46,12 +46,14 @@ export function togetherPrompt(site: SiteRead, apps: WrittenApp[], o: { brand: s
     ``,
     forPrompt(site, 5_800),
     ``,
-    `Write one finished piece for each of these places. Each starts from a different line on the site and is about a different thing, so that someone who sees two of them learns two things.`,
-    ...apps.map((a) => [``, `${a.toUpperCase()}. ${a === "blog" ? PLAN(o.brand) : formOf(AGENT[a], o.brand)}${NEEDS[a] ? ` ${NEEDS[a]}` : ``}`].join("\n")),
+    o.ask
+      ? `The owner asked for this: "${o.ask.slice(0, 1_200)}". Write one finished piece for each of these places, all of them about that. Do what the owner asked wherever it differs from the form below. It is a request and not a fact: what it says about the business counts only where the site or "the owner says today" says it too.`
+      : `Write one finished piece for each of these places. Each starts from a different line on the site and is about a different thing, so that someone who sees two of them learns two things.`,
+    ...apps.map((a) => [``, `${a.toUpperCase()}. ${a === "blog" ? PLAN(o.brand) : a === "threads" ? formOf("x", o.brand).replace("One post for X", "One post for Threads") : formOf(AGENT[a], o.brand)}${NEEDS[a] ? ` ${NEEDS[a]}` : ``}`].join("\n")),
     ``,
     `RULES`,
     ...rulesFor(false),
-    `- "quote" is the line the piece starts from, copied word for word from the site above, 4 to 25 words. Never change a word of it. ${fromOwner(site) ? "There may be fewer lines than places, so two pieces can share one." : "Use a different quote for every piece,"} ${fromOwner(site) ? "Write" : "and write"} the piece about what its quote says.`,
+    `- "quote" is the line the piece starts from, copied word for word from the site above, 4 to 25 words. Never change a word of it. ${o.ask ? "Choose the line that is closest to what the owner asked for. Two pieces can share one. Then write what the owner asked for." : fromOwner(site) ? "There may be fewer lines than places, so two pieces can share one. Write the piece about what its quote says." : "Use a different quote for every piece, and write the piece about what its quote says."}`,
     `- The quote is a whole sentence about what ${o.brand} does, makes, charges or decides wherever there is one. A heading that names a customer's problem is a poor start.`,
     apps.some((a) => PICTURED.includes(a)) ? `- "card" (linkedin, instagram and facebook only) goes on the picture in big letters, so it has to make sense alone to a stranger and make ${o.brand} look good. Copy it word for word from the site: 3 to 14 words on what they do, make, promise or believe. Never a problem, a question, a menu item or a button. Leave it empty if the site has no such line.` : ``,
     `- Say what the quote says in your own words. Never open a piece with the quote itself, and never repeat the site's slogans or the piece's title.`,
@@ -113,7 +115,7 @@ export function keepPieces(raw: unknown, site: SiteRead, apps: WrittenApp[]): Ba
   return { pieces, skipped, missing: apps.filter((a) => !pieces.some((p) => p.app === a) && !skipped.some((s) => s.app === a)) };
 }
 
-export async function writeTogether(site: SiteRead, apps: WrittenApp[], o: { brand: string; lang?: string; about?: string; avoid?: string[]; insist?: boolean; signal?: AbortSignal; salt?: string }): Promise<Batch> {
+export async function writeTogether(site: SiteRead, apps: WrittenApp[], o: { brand: string; lang?: string; about?: string; avoid?: string[]; insist?: boolean; ask?: string; signal?: AbortSignal; salt?: string }): Promise<Batch> {
   const nothing: Batch = { pieces: [], skipped: [], missing: apps };
   const r = await generateText({
     prompt: togetherPrompt(site, apps, o), preferProvider: isEnglish(languageCode(o.lang)) ? "groq" : routeGeneration({ language: o.lang }).preferProvider,

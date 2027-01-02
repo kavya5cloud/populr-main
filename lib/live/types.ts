@@ -1,3 +1,4 @@
+import type { SocialPlatform } from "@/lib/social/types";
 import type { Work } from "@/lib/work/types";
 
 // What the agents do while somebody watches. Each of these happened on the server before it is
@@ -5,11 +6,16 @@ import type { Work } from "@/lib/work/types";
 
 /** The windows on the wall, in the order they stand. Each is one agent at one place. */
 export const APPS = ["linkedin", "x", "instagram", "facebook", "reddit", "google", "email", "blog"] as const;
-export type App = (typeof APPS)[number];
+/** Everywhere an agent can write for. Threads has no window of its own on the wall: it is asked for by name. */
+export const PLACES = [...APPS, "threads"] as const;
+export type App = (typeof PLACES)[number];
 
-/** Where Populr can press the post button itself, once the owner connects an account. */
-export const POSTS_ITSELF = ["linkedin", "x"] as const satisfies readonly App[];
-export const postsItself = (app: App): app is (typeof POSTS_ITSELF)[number] => (POSTS_ITSELF as readonly App[]).includes(app);
+/** Where Populr can press the post button itself, and what the part that posts calls it. Which of them are switched on is the server's to say. */
+export const PLATFORM = { linkedin: "linkedin", x: "x", instagram: "instagram_business", facebook: "facebook_pages", threads: "threads" } as const satisfies Partial<Record<App, SocialPlatform>>;
+export type PostingApp = keyof typeof PLATFORM;
+export const POSTING_APPS = Object.keys(PLATFORM) as PostingApp[];
+export const postsTo = (app: App): SocialPlatform | null => (PLATFORM as Partial<Record<App, SocialPlatform>>)[app] ?? null;
+export const appOf = (platform: string): PostingApp | null => POSTING_APPS.find((a) => PLATFORM[a] === platform) ?? null;
 
 /** A rectangle on the page, in the page's own pixels. */
 export type Spot = { x: number; y: number; w: number; h: number };

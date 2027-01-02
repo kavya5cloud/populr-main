@@ -10,7 +10,7 @@ import { isDue, type Person, type Plan, type Stage } from "./types";
 // would suggest it again.
 
 export type NewPerson = Pick<Person, "host" | "stage" | "name" | "url" | "email" | "why" | "pasted"> & { pages?: SitePage[] };
-export type Change = Partial<Pick<Person, "stage" | "email" | "name" | "line" | "quote" | "quoteUrl" | "own" | "why" | "writtenAt" | "sentAt" | "followedAt">> & { pages?: SitePage[] | null };
+export type Change = Partial<Pick<Person, "stage" | "email" | "name" | "line" | "quote" | "quoteUrl" | "own" | "why" | "mid" | "writtenAt" | "sentAt" | "followedAt">> & { pages?: SitePage[] | null };
 
 export interface OutreachRepo {
   plan(ws: string): Promise<Plan | null>;
@@ -27,10 +27,12 @@ export interface OutreachRepo {
   /** Changes one, and only while it is still in one of these stages. */
   change(ws: string, id: string, from: readonly Stage[], c: Change): Promise<Person | null>;
   writtenSince(ws: string, since: number): Promise<number>;
+  /** First emails since then, and second ones. */
+  sentSince(ws: string, since: number): Promise<{ first: number; second: number }>;
 }
 
-type Detail = Pick<Person, "name" | "url" | "line" | "quote" | "quoteUrl" | "own" | "why" | "pasted"> & { pages?: SitePage[] | null };
-const EMPTY: Detail = { name: "", url: "", line: "", quote: "", quoteUrl: "", own: "", why: "", pasted: false };
+type Detail = Pick<Person, "name" | "url" | "line" | "quote" | "quoteUrl" | "own" | "why" | "pasted" | "mid"> & { pages?: SitePage[] | null };
+const EMPTY: Detail = { name: "", url: "", line: "", quote: "", quoteUrl: "", own: "", why: "", pasted: false, mid: "" };
 
 const split = (c: Change) => {
   const { stage, email, writtenAt, sentAt, followedAt, ...detail } = c;
@@ -64,6 +66,7 @@ export class InMemoryOutreachRepo implements OutreachRepo {
     return shown(next);
   }
   async writtenSince(ws: string, since: number) { return this.of(ws).filter((r) => (r.writtenAt ?? 0) >= since).length; }
+  async sentSince(ws: string, since: number) { const all = this.of(ws); return { first: all.filter((r) => (r.sentAt ?? 0) >= since).length, second: all.filter((r) => (r.followedAt ?? 0) >= since).length }; }
 }
 
 async function ensureTables(sql: Sql) {
@@ -165,6 +168,11 @@ export class NeonOutreachRepo implements OutreachRepo {
     await this.ready();
     const rows = (await this.sql`SELECT count(*)::int AS n FROM outreach_people WHERE workspace_key = ${ws} AND written_at >= ${since}`) as { n: number }[];
     return rows[0]?.n ?? 0;
+  }
+  async sentSince(ws: string, since: number) {
+    await this.ready();
+    const rows = (await this.sql`SELECT count(*) FILTER (WHERE sent_at >= ${since})::int AS first, count(*) FILTER (WHERE followed_at >= ${since})::int AS second FROM outreach_people WHERE workspace_key = ${ws}`) as { first: number; second: number }[];
+    return rows[0] ?? { first: 0, second: 0 };
   }
 }
 

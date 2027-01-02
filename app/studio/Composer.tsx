@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_LANGUAGE, LANGUAGES, LANGUAGE_CODES, localeLabel, type LanguageCode } from "@/lib/i18n/languages";
-import { CONTENT_FORMATS, FORMAT_META, type ContentFormat } from "@/lib/content/compose";
+import { CONTENT_FORMATS, FORMAT_META, type ContentFormat } from "@/lib/content/formats";
 import type { SocialPlatform } from "@/lib/social/types";
 import { humanError, humanThrow } from "@/lib/ui/errors";
 import { connectedPlatforms, workspaceProfile, resetWorkspaceContext } from "@/lib/studio/workspace-context";

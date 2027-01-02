@@ -1,9 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
 import { appCredential, redirectUri } from "./app-credentials";
 import { describeError, request } from "./http";
+import { isMeta, META_SCOPES, metaAuthUrl, metaExchange } from "./meta";
 import type { OAuthToken, SocialPlatform } from "./types";
 
-// Real OAuth for LinkedIn and X.
+// Real OAuth for LinkedIn and X, and the way in to Instagram, Facebook and Threads (meta.ts).
 //
 // Deliberately separate from OAuthService, which stays as the reference flow. Platforms
 // without app credentials keep using it, so this file only ever runs for a platform that
@@ -25,7 +26,8 @@ const LIVE_SCOPES: Partial<Record<SocialPlatform, string[]>> = {
     "r_organization_admin",     // list the Pages this member administers
     "w_organization_social",    // post as one of them
   ],
-  x: ["tweet.read", "tweet.write", "users.read", "offline.access"],
+  x: ["tweet.read", "tweet.write", "media.write", "users.read", "offline.access"],
+  ...META_SCOPES,
 };
 
 export function liveScopes(platform: SocialPlatform): string[] {
@@ -34,7 +36,7 @@ export function liveScopes(platform: SocialPlatform): string[] {
 
 /** True when this platform's live OAuth flow is implemented (not merely configured). */
 export function supportsLiveOAuth(platform: SocialPlatform): boolean {
-  return platform === "linkedin" || platform === "x";
+  return platform === "linkedin" || platform === "x" || isMeta(platform);
 }
 
 // ---- PKCE ----
@@ -91,10 +93,11 @@ export function buildAuthUrl(
       code_challenge: pkce.challenge,
       code_challenge_method: "S256",
     });
-    return { authUrl: `https://twitter.com/i/oauth2/authorize?${q}`, scopes, redirectUri: uri };
+    return { authUrl: `https://x.com/i/oauth2/authorize?${q}`, scopes, redirectUri: uri };
   }
 
-  return { error: `${platform} has no live OAuth flow` };
+  const meta = metaAuthUrl(platform, { clientId: app.clientId, uri, state });
+  return meta ? { authUrl: meta, scopes, redirectUri: uri } : { error: `${platform} has no live OAuth flow` };
 }
 
 // ---- Step 2: code → token ----
@@ -161,7 +164,7 @@ export async function exchangeCode(
   if (platform === "x") {
     if (!verifier) return { ok: false, error: "the PKCE verifier was missing — restart the connection" };
     const basic = Buffer.from(`${app.clientId}:${app.clientSecret}`).toString("base64");
-    const res = await request("https://api.twitter.com/2/oauth2/token", {
+    const res = await request("https://api.x.com/2/oauth2/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded", Authorization: `Basic ${basic}` },
       body: new URLSearchParams({
@@ -178,7 +181,7 @@ export async function exchangeCode(
     const accessToken = typeof b?.access_token === "string" ? b.access_token : "";
     if (!accessToken) return { ok: false, error: "X returned no access token" };
 
-    const who = await request("https://api.twitter.com/2/users/me", {
+    const who = await request("https://api.x.com/2/users/me", {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
     if (!who.ok) return { ok: false, error: `connected, but X would not identify the account: ${describeError(who)}` };
@@ -200,5 +203,5 @@ export async function exchangeCode(
     };
   }
 
-  return { ok: false, error: `${platform} has no live OAuth flow` };
+  return isMeta(platform) ? metaExchange(platform, code, uri, now) : { ok: false, error: `${platform} has no live OAuth flow` };
 }

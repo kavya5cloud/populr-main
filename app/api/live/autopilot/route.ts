@@ -3,15 +3,15 @@ import { pausePlan, startPlan } from "@/lib/assistant/start";
 import { assistantStore } from "@/lib/assistant/shared";
 import { getSession } from "@/lib/auth";
 import { setState } from "@/lib/automation/engine";
+import { canWriteFor } from "@/lib/automation/checked";
 import { automationRepo } from "@/lib/automation/shared";
 import { requirePlan } from "@/lib/billing/gate";
 import { siteFrom } from "@/lib/check/checks";
 import { workspaceKey } from "@/lib/intel";
-import { POSTS_ITSELF, postsItself, type App } from "@/lib/live/types";
+import { canPost, openApps } from "@/lib/live/accounts";
+import { PLATFORM, POSTING_APPS } from "@/lib/live/types";
 import { loadPicture } from "@/lib/social/pictures";
-import { liveAdapterPlatforms } from "@/lib/social/registry";
 import { TOO_LATE_MS } from "@/lib/social/scheduler";
-import { socialEngine } from "@/lib/social/shared";
 import { isSafePublicUrl, rateLimit, requestKey } from "@/lib/throttle";
 import { noWorkspace, workspaceToRead } from "@/lib/workspace-access";
 
@@ -32,13 +32,6 @@ export const runtime = "nodejs";
 const no = (status: number, error: string, hint: string) => NextResponse.json({ ok: false, error, hint }, { status, headers: { "Cache-Control": "no-store" } });
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
-/** Accounts a post can really go to: the app is switched on here, and the account is connected. */
-async function canPost(tenant: string) {
-  const live = new Set<string>(liveAdapterPlatforms());
-  const all = await socialEngine().listAccounts(tenant).catch(() => []);
-  return POSTS_ITSELF.flatMap((app) => { const a = live.has(app) ? all.find((x) => x.platform === app && x.status === "connected") : undefined; return a ? [{ id: a.id, platform: app, handle: a.handle }] : []; });
-}
-
 /** Written, and waiting for a yes, from the plan that is running now. */
 async function waiting(tenant: string, now: number) {
   const repo = automationRepo(), [autos, queue] = await Promise.all([repo.listAutomations(tenant), repo.listQueue(tenant, 500, now - TOO_LATE_MS)]);
@@ -50,7 +43,7 @@ export async function GET(req: NextRequest) {
   const session = await getSession();
   const limit = rateLimit(requestKey(req.headers, session?.userId), session ? 60 : 20, 60_000);
   if (!limit.allowed) return no(429, "rate_limited", "Wait a minute and try again.");
-  const live = liveAdapterPlatforms().filter((p) => postsItself(p as App));
+  const live = openApps(session?.email);
   if (!session) return NextResponse.json({ ok: true, signedIn: false, live, accounts: [], plan: null, held: [] }, { headers: { "Cache-Control": "no-store" } });
 
   const tenant = await workspaceToRead(req.nextUrl.searchParams.get("wsid")), now = Date.now();
@@ -97,10 +90,10 @@ export async function POST(req: NextRequest) {
   const url = siteFrom(str(b?.url, 300))?.url;
   if (!url || !isSafePublicUrl(url)) return no(400, "unsafe_url", "Enter a website address, like example.com.");
   const accounts = await canPost(tenant);
-  if (!accounts.length) return no(409, "no_account", "Connect LinkedIn first. Then Populr can post there every day.");
+  if (!accounts.length) return no(409, "no_account", "Connect an account first. Then Populr can post there every day.");
 
-  const posted = Array.isArray(b?.posted) ? POSTS_ITSELF.filter((p) => (b.posted as unknown[]).includes(p)) : [], had = await stores.store.get(tenant);
-  const { queue } = await startPlan(stores, tenant, { cadence: "daily", platforms: accounts.map((a) => a.platform), control: "handle_routine", goal: had?.goal ?? "customers" }, { now, website: url, brand: str(b?.brand, 80) || undefined, postedToday: posted });
+  const posted = Array.isArray(b?.posted) ? POSTING_APPS.filter((p) => (b.posted as unknown[]).includes(p)).map((p) => PLATFORM[p]) : [], had = await stores.store.get(tenant);
+  const { queue } = await startPlan(stores, tenant, { cadence: "daily", platforms: accounts.filter((a) => canWriteFor(PLATFORM[a.platform])).map((a) => PLATFORM[a.platform]), control: "handle_routine", goal: had?.goal ?? "customers" }, { now, website: url, brand: str(b?.brand, 80) || undefined, postedToday: posted });
   if (!queue) return no(422, "setup_failed", "That didn't start. Try again in a moment.");
   return NextResponse.json({ ok: true, nextAt: queue.find((q) => q.state === "upcoming" && q.at > now)?.at ?? null });
 }
